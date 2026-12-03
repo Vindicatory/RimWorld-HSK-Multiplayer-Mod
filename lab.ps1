@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Fetch', 'Review', 'Build', 'Test', 'Prepare', 'Start', 'Collect')]
+    [ValidateSet('Fetch', 'Review', 'Edit', 'ExportPatch', 'Build', 'Test', 'Prepare', 'Start', 'Collect')]
     [string]$Action,
 
     [ValidateSet('Control', 'HSK')]
@@ -19,7 +19,11 @@ param(
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$')]
     [string]$SavesFromRun,
     [switch]$UseBuiltMultiplayer,
-    [switch]$Connect
+    [switch]$Connect,
+    [ValidatePattern('^[a-fA-F0-9]{32}$')]
+    [string]$EditId,
+    [ValidatePattern('^[0-9]{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$')]
+    [string]$PatchName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +39,7 @@ $mpSource = Join-Path $lab "mp-source/Multiplayer-$mpCommit"
 $pinnedHsk = Join-Path $lab "hsk-source/Hardcore-SK-$hskCommit"
 $overrides = Join-Path $PSScriptRoot 'overrides'
 $patchDir = Join-Path $overrides 'multiplayer'
+$sourceOverlay = Join-Path $patchDir 'files'
 $sourceArchive = Join-Path $downloads 'Multiplayer-27c0912-source.zip'
 $buildInfoPath = Join-Path $lab 'mp-build.json'
 $runRoot = Join-Path $lab "r/$Profile-$Run"
@@ -131,13 +136,22 @@ $patchFiles = if (Test-Path -LiteralPath $patchDir) {
 $patchInfo = @($patchFiles | ForEach-Object {
     [ordered]@{ name = $_.Name; sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash }
 })
-$patchJson = ConvertTo-Json -InputObject $patchInfo -Compress
-$patchHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($patchJson)))
+$sourceInfo = @(if (Test-Path -LiteralPath $sourceOverlay) {
+    Get-ChildItem -LiteralPath $sourceOverlay -File -Recurse | Sort-Object FullName | ForEach-Object {
+        [ordered]@{
+            path = [IO.Path]::GetRelativePath($sourceOverlay, $_.FullName).Replace('\', '/')
+            sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash
+        }
+    }
+})
+$hasMpOverrides = $patchInfo.Count -gt 0 -or $sourceInfo.Count -gt 0
+$overrideJson = ConvertTo-Json -InputObject ([ordered]@{ patches = $patchInfo; files = $sourceInfo }) -Depth 4 -Compress
+$overrideHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($overrideJson)))
 
 function Get-StagedMultiplayer {
     if (-not (Test-Path -LiteralPath $buildInfoPath)) { throw 'Multiplayer has no local build. Run Build first.' }
     $build = Get-Content -LiteralPath $buildInfoPath -Raw | ConvertFrom-Json
-    if ($build.commit -ne $mpCommit -or $build.patchHash -ne $patchHash) {
+    if ($build.commit -ne $mpCommit -or $build.overrideHash -ne $overrideHash) {
         throw 'Multiplayer source revision or overrides changed. Run Build again.'
     }
     $source = Join-Path $lab "builds/$($build.id)/Multiplayer-$mpCommit"
@@ -147,7 +161,7 @@ function Get-StagedMultiplayer {
     return $source
 }
 
-function New-MultiplayerSource([switch]$ForReview) {
+function New-MultiplayerSource([switch]$ForReview, [switch]$ForEdit) {
     if (-not (Test-Path -LiteralPath $sourceArchive)) {
         throw 'Multiplayer source archive is missing. Run Fetch first.'
     }
@@ -156,21 +170,38 @@ function New-MultiplayerSource([switch]$ForReview) {
     $source = Join-Path $stage "Multiplayer-$mpCommit"
     New-Item -ItemType Directory -Path $stage | Out-Null
     [System.IO.Compression.ZipFile]::ExtractToDirectory($sourceArchive, $stage)
-    if ($patchFiles) {
+    if ($patchFiles -or $ForReview -or $ForEdit) {
         & git -C $source init --quiet
         if ($LASTEXITCODE -ne 0) { throw 'Could not initialize the temporary Multiplayer directory.' }
-        if ($ForReview) {
+        & git -C $source config --local core.longpaths true
+        if ($LASTEXITCODE -ne 0) { throw 'Could not configure long paths for the temporary Multiplayer directory.' }
+        if ($ForReview -or $ForEdit) {
             & git -C $source config --local core.autocrlf false
             if ($LASTEXITCODE -ne 0) { throw 'Could not configure line endings in the temporary review directory.' }
             & git -C $source config --local core.eol lf
             if ($LASTEXITCODE -ne 0) { throw 'Could not configure the original line endings for review.' }
-            & git -C $source -c core.safecrlf=false add --all
-            if ($LASTEXITCODE -ne 0) { throw 'Could not index the original Multiplayer files for review.' }
+            if ($ForReview) {
+                & git -C $source -c core.safecrlf=false add --all
+                if ($LASTEXITCODE -ne 0) { throw 'Could not index the original Multiplayer files for review.' }
+            }
         }
         foreach ($patch in $patchFiles) {
             & git -C $source apply -- $patch.FullName
             if ($LASTEXITCODE -ne 0) { throw "Could not apply $($patch.Name) to Multiplayer $mpCommit." }
         }
+    }
+    foreach ($file in $sourceInfo) {
+        $destination = Join-Path $source $file.path
+        if (Test-Path -LiteralPath $destination) {
+            throw "Multiplayer source overlay already exists upstream or in a patch: $($file.path). Move the edit to a patch."
+        }
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $sourceOverlay $file.path) -Destination $destination
+    }
+    if ($ForEdit) {
+        & git -C $source -c core.safecrlf=false add --all
+        if ($LASTEXITCODE -ne 0) { throw 'Could not index the current Multiplayer overrides for editing.' }
+        Set-Content -LiteralPath (Join-Path $stage 'edit.txt') -Value "$mpCommit/$overrideHash" -Encoding utf8
     }
     return @{ Id = $id; Stage = $stage; Source = $source }
 }
@@ -186,7 +217,7 @@ switch ($Action) {
         break
     }
     'Review' {
-        if (-not $patchFiles) {
+        if (-not $hasMpOverrides) {
             Write-Output 'No Multiplayer overrides to review.'
             break
         }
@@ -198,7 +229,40 @@ switch ($Action) {
         Write-Output "Multiplayer changes against $mpCommit"
         & git --no-pager -C $review.Source diff --color=auto
         if ($LASTEXITCODE -ne 0) { throw 'Could not show the Multiplayer changes.' }
-        Write-Output "Patched C# files: $($review.Source)"
+        Write-Output "Multiplayer source: $($review.Source)"
+        break
+    }
+    'Edit' {
+        $edit = New-MultiplayerSource -ForEdit
+        Write-Output "Edit ID: $($edit.Id)"
+        Write-Output "Multiplayer source: $($edit.Source)"
+        break
+    }
+    'ExportPatch' {
+        if (-not $EditId -or -not $PatchName) { throw 'Pass -EditId from Edit and a -PatchName such as 0004-my-fix.patch.' }
+        if ($patchFiles -and $PatchName -le @($patchFiles)[-1].Name) {
+            throw 'Use a patch name that sorts after the current patches.'
+        }
+        $stage = Join-Path $lab "builds/$EditId"
+        $marker = Join-Path $stage 'edit.txt'
+        if (-not (Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker) -ne "$mpCommit/$overrideHash") {
+            throw 'The Edit ID is invalid or the Multiplayer overrides changed. Run Edit again.'
+        }
+        $source = Join-Path $stage "Multiplayer-$mpCommit"
+        if ($sourceInfo.Count -gt 0) {
+            & git --literal-pathspecs -C $source diff --quiet -- $sourceInfo.path
+            if ($LASTEXITCODE -ne 0) { throw 'Edit source overlay files in overrides/multiplayer/files directly.' }
+        }
+        & git -C $source diff --check
+        if ($LASTEXITCODE -ne 0) { throw 'The Multiplayer edits failed git diff --check.' }
+        $generated = Join-Path $stage 'export.patch'
+        & git -C $source diff --no-ext-diff --no-textconv --no-renames --no-color --binary --src-prefix=a/ --dst-prefix=b/ "--output=$generated" --
+        if ($LASTEXITCODE -ne 0) { throw 'Could not export the Multiplayer patch.' }
+        if ((Get-Item -LiteralPath $generated).Length -eq 0) { throw 'No changes to tracked files to export.' }
+        New-Item -ItemType Directory -Path $patchDir -Force | Out-Null
+        $destination = Join-Path $patchDir $PatchName
+        Move-Item -LiteralPath $generated -Destination $destination
+        Write-Output "Generated patch: $destination"
         break
     }
     'Build' {
@@ -207,13 +271,13 @@ switch ($Action) {
         & dotnet build "$buildSource/Source/Client/Multiplayer.csproj" -c Release --packages "$lab/nuget" --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Multiplayer build failed.' }
         $buildInfo = Join-Path $build.Stage 'build.json'
-        [ordered]@{ id = $build.Id; commit = $mpCommit; patchHash = $patchHash } |
+        [ordered]@{ id = $build.Id; commit = $mpCommit; overrideHash = $overrideHash } |
             ConvertTo-Json | Set-Content -LiteralPath $buildInfo -Encoding utf8
         Move-Item -LiteralPath $buildInfo -Destination $buildInfoPath -Force
         break
     }
     'Test' {
-        $testSource = if ($patchFiles) { Get-StagedMultiplayer } else { $mpSource }
+        $testSource = if ($hasMpOverrides) { Get-StagedMultiplayer } else { $mpSource }
         & dotnet test "$testSource/Source/Tests/Tests.csproj" -c Release "-p:RestorePackagesPath=$lab/nuget" --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Multiplayer unit tests failed.' }
         break
@@ -238,7 +302,7 @@ switch ($Action) {
         if (-not (Test-Path -LiteralPath "$mpRelease/$mpAssembly")) {
             throw "Multiplayer release is missing. Run Fetch first."
         }
-        $buildSource = if ($UseBuiltMultiplayer -or ($Profile -eq 'HSK' -and $patchFiles)) { Get-StagedMultiplayer }
+        $buildSource = if ($UseBuiltMultiplayer -or ($Profile -eq 'HSK' -and $hasMpOverrides)) { Get-StagedMultiplayer }
         $HskRoot = if ($HskRoot) { (Resolve-Path -LiteralPath $HskRoot).Path } else { $pinnedHsk }
         $template = if ($Profile -eq 'HSK') { Join-Path $HskRoot 'ModsConfig.xml' }
         if ($template -and -not (Test-Path -LiteralPath $template)) {
@@ -324,6 +388,7 @@ switch ($Action) {
             multiplayerCommit = $mpCommit
             multiplayerBuild = if ($buildSource) { 'local' } else { 'release' }
             multiplayerPatches = if ($buildSource) { ,$patchInfo } else { ,@() }
+            multiplayerSourceFiles = if ($buildSource) { ,$sourceInfo } else { ,@() }
             multiplayerSha256 = (Get-FileHash -LiteralPath "$mpDest/$mpAssembly").Hash
             modsConfigSha256 = (Get-FileHash -LiteralPath "$runRoot/Host/Config/ModsConfig.xml").Hash
             activeMods = @($ordered)
