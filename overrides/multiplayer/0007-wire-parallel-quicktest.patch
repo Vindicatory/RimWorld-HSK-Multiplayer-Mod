@@ -1,0 +1,25 @@
+diff --git a/Source/Client/OnMainThread.cs b/Source/Client/OnMainThread.cs
+index a522cb6..976e4d3 100644
+--- a/Source/Client/OnMainThread.cs
++++ b/Source/Client/OnMainThread.cs
+@@ -33,7 +33,7 @@ namespace Multiplayer.Client
+ 
+             queue.RunQueue(Log.Error);
+             RunScheduled();
+-            TryHostQuickTest();
++            UpdateQuickTest();
+ 
+             if (SteamManager.Initialized)
+                 SteamIntegration.UpdateRichPresence();
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index e9bf7f9..14384d8 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -27,6 +27,7 @@
+       <Compile Include="../Client/Desyncs/HangSampleGate.cs" Link="HangSampleGate.cs" />
+       <Compile Include="../Client/Desyncs/WindowsThreadSampler.cs" Link="WindowsThreadSampler.cs" />
+       <Compile Include="../Client/Patches/SkillLearningTimestampIl.cs" Link="SkillLearningTimestampIl.cs" />
++      <Compile Include="../Client/QuicktestHandshake.cs" Link="QuicktestHandshake.cs" />
+     </ItemGroup>
+ 
+ </Project>

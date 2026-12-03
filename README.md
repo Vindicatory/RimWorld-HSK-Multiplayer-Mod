@@ -34,7 +34,7 @@ The launcher defaults to `menu` when that run exists and to `ready` otherwise. P
 
 ## One-click multiplayer Quicktest
 
-Double-click `Start-HSK-Host+Client.cmd` to start a temporary Quicktest colony on the host. It uses the built-in RimWorld `-quicktest` flag and the lab's automatic hosting override. The launcher waits for the server to finish starting, then opens the client and connects it to `127.0.0.1:30502`. Both instances start in 1120 × 768 windows. Select **Ignore** if either instance displays the Steam API startup message.
+Double-click `Start-HSK-Host+Client.cmd` to open the host and client together in 1120 × 768 windows. The host uses RimWorld's `-quicktest` flag to generate a temporary colony. The client loads its mods in parallel and waits at the main menu until the server has received the colony, then connects to `127.0.0.1:30502`. Select **Ignore** if either instance displays the Steam API startup message.
 
 The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs. Prepare it once using the current overrides.
 

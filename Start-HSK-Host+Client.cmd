@@ -2,15 +2,16 @@
 setlocal DisableDelayedExpansion
 
 if not "%~1"=="" if /i not "%~1"=="--no-pause" (
-    echo Usage: Start-HSK-Test.cmd [--no-pause]
+    echo Usage: Start-HSK-Host+Client.cmd [--no-pause]
     exit /b 2
 )
 
 set "HSK_LAB_QUICKTEST_RUN=%~dp0.lab\r\HSK-quicktest"
 set "log=%HSK_LAB_QUICKTEST_RUN%\Host\Player.log"
+set "ready=%HSK_LAB_QUICKTEST_RUN%\Quicktest-Ready.txt"
 set "HSK_LAB_TEST_TOKEN=%RANDOM%-%RANDOM%-%RANDOM%"
 
-findstr /L /C:"0002-auto-host-quicktest.patch" "%HSK_LAB_QUICKTEST_RUN%\manifest.json" >nul 2>&1
+findstr /L /C:"0007-wire-parallel-quicktest.patch" "%HSK_LAB_QUICKTEST_RUN%\manifest.json" >nul 2>&1
 if errorlevel 1 goto missing
 if not exist "%HSK_LAB_QUICKTEST_RUN%\Host\Config\ModsConfig.xml" goto missing
 if not exist "%HSK_LAB_QUICKTEST_RUN%\Client\Config\ModsConfig.xml" goto missing
@@ -27,7 +28,8 @@ powershell.exe -NoProfile -NonInteractive -Command ^
     "    if (-not $node) { $node = $prefs.CreateElement($name); [void]$prefs.DocumentElement.AppendChild($node) };" ^
     "    $node.InnerText = $settings[$name];" ^
     "  }; $prefs.Save($path);" ^
-    "  $reports = Get-Item -LiteralPath (Join-Path $env:HSK_LAB_QUICKTEST_RUN ($role + '\MpDesyncs')) -ErrorAction SilentlyContinue;" ^
+    "  $reportPath = Join-Path $env:HSK_LAB_QUICKTEST_RUN ($role + '\MpDesyncs');" ^
+    "  $reports = if (Test-Path -LiteralPath $reportPath -PathType Container) { Get-Item -LiteralPath $reportPath };" ^
     "  if ($reports -and $reports.PSIsContainer -and -not ($reports.Attributes -band [IO.FileAttributes]::ReparsePoint)) {" ^
     "    try {" ^
     "      $old = Get-ChildItem -LiteralPath $reports.FullName -File -Filter 'Desync-*.zip' | Where-Object { $_.Name -match '^Desync-[0-9]+\.zip$' } | Sort-Object LastWriteTimeUtc, Name -Descending | Select-Object -Skip 1;" ^
@@ -44,13 +46,17 @@ echo [1/2] Starting the host and generating a Quicktest colony.
 call "%~dp0Start-HSK.cmd" host quicktest --quicktest-host
 if errorlevel 1 goto failed
 
+echo [2/2] Starting the client. It will join once the colony is ready.
+call "%~dp0Start-HSK.cmd" client quicktest --quicktest-client
+if errorlevel 1 goto failed
+
 set "attempts=120"
 :wait
+findstr /L /X /C:"%HSK_LAB_TEST_TOKEN%" "%ready%" >nul 2>&1
+if not errorlevel 1 goto ready
 findstr /L /C:"-hsk-lab-autohost=%HSK_LAB_TEST_TOKEN%" "%log%" >nul 2>&1
 if not errorlevel 1 (
-    findstr /L /X /C:"Server started." "%log%" >nul 2>&1
-    if not errorlevel 1 goto client
-    findstr /L /C:"HSK Lab quicktest could not start its local server." "%log%" >nul 2>&1
+    findstr /L /C:"HSK Lab quicktest could not" "%log%" >nul 2>&1
     if not errorlevel 1 goto failed
 )
 set /a attempts-=1 >nul
@@ -59,10 +65,8 @@ timeout /t 2 /nobreak >nul
 if errorlevel 1 goto failed
 goto wait
 
-:client
-echo [2/2] Host is ready. Starting the client on 127.0.0.1:30502.
-call "%~dp0Start-HSK.cmd" client quicktest --connect
-if errorlevel 1 goto failed
+:ready
+echo Host is ready. The client will join 127.0.0.1:30502 when its menu loads.
 exit /b 0
 
 :missing

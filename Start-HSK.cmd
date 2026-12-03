@@ -20,6 +20,7 @@ for /f "eol=| delims=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456
 set "launchArgs="
 if /i "%~3"=="--connect" if "%role%"=="Client" set "launchArgs=-connect=127.0.0.1:30502"
 if /i "%~3"=="--quicktest-host" if "%role%"=="Host" if /i "%runName%"=="quicktest" if defined HSK_LAB_TEST_TOKEN set "launchArgs=-quicktest -hsk-lab-autohost=%HSK_LAB_TEST_TOKEN%"
+if /i "%~3"=="--quicktest-client" if "%role%"=="Client" if /i "%runName%"=="quicktest" if defined HSK_LAB_TEST_TOKEN set "launchArgs=-hsk-lab-autojoin=%HSK_LAB_TEST_TOKEN%"
 if not "%~3"=="" if not defined launchArgs goto usage
 if not "%~4"=="" goto usage
 

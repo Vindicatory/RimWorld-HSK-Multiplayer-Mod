@@ -35,7 +35,7 @@ public class QuicktestTests
     }
 
     [Test]
-    public async Task StartsClientAfterHostIsReadyAndSetsWindowPreferences()
+    public async Task StartsBothInstancesBeforeReadinessAndSetsWindowPreferences()
     {
         PrepareProfile("Server started.");
 
@@ -45,8 +45,9 @@ public class QuicktestTests
         Assert.That(File.ReadAllLines(Path.Combine(sandbox, "started.txt")), Is.EqualTo(new[]
         {
             "host quicktest --quicktest-host",
-            "client quicktest --connect",
+            "client quicktest --quicktest-client",
         }));
+        Assert.That(result.Output, Does.Contain("Host is ready"));
         foreach (var role in new[] { "Host", "Client" })
         {
             var prefs = XElement.Load(Path.Combine(run, role, "Config", "Prefs.xml"));
@@ -124,15 +125,22 @@ public class QuicktestTests
         .Element("activeMods")!.Elements("li").Select(mod => mod.Value).ToArray();
 
     [Test]
-    public async Task DoesNotStartClientWhenHostReportsFailure()
+    public async Task DoesNotSignalReadinessWhenHostFailsAfterAnEarlierRun()
     {
         PrepareProfile("HSK Lab quicktest could not start its local server.");
+        string ready = Path.Combine(run, "Quicktest-Ready.txt");
+        File.WriteAllText(ready, "previous-run\r\n");
 
         var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
 
         Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
         Assert.That(result.Output, Does.Contain("Quicktest startup failed"));
-        Assert.That(File.ReadAllLines(Path.Combine(sandbox, "started.txt")), Is.EqualTo(new[] { "host quicktest --quicktest-host" }));
+        Assert.That(File.ReadAllLines(Path.Combine(sandbox, "started.txt")), Is.EqualTo(new[]
+        {
+            "host quicktest --quicktest-host",
+            "client quicktest --quicktest-client",
+        }));
+        Assert.That(File.ReadAllText(ready), Is.EqualTo("previous-run\r\n"));
     }
 
     [Test]
@@ -174,18 +182,21 @@ public class QuicktestTests
             File.WriteAllText(Path.Combine(config.FullName, "ModsConfig.xml"), "<ModsConfigData/>");
         }
 
-        File.WriteAllText(Path.Combine(run, "manifest.json"), "{\"patches\": [\"0002-auto-host-quicktest.patch\"]}");
+        File.WriteAllText(Path.Combine(run, "manifest.json"), "{\"patches\": [\"0007-wire-parallel-quicktest.patch\"]}");
         File.WriteAllText(Path.Combine(run, "Host", "Config", "Prefs.xml"), "<PrefsData><fullscreen>True</fullscreen><devMode>True</devMode></PrefsData>");
 
-        // Record the calls and supply the host's log without starting RimWorld.
+        // The fake host only becomes ready when the fake client has already started.
         File.WriteAllLines(Path.Combine(sandbox, "Start-HSK.cmd"), new[]
         {
             "@echo off",
             "echo %*>>\"%~dp0started.txt\"",
-            "if /i not \"%~1\"==\"host\" exit /b 0",
+            "if /i not \"%~1\"==\"host\" goto client",
             "set \"log=%HSK_LAB_QUICKTEST_RUN%\\Host\\Player.log\"",
             ">\"%log%\" echo -hsk-lab-autohost=%HSK_LAB_TEST_TOKEN%",
             $">>\"%log%\" echo {hostOutcome}",
+            "exit /b 0",
+            ":client",
+            $"if \"{hostOutcome}\"==\"Server started.\" >\"%HSK_LAB_QUICKTEST_RUN%\\Quicktest-Ready.txt\" echo %HSK_LAB_TEST_TOKEN%",
             "exit /b 0",
         });
     }
