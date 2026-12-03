@@ -183,7 +183,9 @@ For a desync during loading or reconnecting, reproduce it with Multiplayer debug
 
 For a Combat Extended turret desync, compare **Combat Extended turret state before decisions** in the client and host traces. Match the turret ID, map tick, and phase, starting before the first differing RNG trace. The rows include current and forced targets, operator, warmup, cooldown, ammo, reload state, RNG, and turret-top rotation and idle timers. The section covers the failing sync interval and reports when its oldest samples were dropped. For a manual KPV reproduction, man the turret, let it acquire a hostile target, and repeat after reconnecting the client.
 
-The lab registers Combat Extended turret commands for forced attack, stopping a forced attack, and holding fire with Multiplayer. In a manual check, issue a forced attack and cancel it from each peer. Also open a loot container that spawns food. Multiplayer skips the optional Assorted Tweaks ingredient rewrite on spawn and during reload, so the spawned items keep their existing ingredients.
+The lab registers Combat Extended gameplay commands for turrets, ammo, autoloaders, and loadouts. It also synchronizes fire arcs, CIWS target filters, world artillery orders, and weapon attachment edits. Check visible changes on both peers, especially when issuing a command from the client and after a reconnect.
+
+For the loot regression, open a container that spawns food. Multiplayer skips the optional Assorted Tweaks ingredient rewrite on spawn and during reload, so the spawned items keep their existing ingredients.
 
 For an ordered-job desync, compare **Ordered job conditions** in both traces. Match the pawn, job, and targets and find the first condition with a different result. In multiplayer, job checks use the live forbidden state and Pick Up And Haul allocates an unload job only when it needs one for a reservation or queue action.
 
