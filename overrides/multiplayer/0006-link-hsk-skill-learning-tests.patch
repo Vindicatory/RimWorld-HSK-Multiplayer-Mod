@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 94c16fa..e9bf7f9 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -26,6 +26,7 @@
+       <Compile Include="../Client/Desyncs/LoadTickReport.cs" Link="LoadTickReport.cs" />
+       <Compile Include="../Client/Desyncs/HangSampleGate.cs" Link="HangSampleGate.cs" />
+       <Compile Include="../Client/Desyncs/WindowsThreadSampler.cs" Link="WindowsThreadSampler.cs" />
++      <Compile Include="../Client/Patches/SkillLearningTimestampIl.cs" Link="SkillLearningTimestampIl.cs" />
+     </ItemGroup>
+ 
+ </Project>
