@@ -1,0 +1,65 @@
+diff --git a/Source/Client/OnMainThread.cs b/Source/Client/OnMainThread.cs
+--- a/Source/Client/OnMainThread.cs
++++ b/Source/Client/OnMainThread.cs
+@@ -14,6 +14,9 @@ namespace Multiplayer.Client
+         private static ActionQueue queue = new();
+         private static List<(Action action, float atTime)> scheduled = new();
+ 
++        private bool quickTestHostPending = GenCommandLine.CommandLineArgPassed("quicktest")
++            && GenCommandLine.TryGetCommandLineArg("hsk-lab-autohost", out _);
++
+         public void Update()
+         {
+             // Changing scene
+@@ -33,7 +36,8 @@ namespace Multiplayer.Client
+ 
+             queue.RunQueue(Log.Error);
+             RunScheduled();
++            TryHostQuickTest();
+ 
+             if (SteamManager.Initialized)
+                 SteamIntegration.UpdateRichPresence();
+ 
+@@ -52,6 +56,30 @@ namespace Multiplayer.Client
+                         ClientUtil.HandleReceive(packet.data, packet.reliable);
+         }
+ 
++        private void TryHostQuickTest()
++        {
++            if (!quickTestHostPending || LongEventHandler.AnyEventNowOrWaiting
++                || Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null)
++                return;
++
++            quickTestHostPending = false;
++            if (Multiplayer.session != null || Multiplayer.LocalServer != null)
++                return;
++
++            var settings = new ServerSettings
++            {
++                gameName = "HSK Lab Quicktest",
++                direct = true,
++                directAddress = $"127.0.0.1:{MultiplayerServer.DefaultPort}",
++                lan = false,
++                debugMode = true,
++            };
++            if (HostWindow.TryStartLocalServer(settings))
++                HostUtil.HostServer(settings, false);
++            else
++                Log.Error("HSK Lab quicktest could not start its local server.");
++        }
++
+         public void OnApplicationQuit()
+         {
+             Multiplayer.StopMultiplayer();
+diff --git a/Source/Client/Windows/HostWindow.cs b/Source/Client/Windows/HostWindow.cs
+--- a/Source/Client/Windows/HostWindow.cs
++++ b/Source/Client/Windows/HostWindow.cs
+@@ -450,7 +450,7 @@ namespace Multiplayer.Client
+             return success;
+         }
+ 
+-        static bool TryStartLocalServer(ServerSettings settings)
++        internal static bool TryStartLocalServer(ServerSettings settings)
+         {
+             var localServer = new MultiplayerServer(settings);
+             localServer.liteNet.StartNet();

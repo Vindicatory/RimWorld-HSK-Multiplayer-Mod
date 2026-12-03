@@ -7,14 +7,29 @@ Build and run an isolated Windows test setup for Hardcore SK (HSK) and RimWorld 
 If the `HSK-menu` run is already prepared, double-click `Start-HSK.cmd` or run these commands from the repository root.
 
 1. Run `.\Start-HSK.cmd host menu`. If RimWorld reports that the Steam API is unavailable, select **Ignore** for this local test.
-2. Create or load a colony. Open the pause menu, select **Host**, and use **Direct** at `127.0.0.1:30502`. Leave **Multifaction** off for shared-faction co-op, including campaigns with several settlements in that faction.
+2. Create or load a colony. Open the pause menu, select **Host a server**, and use **Direct** at `127.0.0.1:30502`. Leave **Multifaction** off for shared-faction co-op, including campaigns with several settlements in that faction.
 3. Run `.\Start-HSK.cmd client menu`. In the second instance, choose **Multiplayer → Direct** and join `127.0.0.1:30502`.
+
+To join automatically on startup, run `.\Start-HSK.cmd client menu --connect` after the host is listening. Prepared runs enable RimWorld Development Mode and default the Multiplayer host's **Gameplay → Dev mode** setting to on. Multiplayer grants dev tools to the host by default. Select **Everyone** next to **Dev mode** if the client needs those tools during the test.
 
 The launcher defaults to `menu` when that run exists and to `ready` otherwise. Pass an explicit run name to select a different setup. The loopback address is for two clients on one PC. A remote player needs the same game build, DLC, mods, load order, and gameplay settings, plus a host address reachable from their PC.
 
+## One-click multiplayer Quicktest
+
+Double-click `Start-HSK-Host+Client.cmd` to start a temporary Quicktest colony on the host. It uses the built-in RimWorld `-quicktest` flag and the lab's automatic hosting override. The launcher waits for the server to finish starting, then opens the client and connects it to `127.0.0.1:30502`. Both instances start in 1120 × 768 windows. Select **Ignore** if either instance displays the Steam API startup message.
+
+The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs. Prepare it once using the current overrides.
+
+```powershell
+.\lab.ps1 -Action Build
+.\lab.ps1 -Action Prepare -Profile HSK -Run quicktest
+```
+
+Each launch generates a new colony in Development Mode. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
+
 ## Prepare a fresh workspace
 
-Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The optional upstream unit tests also need the .NET 6 runtime. Both `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
+Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The optional upstream unit tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
 
 | Dependency | Pinned version |
 | --- | --- |
@@ -31,6 +46,16 @@ Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK th
 `Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides to a fresh copy of the pinned source and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
 
 Use a new `-Run` name for each experiment. `Prepare` requires an unused run directory, so earlier saves and logs remain available for comparison.
+
+## Keep saves between runs
+
+Each run and role has its own save directory. Use the same run name and role to continue an existing save. Single-player saves are under `Host/Saves` and Multiplayer saves are under `Host/MpReplays`. Open a single-player save through **Load game** or use the **Host** tab in the **Multiplayer** browser to resume a Multiplayer save.
+
+To start a new run with copies of the saves and replays from an earlier run of the same profile, pass `-SavesFromRun` during preparation. Each role gets only its own files.
+
+```powershell
+.\lab.ps1 -Action Prepare -Profile HSK -Run menu-next -SavesFromRun menu
+```
 
 ## Fetch current upstream sources
 

@@ -16,6 +16,8 @@ param(
 
     [string]$GameRoot = "${env:ProgramFiles(x86)}\Steam\steamapps\common\RimWorld",
     [string]$HskRoot,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$')]
+    [string]$SavesFromRun,
     [switch]$UseBuiltMultiplayer,
     [switch]$Connect
 )
@@ -93,6 +95,20 @@ function Write-ModsConfig($Template, [string[]]$Ids, [string]$Version, $Destinat
     $config.Save($Destination)
 }
 
+function Enable-DevelopmentMode($ConfigRoot) {
+    $path = Join-Path $ConfigRoot 'Prefs.xml'
+    [xml]$prefs = if (Test-Path -LiteralPath $path) { Read-Xml $path } else { '<PrefsData/>' }
+    $setting = $prefs.SelectSingleNode('/PrefsData/devMode')
+    if (-not $setting) {
+        $setting = $prefs.CreateElement('devMode')
+        [void]$prefs.DocumentElement.AppendChild($setting)
+    }
+    if ($setting.InnerText -ne 'True') {
+        $setting.InnerText = 'True'
+        $prefs.Save($path)
+    }
+}
+
 function Write-LocalServerSettings($ConfigRoot) {
     @'
 <?xml version="1.0" encoding="utf-8"?>
@@ -102,6 +118,7 @@ function Write-LocalServerSettings($ConfigRoot) {
       <directAddress>127.0.0.1:30502</directAddress>
       <direct>True</direct>
       <lan>False</lan>
+      <debugMode>True</debugMode>
     </serverSettings>
   </ModSettings>
 </SettingsBlock>
@@ -205,6 +222,13 @@ switch ($Action) {
         if (Test-Path -LiteralPath $runRoot) {
             throw "Run already exists at $runRoot. Pick a new -Run to keep the existing saves and logs."
         }
+        $saveSource = if ($SavesFromRun) {
+            $source = Join-Path $lab "r/$Profile-$SavesFromRun"
+            if (-not (Test-Path -LiteralPath "$source/manifest.json" -PathType Leaf)) {
+                throw "Save source run is not prepared at $source."
+            }
+            $source
+        }
         $GameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
         $installedVersion = (Get-Content -LiteralPath (Join-Path $GameRoot 'Version.txt') -Raw).Trim()
         if ($installedVersion -notmatch "^$([regex]::Escape($gameVersion))(\s|$)") {
@@ -279,7 +303,16 @@ switch ($Action) {
                 Copy-Tree "$overrides/hsk/Config" $configRoot @('/IS', '/IT')
             }
             Write-ModsConfig $template $playerMods $installedVersion (Join-Path $configRoot 'ModsConfig.xml')
+            Enable-DevelopmentMode $configRoot
             if ($playerRole -ne 'Solo') { Write-LocalServerSettings $configRoot }
+            if ($saveSource) {
+                foreach ($folder in @('Saves', 'MpReplays')) {
+                    $previous = Join-Path $saveSource "$playerRole/$folder"
+                    if (Test-Path -LiteralPath $previous -PathType Container) {
+                        Copy-Tree $previous (Join-Path $dataRoot $folder)
+                    }
+                }
+            }
         }
         [ordered]@{
             profile = $Profile
