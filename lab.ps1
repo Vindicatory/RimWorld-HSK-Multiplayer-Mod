@@ -333,6 +333,9 @@ switch ($Action) {
         if ($lastDlc -lt 0) { throw 'The profile must include RimWorld Core.' }
         $ordered = [System.Collections.Generic.List[string]]::new([string[]]$ids)
         $ordered.Insert($lastDlc + 1, $mpId)
+        # RocketMan's Soyuz plugin changes pawn tick frequency based on the local camera.
+        $multiplayerExcludedMods = @($ordered | Where-Object { $_ -eq 'krkr.rocketman' })
+        foreach ($id in $multiplayerExcludedMods) { [void]$ordered.Remove($id) }
 
         Copy-Tree $GameRoot $game @('/XD', 'Mods', 'Source', '/XF', 'steam_appid.txt')
         $gameMods = Join-Path $game 'Mods'
@@ -387,6 +390,7 @@ switch ($Action) {
             multiplayerVersion = $mpVersion
             multiplayerCommit = $mpCommit
             multiplayerBuild = if ($buildSource) { 'local' } else { 'release' }
+            multiplayerExcludedMods = $multiplayerExcludedMods
             multiplayerPatches = if ($buildSource) { ,$patchInfo } else { ,@() }
             multiplayerSourceFiles = if ($buildSource) { ,$sourceInfo } else { ,@() }
             multiplayerSha256 = (Get-FileHash -LiteralPath "$mpDest/$mpAssembly").Hash

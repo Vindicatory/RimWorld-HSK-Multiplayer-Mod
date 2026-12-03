@@ -27,6 +27,13 @@ powershell.exe -NoProfile -NonInteractive -Command ^
     "    if (-not $node) { $node = $prefs.CreateElement($name); [void]$prefs.DocumentElement.AppendChild($node) };" ^
     "    $node.InnerText = $settings[$name];" ^
     "  }; $prefs.Save($path);" ^
+    "  $reports = Get-Item -LiteralPath (Join-Path $env:HSK_LAB_QUICKTEST_RUN ($role + '\MpDesyncs')) -ErrorAction SilentlyContinue;" ^
+    "  if ($reports -and $reports.PSIsContainer -and -not ($reports.Attributes -band [IO.FileAttributes]::ReparsePoint)) {" ^
+    "    try {" ^
+    "      $old = Get-ChildItem -LiteralPath $reports.FullName -File -Filter 'Desync-*.zip' | Where-Object { $_.Name -match '^Desync-[0-9]+\.zip$' } | Sort-Object LastWriteTimeUtc, Name -Descending | Select-Object -Skip 1;" ^
+    "      foreach ($archive in $old) { Remove-Item -LiteralPath $archive.FullName };" ^
+    "    } catch { Write-Warning ('Could not remove old Quicktest desync reports for ' + $role + '. ' + $_.Exception.Message) };" ^
+    "  };" ^
     "}"
 if errorlevel 1 (
     echo Could not set the Quicktest window preferences.

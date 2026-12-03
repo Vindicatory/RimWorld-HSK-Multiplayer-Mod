@@ -43,7 +43,7 @@ The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs
 .\lab.ps1 -Action Prepare -Profile HSK -Run quicktest
 ```
 
-Each launch generates a new colony in Development Mode. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
+Each launch generates a new colony in Development Mode. Before starting the host, the launcher keeps the newest numbered desync archive for each role and removes older numbered archives from that role's `MpDesyncs` folder. Copy any report you want to keep out of that folder before another run. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
 
 ## Prepare a fresh workspace
 
@@ -124,7 +124,7 @@ After a manual Quicktest, close both instances and run `.\Test-HSK.cmd quicktest
 
 | Profile | What to check |
 | --- | --- |
-| HSK | Full HSK with Multiplayer. Start it with `.\Start-HSK.cmd host menu`. |
+| HSK | HSK with Multiplayer. The host and client exclude RocketMan because its Soyuz plugin uses the local camera to decide when pawns tick. Start it with `.\Start-HSK.cmd host menu`. |
 | Solo | The same HSK run with Multiplayer inactive. Start it with `.\Start-HSK.cmd solo menu` to compare a startup failure. |
 | Control | RimWorld, installed DLC, Harmony, Prepatcher, and the official Multiplayer release. Use `-UseBuiltMultiplayer` during preparation to compare the local build. |
 

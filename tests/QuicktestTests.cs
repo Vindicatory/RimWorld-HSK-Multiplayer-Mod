@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Xml.Linq;
 using NUnit.Framework;
 
@@ -57,6 +58,70 @@ public class QuicktestTests
         var hostPrefs = XElement.Load(Path.Combine(run, "Host", "Config", "Prefs.xml"));
         Assert.That((string?)hostPrefs.Element("devMode"), Is.EqualTo("True"));
     }
+
+    [Test]
+    public async Task KeepsOnlyNewestNumberedDesyncArchivePerRole()
+    {
+        PrepareProfile("Server started.");
+        var older = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var role in new[] { "Host", "Client" })
+        {
+            var reports = Directory.CreateDirectory(Path.Combine(run, role, "MpDesyncs"));
+            string oldReport = Path.Combine(reports.FullName, "Desync-99.zip");
+            string latestReport = Path.Combine(reports.FullName, "Desync-01.zip");
+            File.WriteAllText(oldReport, "older report");
+            File.WriteAllText(latestReport, "latest report");
+            File.WriteAllText(Path.Combine(reports.FullName, "Desync-notes.zip"), "unrelated archive");
+            File.SetLastWriteTimeUtc(oldReport, older);
+            File.SetLastWriteTimeUtc(latestReport, older.AddDays(1));
+        }
+
+        var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+        foreach (var role in new[] { "Host", "Client" })
+        {
+            var remaining = Directory.GetFiles(Path.Combine(run, role, "MpDesyncs")).Select(Path.GetFileName);
+            Assert.That(remaining, Is.EquivalentTo(new[] { "Desync-01.zip", "Desync-notes.zip" }), role);
+        }
+    }
+
+    [Test]
+    public async Task PrepareExcludesRocketManFromMultiplayerAndKeepsItInSolo()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "lab.ps1"), Path.Combine(sandbox, "lab.ps1"));
+
+        WriteFixture("fixture-game/Version.txt", "1.5.4409 rev1118");
+        WriteFixture("fixture-game/RimWorldWin64_Data/Managed/Assembly-CSharp.dll", "assembly placeholder");
+        WriteFixture(".lab/mp-release/Multiplayer/1.5/AssembliesCustom/Multiplayer.dll", "assembly placeholder");
+        WriteFixture("fixture-hsk/Config/Prefs.xml", "<PrefsData/>");
+        WriteFixture("fixture-hsk/Mods/Harmony/About/About.xml", "<ModMetaData><packageId>brrainz.harmony</packageId></ModMetaData>");
+        WriteFixture("fixture-hsk/Mods/RocketMan/About/About.xml", "<ModMetaData><packageId>Krkr.RocketMan</packageId></ModMetaData>");
+        WriteFixture("fixture-hsk/ModsConfig.xml", "<ModsConfigData><version/><activeMods><li>brrainz.harmony</li><li>ludeon.rimworld</li><li>Krkr.RocketMan</li></activeMods></ModsConfigData>");
+
+        var result = await RunBatch("pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File lab.ps1 -Action Prepare -Run quicktest -GameRoot fixture-game -HskRoot fixture-hsk");
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+        foreach (string role in new[] { "Host", "Client" })
+        {
+            Assert.That(ReadMods(role), Is.EqualTo(new[] { "brrainz.harmony", "ludeon.rimworld", "rwmt.multiplayer" }));
+        }
+        Assert.That(ReadMods("Solo"), Is.EqualTo(new[] { "brrainz.harmony", "ludeon.rimworld", "krkr.rocketman" }));
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(run, "manifest.json")));
+        Assert.That(manifest.RootElement.GetProperty("multiplayerExcludedMods").EnumerateArray().Select(mod => mod.GetString()),
+            Is.EqualTo(new[] { "Krkr.RocketMan" }));
+        Assert.That(File.Exists(Path.Combine(run, "game", "Mods", "RocketMan", "About", "About.xml")), Is.True);
+    }
+
+    private void WriteFixture(string relativePath, string contents)
+    {
+        string path = Path.Combine(sandbox, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, contents);
+    }
+
+    private string[] ReadMods(string role) => XElement.Load(Path.Combine(run, role, "Config", "ModsConfig.xml"))
+        .Element("activeMods")!.Elements("li").Select(mod => mod.Value).ToArray();
 
     [Test]
     public async Task DoesNotStartClientWhenHostReportsFailure()
