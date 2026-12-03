@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Fetch', 'Build', 'Test', 'Prepare', 'Start', 'Collect')]
+    [ValidateSet('Fetch', 'Review', 'Build', 'Test', 'Prepare', 'Start', 'Collect')]
     [string]$Action,
 
     [ValidateSet('Control', 'HSK')]
@@ -130,6 +130,34 @@ function Get-StagedMultiplayer {
     return $source
 }
 
+function New-MultiplayerSource([switch]$ForReview) {
+    if (-not (Test-Path -LiteralPath $sourceArchive)) {
+        throw 'Multiplayer source archive is missing. Run Fetch first.'
+    }
+    $id = [guid]::NewGuid().ToString('N')
+    $stage = Join-Path $lab "builds/$id"
+    $source = Join-Path $stage "Multiplayer-$mpCommit"
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($sourceArchive, $stage)
+    if ($patchFiles) {
+        & git -C $source init --quiet
+        if ($LASTEXITCODE -ne 0) { throw 'Could not initialize the temporary Multiplayer directory.' }
+        if ($ForReview) {
+            & git -C $source config --local core.autocrlf false
+            if ($LASTEXITCODE -ne 0) { throw 'Could not configure line endings in the temporary review directory.' }
+            & git -C $source config --local core.eol lf
+            if ($LASTEXITCODE -ne 0) { throw 'Could not configure the original line endings for review.' }
+            & git -C $source -c core.safecrlf=false add --all
+            if ($LASTEXITCODE -ne 0) { throw 'Could not index the original Multiplayer files for review.' }
+        }
+        foreach ($patch in $patchFiles) {
+            & git -C $source apply -- $patch.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Could not apply $($patch.Name) to Multiplayer $mpCommit." }
+        }
+    }
+    return @{ Id = $id; Stage = $stage; Source = $source }
+}
+
 switch ($Action) {
     'Fetch' {
         foreach ($folder in @($downloads, "$lab/mp-release", "$lab/mp-source", "$lab/hsk-source")) {
@@ -140,26 +168,31 @@ switch ($Action) {
         Get-Archive 'Hardcore-SK-5012010.zip' "https://codeload.github.com/HardcoreSK/Hardcore-SK/zip/$hskCommit" "$lab/hsk-source" "$pinnedHsk/ModsConfig.xml"
         break
     }
-    'Build' {
-        if (-not (Test-Path -LiteralPath $sourceArchive)) { throw 'Multiplayer source archive is missing. Run Fetch first.' }
-        $buildId = [guid]::NewGuid().ToString('N')
-        $stage = Join-Path $lab "builds/$buildId"
-        New-Item -ItemType Directory -Path $stage -Force | Out-Null
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($sourceArchive, $stage)
-        $buildSource = Join-Path $stage "Multiplayer-$mpCommit"
-        if ($patchFiles) {
-            & git -C $buildSource init --quiet
-            if ($LASTEXITCODE -ne 0) { throw 'Could not initialize the temporary Multiplayer build directory.' }
-            foreach ($patch in $patchFiles) {
-                & git -C $buildSource apply -- $patch.FullName
-                if ($LASTEXITCODE -ne 0) { throw "Could not apply $($patch.Name) to Multiplayer $mpCommit." }
-            }
+    'Review' {
+        if (-not $patchFiles) {
+            Write-Output 'No Multiplayer overrides to review.'
+            break
         }
+        $review = New-MultiplayerSource -ForReview
+        & git -C $review.Source -c core.safecrlf=false add --intent-to-add --all
+        if ($LASTEXITCODE -ne 0) { throw 'Could not index new Multiplayer files for review.' }
+        & git -C $review.Source diff --check
+        if ($LASTEXITCODE -ne 0) { throw 'The Multiplayer overrides failed git diff --check.' }
+        Write-Output "Multiplayer changes against $mpCommit"
+        & git --no-pager -C $review.Source diff --color=auto
+        if ($LASTEXITCODE -ne 0) { throw 'Could not show the Multiplayer changes.' }
+        Write-Output "Patched C# files: $($review.Source)"
+        break
+    }
+    'Build' {
+        $build = New-MultiplayerSource
+        $buildSource = $build.Source
         & dotnet build "$buildSource/Source/Client/Multiplayer.csproj" -c Release --packages "$lab/nuget" --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Multiplayer build failed.' }
-        [ordered]@{ id = $buildId; commit = $mpCommit; patchHash = $patchHash } |
-            ConvertTo-Json | Set-Content -LiteralPath "$stage/build.json" -Encoding utf8
-        Move-Item -LiteralPath "$stage/build.json" -Destination $buildInfoPath -Force
+        $buildInfo = Join-Path $build.Stage 'build.json'
+        [ordered]@{ id = $build.Id; commit = $mpCommit; patchHash = $patchHash } |
+            ConvertTo-Json | Set-Content -LiteralPath $buildInfo -Encoding utf8
+        Move-Item -LiteralPath $buildInfo -Destination $buildInfoPath -Force
         break
     }
     'Test' {
