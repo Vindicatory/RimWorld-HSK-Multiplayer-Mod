@@ -143,6 +143,8 @@ For a startup failure or missing menu, inspect the run's `manifest.json`, `Host/
 
 The command prints the report directory. It contains the manifest, available player logs and mod lists, and the latest available desync report, replay, and save for each role.
 
+For a desync during loading or reconnecting, reproduce it with Multiplayer debug mode enabled on the host. Quicktest enables it automatically. Open the newest `Desync-*.zip` and look for **Before the first map tick after load** in `local_traces.txt` and `host_traces.txt`. Compare the same map and tick on each side. Each tick list has separate membership and order fingerprints, and the pawn rows include positions, jobs, path state, and movement costs. The section is present when the desynced interval contains a load tick and that player's trace is available. Keep both `Player.log` files with the archive.
+
 ## Local file reference
 
 | Path | Contents |

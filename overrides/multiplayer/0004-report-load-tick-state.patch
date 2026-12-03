@@ -1,0 +1,72 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index be8823d..6feb3dd 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -24,6 +24,7 @@ namespace Multiplayer.Client
+ 
+         public List<StackTraceLogItem> desyncStackTraces = new();
+         public List<int> desyncStackTraceHashes = new();
++        internal Dictionary<int, string> loadTickDiagnostics;
+         public bool simulating;
+         public RoundModeEnum roundMode;
+ 
+@@ -140,7 +141,8 @@ namespace Multiplayer.Client
+                 desyncStackTraces
+                 .Skip(start)
+                 .Take(end - start)
+-                .Join(a => traceId++ + " " + a, "\n\n");
++                .Join(a => traceId++ + " " + a, "\n\n")
++                + Desyncs.LoadTickReport.Format(loadTickDiagnostics);
+         }
+ 
+         public void Clear()
+diff --git a/Source/Client/Desyncs/SaveableDesyncInfo.cs b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+index f3bfa83..8077810 100644
+--- a/Source/Client/Desyncs/SaveableDesyncInfo.cs
++++ b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Diagnostics;
+ using System.IO;
+ using System.IO.Compression;
+@@ -63,7 +63,7 @@ public class SaveableDesyncInfo
+         {
+             if (count == 0)
+             {
+-                return $"No traces (remote: {remoteCount}, local: {localCount})";
++                return $"No traces (remote: {remoteCount}, local: {localCount})" + LoadTickReport.Format(local.loadTickDiagnostics);
+             }
+ 
+             traceMessage = "Note: trace hashes are equal between local and remote\n\n";
+diff --git a/Source/Client/Saving/LoadPatch.cs b/Source/Client/Saving/LoadPatch.cs
+index cd249e7..9c6205e 100644
+--- a/Source/Client/Saving/LoadPatch.cs
++++ b/Source/Client/Saving/LoadPatch.cs
+@@ -1,4 +1,4 @@
+-﻿using HarmonyLib;
++using HarmonyLib;
+ using Multiplayer.Client.Saving;
+ using Verse;
+ using Verse.Profile;
+@@ -46,7 +46,7 @@ namespace Multiplayer.Client
+                 {
+                     // Inits all caches
+                     foreach (ITickable tickable in TickPatch.AllTickables)
+-                        tickable.Tick();
++                        Desyncs.LoadTickDiagnostics.Tick(tickable);
+ 
+                     if (!Current.Game.Maps.Any())
+                     {
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index fd884bb..549c2a8 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -22,6 +22,7 @@
+     <ItemGroup>
+       <ProjectReference Include="..\Common\Common.csproj" />
+       <Compile Include="../Client/Patches/PawnCallRandomPatch.cs" Link="PawnCallRandomPatch.cs" />
++      <Compile Include="../Client/Desyncs/LoadTickReport.cs" Link="LoadTickReport.cs" />
+     </ItemGroup>
+ 
+ </Project>
