@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Collections;
 using Multiplayer.Client.Patches;
 
 namespace Multiplayer.Tests
@@ -122,6 +123,66 @@ namespace Multiplayer.Tests
             Assert.That(HskCeUiCommit.MatchesSlot(0, 1, new object(), platform), Is.False);
             Assert.That(HskCeUiCommit.MatchesSlot(1, 1, platform, platform), Is.False);
         }
+
+        [Test]
+        public void ResolvesALoadoutSlotByStableIdAfterLoadoutOrderChanges()
+        {
+            var selected = new object();
+            var other = new TestLoadout(4, new[] { new object() });
+            var owner = new TestLoadout(9, new[] { new object(), selected });
+            var sender = new[] { other, owner };
+            var receiver = new[] { owner, other };
+
+            var key = HskCeCommandRegistration.FindSlot(sender, selected, item => ((TestLoadout)item).Id,
+                item => ((TestLoadout)item).Slots);
+
+            Assert.That(key, Is.EqualTo((9, 1)));
+            var resolved = receiver.Single(item => item.Id == key.LoadoutId);
+            Assert.That(HskCeCommandRegistration.ReadSlot<object>(resolved.Slots, key.Index), Is.SameAs(selected));
+        }
+
+        [TestCase(true, 1, true)]
+        [TestCase(true, 0, false)]
+        [TestCase(false, 1, false)]
+        public void OnlyTheClearActionIsQueuedInMultiplayer(bool multiplayer, int option, bool expected)
+        {
+            Assert.That(HskCeUiCommit.ShouldSyncSlotClear(multiplayer, option), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void ParentChangesAllowClearingAndRejectAConcurrentCycleOrMissingParent()
+        {
+            var parents = new Dictionary<int, int> { [5] = 0, [6] = 5, [7] = 0, [8] = 8 };
+            int? ParentOf(int id) => parents.TryGetValue(id, out int parent) ? parent : null;
+
+            Assert.That(HskCeCommandRegistration.CanSetLoadoutParent(5, 0, ParentOf), Is.True);
+            Assert.That(HskCeCommandRegistration.CanSetLoadoutParent(5, 7, ParentOf), Is.True);
+            Assert.That(HskCeCommandRegistration.CanSetLoadoutParent(5, 6, ParentOf), Is.False);
+            Assert.That(HskCeCommandRegistration.CanSetLoadoutParent(5, 8, ParentOf), Is.False);
+            Assert.That(HskCeCommandRegistration.CanSetLoadoutParent(5, 9, ParentOf), Is.False);
+        }
+
+        [Test]
+        public void ReceivingLoadoutDeletionDoesNotRequireTheOtherPeerToHaveTheDialogOpen()
+        {
+            var dialog = new object();
+            var updates = new List<object>();
+            HskCeCommandRegistration.IfDialogOpen<object>(null!, updates.Add);
+            HskCeCommandRegistration.IfDialogOpen(dialog, updates.Add);
+
+            Assert.That(updates, Is.EqualTo(new[] { dialog }));
+        }
+
+        [Test]
+        public void MissingLoadoutsAndSlotsDoNotResolveToAnotherSlot()
+        {
+            Assert.That(HskCeCommandRegistration.FindSlot(new[] { new TestLoadout(4, new[] { new object() }) },
+                new object(), item => ((TestLoadout)item).Id, item => ((TestLoadout)item).Slots), Is.EqualTo((-1, -1)));
+            Assert.That(HskCeCommandRegistration.ReadSlot<object>(null!, 0), Is.Null);
+            Assert.That(HskCeCommandRegistration.ReadSlot<object>(new[] { new object() }, 1), Is.Null);
+        }
+
+        private sealed record TestLoadout(int Id, IList Slots);
     }
 }
 

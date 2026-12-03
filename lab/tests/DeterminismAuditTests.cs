@@ -51,6 +51,17 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsSavedStateChangesBehindDialogCallbacksAndSkipsUnsavedPreview()
+    {
+        var clear = findings.Single(row => row.Evidence.Contains("clears saved collection AuditFixtures.SavedWeaponProfile.attachments", StringComparison.Ordinal));
+        var mode = findings.Single(row => row.Method.EndsWith("SavedWeaponProfile.SetMode", StringComparison.Ordinal));
+        Assert.That(clear.Evidence, Does.Contain("UI callback from AuditFixtures.WeaponProfileDialog.DrawSlot"));
+        Assert.That(clear.Status, Is.EqualTo("Review"));
+        Assert.That(mode.Evidence, Does.Contain("writes saved field AuditFixtures.SavedWeaponProfile.fireMode"));
+        Assert.That(findings.Any(row => row.Method.EndsWith("SavedWeaponProfile.ClearPreview", StringComparison.Ordinal)), Is.False);
+    }
+
+    [Test]
     public void DistinguishesForeignAndApiAttributesFromResolvedRegistrations()
     {
         var foreign = findings.Single(row => row.Method.EndsWith("FixtureTurret.OrderAttack", StringComparison.Ordinal));

@@ -52,6 +52,8 @@ internal static class OrderedJobDiagnostics
         }
         orderedPawn = pawn;
         Add($"sync={TickPatch.Timer} mapTick={Find.TickManager.TicksGame} pawn={pawn.thingIDNumber} order={DescribeJob(job)} previous={DescribeJob(pawn.CurJob)}");
+        if (job.targetA.Thing is Building building)
+            Add($"sync={TickPatch.Timer} pawnFaction={pawn.Faction?.loadID ?? -1} buildingFaction={building.Faction?.loadID ?? -1} godMode={DebugSettings.godMode} spawned={building.Spawned}");
     }
 
     private static JobCondition Evaluate(Func<JobCondition> condition, JobDriver driver)

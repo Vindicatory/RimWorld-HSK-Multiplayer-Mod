@@ -12,6 +12,10 @@ internal static class TurretDiagnostics
 {
     private static readonly Type turretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
     private static readonly TurretFields fields = turretType != null ? new TurretFields(turretType) : null;
+    private static readonly FieldInfo burstShots = AccessTools.Field(typeof(Verb), "burstShotsLeft");
+    private static readonly FieldInfo nextShot = AccessTools.Field(typeof(Verb), "ticksToNextBurstShot");
+    private static readonly Type fireModesType = turretType?.Assembly.GetType("CombatExtended.CompFireModes");
+    private static readonly FieldInfo fireMode = fireModesType == null ? null : AccessTools.Field(fireModesType, "currentFireModeInt");
 
     // Samples are collected on the game thread and attached once Multiplayer has opened this tick's opinion.
     private static readonly TurretTraceBuffer pending = new();
@@ -27,7 +31,7 @@ internal static class TurretDiagnostics
         if (turretType == null)
             yield break;
 
-        foreach (string name in new[] { "Tick", "TryStartShootSomething", "TryFindNewTarget", "BeginBurst" })
+        foreach (string name in new[] { "Tick", "TryStartShootSomething", "TryFindNewTarget", "BeginBurst", "BurstComplete" })
             if (AccessTools.DeclaredMethod(turretType, name) is { } method)
                 yield return method;
 
@@ -39,9 +43,37 @@ internal static class TurretDiagnostics
     [HarmonyPriority(Priority.First)]
     static void Prefix(Building_Turret __instance, MethodBase __originalMethod)
     {
+        var phase = __originalMethod.Name switch
+        {
+            "Tick" => TurretTracePhase.Tick,
+            "TryStartShootSomething" => TurretTracePhase.TryStartShoot,
+            "BeginBurst" => TurretTracePhase.BeginBurst,
+            "BurstComplete" => TurretTracePhase.BurstComplete,
+            _ when __originalMethod.DeclaringType == turretType => TurretTracePhase.FindTarget,
+            _ => TurretTracePhase.FindMultiVerbTarget,
+        };
+        Capture(__instance, phase);
+    }
+
+    [HarmonyPatch(typeof(Verb), "TryCastNextBurstShot")]
+    private static class BurstShot
+    {
+        static bool Prepare() => turretType != null;
+        static void Prefix(Verb __instance) => CaptureBurst(__instance, TurretTracePhase.BeforeBurstShot);
+        static void Postfix(Verb __instance) => CaptureBurst(__instance, TurretTracePhase.AfterBurstShot);
+
+        private static void CaptureBurst(Verb verb, TurretTracePhase phase)
+        {
+            if (AsyncTimeComp.tickingMap != null && turretType.IsInstanceOfType(verb.caster))
+                Capture((Building_Turret)verb.caster, phase, verb);
+        }
+    }
+
+    private static void Capture(Building_Turret turret, TurretTracePhase phase, Verb verb = null)
+    {
         var sync = Multiplayer.game?.sync;
         var map = AsyncTimeComp.tickingMap;
-        if (map == null || sync?.ShouldCollect != true || Multiplayer.GameComp?.debugMode != true || !__instance.Spawned)
+        if (map == null || sync?.ShouldCollect != true || Multiplayer.GameComp?.debugMode != true || !turret.Spawned)
             return;
 
         try
@@ -55,16 +87,16 @@ internal static class TurretDiagnostics
                 pendingTick = tick;
             }
 
-            var phase = __originalMethod.Name switch
+            TurretBurstState? burst = null;
+            if (verb != null)
             {
-                "Tick" => TurretTracePhase.Tick,
-                "TryStartShootSomething" => TurretTracePhase.TryStartShoot,
-                "BeginBurst" => TurretTracePhase.BeginBurst,
-                _ when __originalMethod.DeclaringType == turretType => TurretTracePhase.FindTarget,
-                _ => TurretTracePhase.FindMultiVerbTarget,
-            };
-            var sample = new TurretTraceSample(tick, map.uniqueID, Find.TickManager.TicksGame, __instance.thingIDNumber,
-                __instance.def.defName, phase, Rand.StateCompressed, fields.Capture(__instance));
+                var modes = fireMode == null ? null : verb.EquipmentSource?.AllComps.Find(fireModesType.IsInstanceOfType);
+                burst = new TurretBurstState(verb.state.ToString(), (int?)burstShots?.GetValue(verb) ?? -1,
+                    (int?)nextShot?.GetValue(verb) ?? -1, modes == null ? "-" : fireMode?.GetValue(modes)?.ToString() ?? "-",
+                    verb.castCompleteCallback != null);
+            }
+            var sample = new TurretTraceSample(tick, map.uniqueID, Find.TickManager.TicksGame, turret.thingIDNumber,
+                turret.def.defName, phase, Rand.StateCompressed, fields.Capture(turret), burst);
             pending.Add(sample);
         }
         catch (Exception exception)

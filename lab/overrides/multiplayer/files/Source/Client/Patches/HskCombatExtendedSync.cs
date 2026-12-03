@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -14,6 +14,10 @@ internal static class HskCombatExtendedSync
     private static Type turretType;
     private static PropertyInfo turretAmmo;
     private static PropertyInfo turretFireModes;
+    private static PropertyInfo loadouts;
+    private static PropertyInfo slots;
+    private static FieldInfo loadoutId;
+    private static MethodInfo loadoutById;
 
     internal static void Register()
     {
@@ -44,33 +48,34 @@ internal static class HskCombatExtendedSync
         if (content == null || content.assemblies.loadedAssemblies.Any(assembly => assembly.GetName().Name == "MultiplayerCompat"))
             return;
 
-        var path = Path.Combine(content.RootDir, "AssembliesCompat", "MultiplayerCompat.dll");
-        if (!File.Exists(path))
-            return;
-
-        var bridge = Assembly.LoadFrom(path).GetType("CombatExtended.Compatibility.MultiplayerAPI.MultiplayerCompat");
-        var ammoType = turretType.Assembly.GetType("CombatExtended.CompAmmoUser");
-        var fireModesType = turretType.Assembly.GetType("CombatExtended.CompFireModes");
-        var callbacks = AccessTools.DeclaredMethod(turretType.Assembly.GetType("CombatExtended.Compatibility.Multiplayer"), "registerCallbacks",
+        var ce = turretType.Assembly;
+        var ammoType = ce.GetType("CombatExtended.CompAmmoUser");
+        var fireModesType = ce.GetType("CombatExtended.CompFireModes");
+        var loadout = ce.GetType("CombatExtended.Loadout");
+        var slot = ce.GetType("CombatExtended.LoadoutSlot");
+        var inventory = ce.GetType("CombatExtended.ITab_Inventory");
+        var manager = ce.GetType("CombatExtended.LoadoutManager");
+        var callbacks = AccessTools.DeclaredMethod(ce.GetType("CombatExtended.Compatibility.Multiplayer"), "registerCallbacks",
             new[] { typeof(Func<bool>), typeof(Func<bool>), typeof(Func<bool>) });
         turretAmmo = AccessTools.Property(turretType, "CompAmmo");
         turretFireModes = AccessTools.Property(turretType, "CompFireModes");
-        var workers = new[] { "SyncLoadout", "SyncLoadoutSlot", "SyncITab_Inventory" }
-            .Select(name => bridge == null ? null : AccessTools.DeclaredMethod(bridge, name)).ToArray();
+        loadouts = manager == null ? null : AccessTools.Property(manager, "Loadouts");
+        loadoutById = manager == null ? null : AccessTools.DeclaredMethod(manager, "GetLoadoutById");
+        loadoutId = loadout == null ? null : AccessTools.Field(loadout, "uniqueID");
+        slots = loadout == null ? null : AccessTools.Property(loadout, "OwnSlots");
         if (ammoType == null || fireModesType == null || callbacks == null || turretAmmo == null || turretFireModes == null
-            || workers.Any(worker => worker == null))
+            || slot == null || inventory == null || loadouts == null || loadoutById == null || loadoutId == null || slots == null)
         {
             Log.Warning("HSK Lab could not resolve the Combat Extended multiplayer bridge.");
             return;
         }
 
-        // Keep CE's loadout and inventory serializers. Resolve ammo components safely for weapons, turrets, and autoloaders.
-        foreach (var worker in workers)
-            Sync.RegisterSyncWorker(worker, shouldConstruct: worker.Name == "SyncITab_Inventory");
-        var syncAmmo = AccessTools.DeclaredMethod(typeof(HskCombatExtendedSync), nameof(SyncAmmo));
-        var syncFireModes = AccessTools.DeclaredMethod(typeof(HskCombatExtendedSync), nameof(SyncFireModes));
-        Sync.RegisterSyncWorker(syncAmmo.MakeGenericMethod(ammoType));
-        Sync.RegisterSyncWorker(syncFireModes.MakeGenericMethod(fireModesType));
+        // The shipped compatibility DLL references a loader interface missing from the HSK build.
+        RegisterWorker(nameof(SyncLoadout), loadout);
+        RegisterWorker(nameof(SyncLoadoutSlot), slot);
+        RegisterWorker(nameof(SyncInventory), inventory, shouldConstruct: true);
+        RegisterWorker(nameof(SyncAmmo), ammoType);
+        RegisterWorker(nameof(SyncFireModes), fireModesType);
 
         callbacks.Invoke(null, new object[]
         {
@@ -79,7 +84,8 @@ internal static class HskCombatExtendedSync
             (Func<bool>)(() => TickPatch.currentExecutingCmdIssuedBySelf),
         });
 
-        foreach (var type in turretType.Assembly.GetTypes().OrderBy(type => type.MetadataToken))
+        int registered = 0;
+        foreach (var type in ce.GetTypes().OrderBy(type => type.MetadataToken))
         {
             HskCeCommandRegistration.Register(type, Sync.methodBaseToInternalId.ContainsKey, (method, context, exposed) =>
             {
@@ -88,9 +94,44 @@ internal static class HskCombatExtendedSync
                     sync.SetContext((SyncContext)context);
                 foreach (int index in exposed)
                     sync.ExposeParameter(index);
+                registered++;
             });
         }
+        Log.Message($"HSK Lab registered {registered} Combat Extended commands and five sync workers.");
     }
+
+    private static void RegisterWorker(string name, Type type, bool shouldConstruct = false) =>
+        Sync.RegisterSyncWorker(AccessTools.DeclaredMethod(typeof(HskCombatExtendedSync), name).MakeGenericMethod(type),
+            shouldConstruct: shouldConstruct);
+
+    private static void SyncLoadout<T>(SyncWorker sync, ref T value) where T : class
+    {
+        if (sync.isWriting)
+            sync.Write(value == null ? -1 : (int)loadoutId.GetValue(value));
+        else
+            value = ReadLoadout(sync.Read<int>()) as T;
+    }
+
+    private static object ReadLoadout(int id) => id < 0 ? null : loadoutById.Invoke(null, new object[] { id });
+
+    private static void SyncLoadoutSlot<T>(SyncWorker sync, ref T value) where T : class
+    {
+        if (sync.isWriting)
+        {
+            var key = HskCeCommandRegistration.FindSlot(loadouts.GetValue(null) as IList, value,
+                loadout => (int)loadoutId.GetValue(loadout), loadout => (IList)slots.GetValue(loadout));
+            sync.Write(key.LoadoutId);
+            sync.Write(key.Index);
+        }
+        else
+        {
+            var loadout = ReadLoadout(sync.Read<int>());
+            int index = sync.Read<int>();
+            value = HskCeCommandRegistration.ReadSlot<T>(loadout == null ? null : (IList)slots.GetValue(loadout), index);
+        }
+    }
+
+    private static void SyncInventory<T>(SyncWorker sync, ref T value) where T : class { }
 
     private static void RegisterAutoloaderControls()
     {

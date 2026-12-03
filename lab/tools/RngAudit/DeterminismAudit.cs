@@ -173,6 +173,7 @@ public static partial class AssemblyAudit
         var named = methods.ToLookup(method => (method.Key.Type, method.Key.Name));
         var types = methods.ToLookup(method => method.Key.Type, StringComparer.Ordinal);
         var registrations = FindRegistrations(roots, byKey, named, types);
+        var savedFields = FindSavedFields(roots);
         var candidates = new Dictionary<Method, (int Offset, string Evidence)>();
         foreach (var method in roots)
         {
@@ -193,14 +194,14 @@ public static partial class AssemblyAudit
                     continue;
                 var callback = ResolveTarget(byKey, root, call);
                 if (callback?.Details != null && !candidates.ContainsKey(callback)
-                    && FindGameplayWrite(callback, byKey, types, registrations) is { } command)
+                    && FindGameplayWrite(callback, byKey, types, registrations, savedFields) is { } command)
                 {
                     candidates.Add(callback, (command.Offset, $"UI callback from {root.FullName}; {command.Evidence}"));
                 }
             }
 
             if (root.Key.Name is "ProcessInput" or "DoWindowContents" or "GizmoOnGUI" &&
-                !candidates.ContainsKey(root) && FindGameplayWrite(root, byKey, types, registrations) is { } write)
+                !candidates.ContainsKey(root) && FindGameplayWrite(root, byKey, types, registrations, savedFields) is { } write)
                 candidates.Add(root, (write.Offset, $"UI entry {root.FullName}; {write.Evidence}"));
         }
 
@@ -221,13 +222,14 @@ public static partial class AssemblyAudit
     {
         var name = method.Key.Name;
         return name is "GetGizmos" or "CompGetGizmosExtra" or "GetFloatMenuOptions" or "DoWindowContents" or "ProcessInput" or "GizmoOnGUI"
+            || (method.BaseType == "Verse.Window" && name.StartsWith("Draw", StringComparison.Ordinal))
             || (name == "MoveNext" && (method.Key.Type.Contains("<GetGizmos>", StringComparison.Ordinal)
                 || method.Key.Type.Contains("<CompGetGizmosExtra>", StringComparison.Ordinal)
                 || method.Key.Type.Contains("<GetFloatMenuOptions>", StringComparison.Ordinal)));
     }
 
     private static (int Offset, string Evidence)? FindGameplayWrite(Method root, ILookup<MethodKey, Method> byKey,
-        ILookup<string, Method> types, Dictionary<Method, string> registrations)
+        ILookup<string, Method> types, Dictionary<Method, string> registrations, HashSet<FieldUse> savedFields)
     {
         var seen = new HashSet<Method> { root };
         var pending = new Queue<(Method Method, int Depth, int? EntryOffset)>();
@@ -235,21 +237,71 @@ public static partial class AssemblyAudit
         while (pending.TryDequeue(out var item) && seen.Count <= 256)
         {
             var method = item.Method;
-            foreach (var instruction in method.Details!.Instructions)
+            var instructions = method.Details!.Instructions;
+            for (int i = 0; i < instructions.Count; i++)
             {
-                if (instruction.Code == OpCodes.Stfld && instruction.Symbol is FieldUse field && IsGameType(field.Type, types))
-                    return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} writes {field.FullName}");
+                var instruction = instructions[i];
+                if (instruction.Code == OpCodes.Stfld && instruction.Symbol is FieldUse field)
+                {
+                    if (savedFields.Contains(field))
+                        return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} writes saved field {field.FullName}");
+                    if (IsGameType(field.Type, types))
+                        return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} writes {field.FullName}");
+                }
                 if (!instruction.IsCall || instruction.Symbol is not Call call)
                     continue;
                 var target = ResolveTarget(byKey, method, call);
                 if (target != null && registrations.ContainsKey(target))
                     continue;
+                if (i > 0 && call.Name == "Clear" && call.Type.StartsWith("System.Collections.Generic.", StringComparison.Ordinal)
+                    && ReadSavedCollection(method, instructions[i - 1], byKey, savedFields) is { } collection)
+                    return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} clears saved collection {collection.FullName}");
                 if (IsGameMutation(call.Type, call.Name, types))
                     return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} calls {call}");
                 if (item.Depth < 4 && target?.Details != null && seen.Add(target))
                     pending.Enqueue((target, item.Depth + 1, item.EntryOffset ?? instruction.Offset));
             }
         }
+        return null;
+    }
+
+    private static HashSet<FieldUse> FindSavedFields(IEnumerable<Method> methods)
+    {
+        var saved = new HashSet<FieldUse>();
+        foreach (var method in methods.Where(method => method.Key.Name is "ExposeData" or "PostExposeData"))
+        {
+            var instructions = method.Details!.Instructions;
+            for (int i = 0; i < instructions.Count; i++)
+            {
+                if (!instructions[i].IsCall || instructions[i].Symbol is not Call { Name: "Look" } call
+                    || !call.Type.StartsWith("Verse.Scribe_", StringComparison.Ordinal))
+                    continue;
+                for (int j = i - 1; j >= Math.Max(0, i - 16); j--)
+                {
+                    var previous = instructions[j];
+                    if (previous.IsCall && previous.Symbol is Call { Type: "System.Array", Name: "Empty" })
+                        continue;
+                    if (previous.IsCall || previous.Code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch)
+                        break;
+                    if (previous.Code == OpCodes.Ldflda && previous.Symbol is FieldUse field)
+                        saved.Add(field);
+                }
+            }
+        }
+        return saved;
+    }
+
+    private static FieldUse? ReadSavedCollection(Method caller, Instruction receiver, ILookup<MethodKey, Method> byKey,
+        HashSet<FieldUse> savedFields)
+    {
+        if (receiver.Code == OpCodes.Ldfld && receiver.Symbol is FieldUse field)
+            return savedFields.Contains(field) ? field : null;
+        if (!receiver.IsCall || receiver.Symbol is not Call call || !call.Name.StartsWith("get_", StringComparison.Ordinal))
+            return null;
+        var getter = ResolveTarget(byKey, caller, call)?.Details?.Instructions;
+        if (getter is { Count: 3 } && getter[0].Code == OpCodes.Ldarg_0 && getter[1].Code == OpCodes.Ldfld
+            && getter[1].Symbol is FieldUse property && getter[2].Code == OpCodes.Ret && savedFields.Contains(property))
+            return property;
         return null;
     }
 

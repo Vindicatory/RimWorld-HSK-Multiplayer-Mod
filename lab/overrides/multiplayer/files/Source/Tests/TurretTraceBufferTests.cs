@@ -31,6 +31,23 @@ public class TurretTraceBufferTests
     }
 
     [Test]
+    public void IncludesTheFireModeAndRemainingShotsAroundABurst()
+    {
+        var buffer = new TurretTraceBuffer();
+        var before = new TurretTraceSample(5057, 0, 2180, 24421, "Turret_KPV", TurretTracePhase.BeforeBurstShot, 1,
+            default, new TurretBurstState("Bursting", 2, 0, "AutoFire", true));
+        buffer.Add(before);
+        buffer.Add(before with { Phase = TurretTracePhase.AfterBurstShot, Burst = new("Bursting", 1, 6, "AutoFire", true) });
+
+        var report = buffer.Format(5012);
+
+        Assert.That(report, Does.Contain("phase=BeforeBurstShot"));
+        Assert.That(report, Does.Contain("verb=Bursting shotsLeft=2 nextShot=0 fireMode=AutoFire burstCallback=True"));
+        Assert.That(report, Does.Contain("phase=AfterBurstShot"));
+        Assert.That(report, Does.Contain("verb=Bursting shotsLeft=1 nextShot=6 fireMode=AutoFire burstCallback=True"));
+    }
+
+    [Test]
     public void KeepsTheNewestSamplesAndReportsWhenEarlierSamplesWereDropped()
     {
         var pending = new TurretTraceBuffer();

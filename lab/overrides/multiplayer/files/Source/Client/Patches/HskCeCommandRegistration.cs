@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
@@ -46,6 +48,41 @@ internal static class HskCeCommandRegistration
             BindingFlags.Static | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
         return method != null && method.ReturnType == typeof(void) && !isRegistered(method) ? method : null;
     }
+
+    internal static (int LoadoutId, int Index) FindSlot(IList loadouts, object slot, Func<object, int> id,
+        Func<object, IList> slots)
+    {
+        if (loadouts == null || slot == null)
+            return (-1, -1);
+        foreach (object loadout in loadouts)
+        {
+            int index = slots(loadout).IndexOf(slot);
+            if (index >= 0)
+                return (id(loadout), index);
+        }
+        return (-1, -1);
+    }
+
+    internal static T ReadSlot<T>(IList slots, int index) where T : class =>
+        slots != null && index >= 0 && index < slots.Count ? slots[index] as T : null;
+
+    internal static bool CanSetLoadoutParent(int child, int parent, Func<int, int?> parentOf)
+    {
+        var visited = new HashSet<int> { child };
+        while (parent > 0)
+        {
+            if (!visited.Add(parent) || parentOf(parent) is not int next)
+                return false;
+            parent = next;
+        }
+        return parent == 0;
+    }
+
+    internal static void IfDialogOpen<T>(T dialog, Action<T> update) where T : class
+    {
+        if (dialog != null)
+            update(dialog);
+    }
 }
 
 internal static class HskCeUiCommit
@@ -81,4 +118,6 @@ internal static class HskCeUiCommit
 
     internal static bool MatchesSlot<T>(int index, int count, T platform, T expected) where T : class =>
         index >= 0 && index < count && ReferenceEquals(platform, expected);
+
+    internal static bool ShouldSyncSlotClear(bool shouldSync, int option) => shouldSync && option == 1;
 }

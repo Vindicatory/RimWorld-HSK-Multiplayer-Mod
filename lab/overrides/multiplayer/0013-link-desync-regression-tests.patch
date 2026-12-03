@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index f308f1e..e16e4ed 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -35,6 +35,7 @@
+       <Compile Include="../Client/Patches/HskForbiddenCachePatch.cs" Link="HskForbiddenCachePatch.cs" />
+       <Compile Include="../Client/Patches/HskPickUpAndHaulJobAllocationPatch.cs" Link="HskPickUpAndHaulJobAllocationPatch.cs" />
+       <Compile Include="../Client/Patches/HskCeCommandRegistration.cs" Link="HskCeCommandRegistration.cs" />
++      <Compile Include="../Client/Patches/HskRecordedDesyncFixes.cs" Link="HskRecordedDesyncFixes.cs" />
+     </ItemGroup>
+ 
+ </Project>

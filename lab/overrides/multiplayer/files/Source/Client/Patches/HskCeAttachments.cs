@@ -17,6 +17,7 @@ internal static class HskCeAttachments
     private static readonly Type slotType = CeType("LoadoutSlot");
     private static readonly Type loadoutType = CeType("Loadout");
     private static readonly Type managerType = CeType("LoadoutManager");
+    private static readonly Type loadoutDialog = CeType("Dialog_ManageLoadouts");
     private static readonly FieldInfo weapon = Field(editorType, "weapon");
     private static readonly FieldInfo editor = Field(editorType, "editor");
     private static readonly FieldInfo callback = Field(editorType, "applyAction");
@@ -31,7 +32,7 @@ internal static class HskCeAttachments
     private static readonly PropertyInfo loadouts = Property(managerType, "Loadouts");
     private static readonly MethodInfo loadoutById = Method(managerType, "GetLoadoutById");
     private static readonly FieldInfo loadoutId = Field(loadoutType, "uniqueID");
-    private static readonly PropertyInfo slots = Property(loadoutType, "Slots");
+    private static readonly PropertyInfo slots = Property(loadoutType, "OwnSlots");
     private static readonly PropertyInfo slotPlatform = Property(slotType, "weaponPlatformDef");
     private static readonly PropertyInfo slotAttachments = Property(slotType, "attachments");
 
@@ -44,6 +45,41 @@ internal static class HskCeAttachments
         loadoutById != null && slotPlatform != null && slotAttachments != null;
 
     private static IEnumerable<object> Links(IEnumerable links) => links.Cast<object>();
+
+    [HarmonyPatch]
+    private static class ClearLoadoutSlot
+    {
+        private static MethodInfo handler;
+        private static FieldInfo capturedSlot;
+
+        private static bool Prepare()
+        {
+            if (!LoadoutsReady || loadoutDialog == null)
+                return false;
+            var candidates = loadoutDialog.GetNestedTypes(BindingFlags.NonPublic)
+                .SelectMany(type => AccessTools.GetDeclaredMethods(type))
+                .Where(method => method.Name.StartsWith("<DrawSlot>", StringComparison.Ordinal) && method.ReturnType == typeof(void)
+                    && method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(new[] { typeof(int) }))
+                .Select(method => (Method: method, Slot: method.DeclaringType.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .FirstOrDefault(field => field.FieldType == slotType)))
+                .Where(candidate => candidate.Slot != null).ToArray();
+            if (candidates.Length != 1)
+                return false;
+            (handler, capturedSlot) = candidates[0];
+            return true;
+        }
+
+        private static MethodBase TargetMethod() => handler;
+
+        private static bool Prefix(object __instance, int __0)
+        {
+            if (!HskCeUiCommit.ShouldSyncSlotClear(Multiplayer.ShouldSync, __0))
+                return true;
+            if (capturedSlot.GetValue(__instance) is { } slot)
+                QueueSlotChange(slot, new List<ThingDef>());
+            return false;
+        }
+    }
 
     [HarmonyPatch]
     private static class Apply

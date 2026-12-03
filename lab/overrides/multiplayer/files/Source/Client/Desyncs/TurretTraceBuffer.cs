@@ -11,7 +11,12 @@ internal enum TurretTracePhase
     FindTarget,
     FindMultiVerbTarget,
     BeginBurst,
+    BurstComplete,
+    BeforeBurstShot,
+    AfterBurstShot,
 }
+
+internal readonly record struct TurretBurstState(string VerbState, int ShotsLeft, int NextShot, string FireMode, bool HasCallback);
 
 internal readonly record struct TurretTraceTarget(bool HasCell, int ThingId, int X, int Z)
 {
@@ -26,7 +31,8 @@ internal readonly record struct TurretTraceState(
     float TopRotation, int IdleDelay, int IdleTurnTicks, bool IdleClockwise);
 
 internal readonly record struct TurretTraceSample(
-    int SyncTick, int MapId, int MapTick, int TurretId, string DefName, TurretTracePhase Phase, ulong Rng, TurretTraceState State);
+    int SyncTick, int MapId, int MapTick, int TurretId, string DefName, TurretTracePhase Phase, ulong Rng, TurretTraceState State,
+    TurretBurstState? Burst = null);
 
 internal sealed class TurretTraceBuffer
 {
@@ -72,7 +78,10 @@ internal sealed class TurretTraceBuffer
             var state = sample.State;
             text.Append(FormattableString.Invariant($"sync={sample.SyncTick} map={sample.MapId} mapTick={sample.MapTick} turret={sample.DefName}#{sample.TurretId} phase={sample.Phase} rng={sample.Rng:X16}"));
             text.Append(FormattableString.Invariant($" target={state.Target} forced={state.ForcedTarget} operator={state.OperatorId} lastManTick={state.LastManTick} warmup={state.WarmupTicks} cooldown={state.CooldownTicks}"));
-            text.AppendLine(FormattableString.Invariant($" holdFire={state.HoldFire} reloading={state.Reloading} ammo={state.Ammo} topRotation={state.TopRotation:R} idleDelay={state.IdleDelay} idleTurnTicks={state.IdleTurnTicks} idleClockwise={state.IdleClockwise}"));
+            text.Append(FormattableString.Invariant($" holdFire={state.HoldFire} reloading={state.Reloading} ammo={state.Ammo} topRotation={state.TopRotation:R} idleDelay={state.IdleDelay} idleTurnTicks={state.IdleTurnTicks} idleClockwise={state.IdleClockwise}"));
+            if (sample.Burst is { } burst)
+                text.Append(FormattableString.Invariant($" verb={burst.VerbState} shotsLeft={burst.ShotsLeft} nextShot={burst.NextShot} fireMode={burst.FireMode} burstCallback={burst.HasCallback}"));
+            text.AppendLine();
         }
         return text.ToString();
     }

@@ -81,10 +81,49 @@ namespace AuditFixtures
             static void RegisterCommand(string method, Type? type) => Multiplayer.API.MP.RegisterSyncMethod(type, method);
         }
     }
+
+    internal sealed class SavedWeaponProfile
+    {
+        private int fireMode;
+        private readonly List<int> preview = new();
+        private List<int> attachments = new();
+
+        public List<int> Attachments => attachments;
+        public void SetMode() => fireMode = 1;
+        public void ClearPreview() => preview.Clear();
+
+        public void ExposeData()
+        {
+            Verse.Scribe_Values.Look(ref fireMode, "mode");
+            Verse.Scribe_Collections.Look(ref attachments, "attachments");
+        }
+    }
+
+    internal sealed class WeaponProfileDialog : Verse.Window
+    {
+        public Action[] DrawSlot(SavedWeaponProfile profile) => new Action[]
+        {
+            () => profile.Attachments.Clear(),
+            profile.SetMode,
+            profile.ClearPreview,
+        };
+    }
 }
 
 namespace Verse
 {
+    internal class Window { }
+
+    internal static class Scribe_Values
+    {
+        public static void Look(ref int value, string label) { }
+    }
+
+    internal static class Scribe_Collections
+    {
+        public static void Look<T>(ref List<T> values, string label, params object[] options) { }
+    }
+
     internal class Thing
     {
         public virtual void OrderAttack(int next) { }
