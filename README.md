@@ -29,7 +29,7 @@ Each launch generates a new colony in Development Mode. The server starts paused
 
 ## Prepare a fresh workspace
 
-Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The optional upstream unit tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
+Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
 
 | Dependency | Pinned version |
 | --- | --- |
@@ -81,6 +81,14 @@ The menu override makes Multiplayer's Harmony prefixes run before RimThemesLite 
 `Review` applies the overrides, runs `git diff --check`, and prints the C# diff and the path to the patched source. `Build` records the pinned commit and a fingerprint of the patch set in `.lab/mp-build.json`. `Prepare` checks that the local build matches the current overrides and deploys it automatically for HSK when patches exist. The optional `-Action Test` runs upstream Multiplayer unit tests after a build.
 
 Keep changes in tracked scripts or `overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab.ps1`, then review, build, and prepare a fresh run.
+
+## Run and add regression tests
+
+Double-click `Test-HSK.cmd` or run `.\Test-HSK.cmd --no-pause` from a terminal. It runs the NUnit project under `tests/` without starting RimWorld or requiring a prepared profile. The tests exercise the actual Quicktest launcher with a simulated host and client, check both window profiles, and verify the exit codes from the log check.
+
+Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `tests/`. For changes to Multiplayer code, add tests that depend on Multiplayer internals under `Source/Tests` through the same override patch and run them with `.\lab.ps1 -Action Test` after building. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
+
+After a manual Quicktest, close both instances and run `.\Test-HSK.cmd quicktest`. It checks the latest client `Player.log`. The command returns `0` if the client connected and loaded the game with no recorded desync, `1` if it finds a desync, or `2` if it cannot verify the connection and load. Run it before another launch replaces the log. The log check covers actions performed during the manual session.
 
 ## Diagnose and verify a run
 
