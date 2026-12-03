@@ -1,0 +1,14 @@
+diff --git a/Source/Client/UI/MainMenuPatches.cs b/Source/Client/UI/MainMenuPatches.cs
+--- a/Source/Client/UI/MainMenuPatches.cs
++++ b/Source/Client/UI/MainMenuPatches.cs
+@@ -16,3 +16,5 @@ namespace Multiplayer.Client
+         public static bool drawing;
+ 
++        // RimThemesLite draws the options inside its own prefix.
++        [HarmonyBefore("skyarkhangel.RimThemeLite")]
+         static void Prefix() => drawing = true;
+@@ -25,3 +27,4 @@ namespace Multiplayer.Client
+     {
++        [HarmonyBefore("skyarkhangel.RimThemeLite")]
+         static void Prefix(ref Rect rect) => rect.height += 45f;
+     }
