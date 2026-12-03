@@ -1,92 +1,92 @@
-# Стенд HSK и RimWorld Multiplayer
+# RimWorld HSK Multiplayer Lab
 
-Стенд использует установленный RimWorld **1.5.4409**, [HSK master на коммите `5012010`](https://github.com/HardcoreSK/Hardcore-SK/commit/501201033c53e758396c10df6e4ec354de327aa5) и [Multiplayer 0.10.7](https://github.com/rwmt/Multiplayer/releases/tag/v0.10.7). Он создаёт копию игры в `.lab` с отдельными конфигурациями, логами и сейвами хоста и клиента. Исходная установка Steam и обычные сохранения RimWorld остаются за пределами стенда.
+Build and run an isolated Windows test setup for Hardcore SK (HSK) and RimWorld Multiplayer. The repository stores scripts and compatibility overrides. Downloads, build outputs, game copies, settings, logs, and saves are stored under the Git-ignored `.lab/` directory.
 
-## Запуск подготовленного HSK
+## Quick start
 
-Открой `Start-HSK.cmd` двойным щелчком для запуска хоста. Лаунчер выбирает подготовленный профиль `menu`, если он есть. Профиль `ready` доступен через `Start-HSK.cmd host ready`. Подготовленный профиль можно запустить и из терминала в корне проекта.
+If the `HSK-menu` run is already prepared, double-click `Start-HSK.cmd` or run these commands from the repository root.
 
-```text
-.\Start-HSK.cmd
-```
+1. Run `.\Start-HSK.cmd host menu`. If RimWorld reports that the Steam API is unavailable, select **Ignore** for this local test.
+2. Create or load a colony. Open the pause menu, select **Host**, and use **Direct** at `127.0.0.1:30502`. Leave **Multifaction** off for shared-faction co-op, including campaigns with several settlements in that faction.
+3. Run `.\Start-HSK.cmd client menu`. In the second instance, choose **Multiplayer → Direct** and join `127.0.0.1:30502`.
 
-Если игра покажет сообщение о недоступности Steam API, для локального прогона выбери **Ignore**. В стенде используются локальные копии модов и прямое подключение.
+The launcher defaults to `menu` when that run exists and to `ready` otherwise. Pass an explicit run name to select a different setup. The loopback address is for two clients on one PC. A remote player needs the same game build, DLC, mods, load order, and gameplay settings, plus a host address reachable from their PC.
 
-На хосте создай или загрузи колонию и выбери **Host**. В подготовленном профиле задан **Direct** на `127.0.0.1:30502`. Для обычного кооператива оставь **Multifaction** выключенным. Несколько поселений одной фракции можно проверить позже в той же модели кооператива.
+## Prepare a fresh workspace
 
-Когда хост откроет сессию, запусти второй клиент.
+Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The optional upstream unit tests also need the .NET 6 runtime. Both `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
 
-```text
-.\Start-HSK.cmd client
-```
-
-В клиенте выбери **Multiplayer → Direct** и введи `127.0.0.1:30502`. Для игры с другого ПК нужен такой же профиль и доступный для второго ПК адрес хоста. Адрес `127.0.0.1` предназначен для двух клиентов на одном компьютере.
-
-Если игра завершается до главного меню, можно отдельно запустить тот же HSK без Multiplayer. У этого режима свой каталог данных и лог `Solo/Player.log` внутри папки выбранного прогона.
-
-```text
-.\Start-HSK.cmd solo
-```
-
-## Подготовка нового прогона
-
-Для команд `lab.ps1` нужен PowerShell 7.
+| Dependency | Pinned version |
+| --- | --- |
+| RimWorld | `1.5.4409` |
+| HSK | [`master` at `501201033c53e758396c10df6e4ec354de327aa5`](https://github.com/HardcoreSK/Hardcore-SK/commit/501201033c53e758396c10df6e4ec354de327aa5) |
+| Multiplayer | [`v0.10.7`](https://github.com/rwmt/Multiplayer/releases/tag/v0.10.7) at `27c0912007e3ce545174cf972919922a671d2191` |
 
 ```powershell
 .\lab.ps1 -Action Fetch
 .\lab.ps1 -Action Build
-.\lab.ps1 -Action Prepare -Profile Control -Run first
 .\lab.ps1 -Action Prepare -Profile HSK -Run menu
 ```
 
-`Control` включает RimWorld, установленные DLC, Harmony, Prepatcher и Multiplayer. `HSK` берёт порядок и настройки из зафиксированной ревизии HSK и вставляет Multiplayer после DLC. `-GameRoot` позволяет указать другой каталог игры. `-HskRoot` принимает распакованный каталог HSK с `Mods`, `Config` и `ModsConfig.xml`. Для каждого нового прогона выбери новое имя в `-Run`, чтобы сохранить предыдущие сейвы и логи.
+`Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides to a fresh copy of the pinned source and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
 
-## Свежие исходники
+Use a new `-Run` name for each experiment. `Prepare` requires an unused run directory, so earlier saves and logs remain available for comparison.
 
-Открой `Fetch-Latest.cmd` двойным щелчком. Батник требует Git for Windows, показывает прогресс, ветки, короткие SHA и путь к каждой копии. Повторный запуск обновляет чистые рабочие копии быстрым перемещением ветки вперёд и останавливается на локальных изменениях.
+## Fetch current upstream sources
 
-В `.lab/latest/Hardcore-SK` скачивается ветка `master`, а в `.lab/latest/Multiplayer` — ветка разработки `dev` с подмодулями. Это рабочие копии для изучения свежего кода. Для профиля RimWorld 1.5 команда `Fetch` продолжает использовать зафиксированные версии HSK и Multiplayer 0.10.7.
+Double-click `Fetch-Latest.cmd` or run `.\Fetch-Latest.cmd --no-pause` from the repository root. It clones HSK `master` into `.lab/latest/Hardcore-SK` and Multiplayer `dev` into `.lab/latest/Multiplayer`, including submodules. Subsequent runs fast-forward clean checkouts and report the commit and path for each. Treat these checkouts as reference copies for investigating current upstream code. The pinned build and deployment workflow reads the separately downloaded archives.
 
-```text
-.\Fetch-Latest.cmd --no-pause
-```
+## Review and develop overrides
 
-## Оверрайды в Git
+| Repository path | Purpose |
+| --- | --- |
+| `lab.ps1` | Dependency pins, build and deployment steps, and log collection |
+| `overrides/multiplayer/*.patch` | Source changes applied to the pinned Multiplayer source in filename order |
+| `overrides/hsk/Mods/<mod-folder>/` | File replacements over an installed HSK mod. Match the upstream folder name. |
+| `overrides/hsk/Config/` | Config file replacements. `Prepare` generates the active mod list and local Multiplayer settings. |
 
-В Git достаточно хранить настройки, скрипты и файлы из `overrides/`. Исходные архивы, распакованные зависимости, собранные DLL, копии игры, логи и сейвы хранятся в исключённой из Git папке `.lab/`.
-
-- `overrides/multiplayer/*.patch` — изменения исходников Multiplayer в формате `git diff`. Команда `Build` распаковывает чистую зафиксированную версию в рабочую папку сборки и применяет патчи по имени. Первый патч восстанавливает пункты меню Multiplayer при включённом RimThemesLite.
-- `overrides/hsk/Mods/<имя папки мода>/...` — файлы, которые заменяют отдельные файлы модов в развёрнутом HSK. Имена папок повторяют официальный HSK.
-- `overrides/hsk/Config/...` — настройки поверх файлов HSK. Список активных модов и настройки локального адреса Multiplayer задаёт `Prepare`.
-
-Для ревью запусти `.\lab.ps1 -Action Review` в PowerShell 7. Команда применяет оверрайды к чистой копии, запускает `git diff --check`, показывает обычный diff самого C# и печатает путь к получившимся файлам. Сборка и запуск игры для этого не нужны.
-
-После изменения патчей повтори `Build` и подготовь новый прогон через `Prepare -Run <имя>`. Прежний каталог можно открыть через `Start-HSK.cmd host <имя>`.
-
-## Сборка из исходников
+The menu override makes Multiplayer's Harmony prefixes run before RimThemesLite draws the main and pause menus.
 
 ```powershell
+.\lab.ps1 -Action Review
 .\lab.ps1 -Action Build
-.\lab.ps1 -Action Test
-.\lab.ps1 -Action Prepare -Profile HSK -Run local -UseBuiltMultiplayer
+.\lab.ps1 -Action Prepare -Profile HSK -Run menu-next
 ```
 
-`Build` собирает клиент Multiplayer из исходников релиза с оверрайдами. `Test` запускает модульные тесты Multiplayer на .NET 6. Если папка патчей содержит патчи, профиль HSK автоматически берёт локальную сборку. `Control` по умолчанию использует готовый релиз. Флаг `-UseBuiltMultiplayer` позволяет подключить локальные DLL и к контрольному профилю.
+`Review` applies the overrides, runs `git diff --check`, and prints the C# diff and the path to the patched source. `Build` records the pinned commit and a fingerprint of the patch set in `.lab/mp-build.json`. `Prepare` checks that the local build matches the current overrides and deploys it automatically for HSK when patches exist. The optional `-Action Test` runs upstream Multiplayer unit tests after a build.
 
-## Где лежат исходники
+Keep changes in tracked scripts or `overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab.ps1`, then review, build, and prepare a fresh run.
 
-- HSK `master` распакован из ZIP в `.lab/hsk-source/Hardcore-SK-501201033c53e758396c10df6e4ec354de327aa5`. Внутри есть файлы сборки HSK, включая `Mods`, `Config` и `ModsConfig.xml`.
-- Multiplayer `v0.10.7` распакован из ZIP в `.lab/mp-source/Multiplayer-27c0912007e3ce545174cf972919922a671d2191`. Решение находится в `Source/Multiplayer.sln`.
-- Готовый релиз Multiplayer лежит в `.lab/mp-release/Multiplayer`, загруженные ZIP — в `.lab/downloads`.
+## Diagnose and verify a run
 
-## Ручная проверка и сбор логов
+| Profile | What to check |
+| --- | --- |
+| HSK | Full HSK with Multiplayer. Start it with `.\Start-HSK.cmd host menu`. |
+| Solo | The same HSK run with Multiplayer inactive. Start it with `.\Start-HSK.cmd solo menu` to compare a startup failure. |
+| Control | RimWorld, installed DLC, Harmony, Prepatcher, and the official Multiplayer release. Use `-UseBuiltMultiplayer` during preparation to compare the local build. |
 
-1. Убедись, что второй игрок видит движения пешек и команды хоста. Затем выдай команду с клиента и проверь её на хосте.
-2. На HSK проверь снаряжение и боеприпасы, простой бой, сохранение и переподключение. После этого можно добавить караван и второе поселение.
-3. Если случился рассинхрон, запомни последнее действие и собери данные до перезапуска клиентов.
+```powershell
+.\lab.ps1 -Action Prepare -Profile Control -Run smoke
+.\lab.ps1 -Action Start -Profile Control -Run smoke -Role Host
+```
+
+For a manual co-op check, first verify that the main menu shows **Multiplayer** and the pause menu shows **Host**. Join the same colony from a second client and issue an order from each side. Then check equipment and ammunition, combat, saving, and reconnecting. Add caravans and a second settlement once the one-settlement scenario works.
+
+For a startup failure or missing menu, inspect the run's `manifest.json`, `Host/Config/ModsConfig.xml`, and `Host/Player.log`. Check for the `Multiplayer version` log line and compare the Solo or Control log when available. The manifest records the prepared load order and the deployed Multiplayer DLL hash. Compare the host and client copies of `Config/ModsConfig.xml` to check their current load order. For a desync, note the last action and collect logs before restarting either client.
 
 ```powershell
 .\lab.ps1 -Action Collect -Profile HSK -Run menu
 ```
 
-В папке отчёта будут манифест, списки модов, логи хоста и клиента и, если есть, лог режима Solo. Туда же попадут последние доступные отчёт о рассинхроне, реплей и сейв.
+The command prints the report directory. It contains the manifest, available player logs and mod lists, and the latest available desync report, replay, and save for each role.
+
+## Local file reference
+
+| Path | Contents |
+| --- | --- |
+| `.lab/downloads/` | Pinned ZIP archives |
+| `.lab/hsk-source/Hardcore-SK-<commit>/` | Pinned HSK files, including `Mods` and `Config` |
+| `.lab/mp-source/Multiplayer-<commit>/Source/Multiplayer.sln` | Pinned Multiplayer solution |
+| `.lab/mp-release/Multiplayer/` | Official Multiplayer release files |
+| `.lab/builds/` | Temporary copies used by review and build |
+| `.lab/r/<profile>-<run>/` | Deployed game, manifest, separate player directories, and collected reports |
