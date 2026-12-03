@@ -2,6 +2,24 @@
 
 Build and run an isolated Windows test setup for Hardcore SK (HSK) and RimWorld Multiplayer. The repository stores scripts and compatibility overrides. Downloads, build outputs, game copies, settings, logs, and saves are stored under the Git-ignored `.lab/` directory.
 
+## Project progress
+
+**10% · Join blocked by an immediate desync** `█░░░░░░░░░`
+
+Quicktest launches the host and client. The client connects and loads the colony, then desyncs at tick 0. The next milestone is a repeatable join that stays in sync after unpausing.
+
+| Progress | Milestone | What counts as done | Status |
+| ---: | --- | --- | --- |
+| 0% | Test setup | Build and launch an isolated HSK profile with Multiplayer. | ✅ Done |
+| **10%** | **Connection and load** | Start the host and client, connect, and load the same colony. | **🟠 Current** |
+| 25% | Stable join | Start three fresh sessions and stay in sync after unpausing each one. | ⬜ Pending |
+| 40% | Basic co-op | Both players issue orders and run one colony for 30 minutes without a desync. | ⬜ Pending |
+| 60% | Combat and recovery | Finish a Combat Extended encounter, save and reload the session, and reconnect the second player without a desync. | ⬜ Pending |
+| 80% | Multiple settlements | Play from two PCs with two settlements in one faction. Switch maps, send a caravan, and reconnect while both maps are active. | ⬜ Pending |
+| 100% | Stable release | Complete repeated multi-hour co-op sessions on the pinned HSK profile, including combat, saves, reconnects, and multiple settlements, with no crashes or desyncs in those runs. | ⬜ Pending |
+
+Percentages mark verified milestones. Move the highlight forward when the next milestone passes on the [pinned versions](#prepare-a-fresh-workspace).
+
 ## Quick start
 
 If the `HSK-menu` run is already prepared, double-click `Start-HSK.cmd` or run these commands from the repository root.
