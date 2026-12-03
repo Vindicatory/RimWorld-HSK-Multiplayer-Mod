@@ -21,9 +21,10 @@ public class QuicktestTests
         sandbox = Path.Combine(Path.GetTempPath(), $"Hsk Lab Tests {Guid.NewGuid():N}");
         run = Path.Combine(sandbox, ".lab", "r", "HSK-quicktest");
         Directory.CreateDirectory(sandbox);
+        Directory.CreateDirectory(Path.Combine(sandbox, "lab"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-HSK-Host+Client.cmd"), Path.Combine(sandbox, "Start-HSK-Host+Client.cmd"));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "Watch-Quicktest.ps1"));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "Test-HSK.cmd"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "lab", "Watch-Quicktest.ps1"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "lab", "Test-HSK.cmd"));
     }
 
     [TearDown]
@@ -91,7 +92,7 @@ public class QuicktestTests
     [Test]
     public async Task PrepareExcludesRocketManFromMultiplayerAndKeepsItInSolo()
     {
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "lab.ps1"), Path.Combine(sandbox, "lab.ps1"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "lab.ps1"), Path.Combine(sandbox, "lab", "lab.ps1"));
 
         WriteFixture("fixture-game/Version.txt", "1.5.4409 rev1118");
         WriteFixture("fixture-game/RimWorldWin64_Data/Managed/Assembly-CSharp.dll", "assembly placeholder");
@@ -101,7 +102,7 @@ public class QuicktestTests
         WriteFixture("fixture-hsk/Mods/RocketMan/About/About.xml", "<ModMetaData><packageId>Krkr.RocketMan</packageId></ModMetaData>");
         WriteFixture("fixture-hsk/ModsConfig.xml", "<ModsConfigData><version/><activeMods><li>brrainz.harmony</li><li>ludeon.rimworld</li><li>Krkr.RocketMan</li></activeMods></ModsConfigData>");
 
-        var result = await RunBatch("pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File lab.ps1 -Action Prepare -Run quicktest -GameRoot fixture-game -HskRoot fixture-hsk");
+        var result = await RunBatch("pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File lab\\lab.ps1 -Action Prepare -Run quicktest -GameRoot fixture-game -HskRoot fixture-hsk");
 
         Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
         foreach (string role in new[] { "Host", "Client" })
@@ -149,7 +150,7 @@ public class QuicktestTests
     {
         WriteFixture("kill-fixture.ps1", @"
             $ErrorActionPreference = 'Stop'
-            . .\Watch-Quicktest.ps1
+            . .\lab\Watch-Quicktest.ps1
             $script:Stopped = @()
             function Get-Process {
                 [CmdletBinding()]
@@ -198,7 +199,7 @@ public class QuicktestTests
             File.WriteAllText(Path.Combine(client.FullName, "Player.log"), logContents.Replace("\n", "\r\n") + "\r\n");
         }
 
-        var result = await RunBatch("Test-HSK.cmd quicktest");
+        var result = await RunBatch(@"lab\Test-HSK.cmd quicktest");
 
         Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
         Assert.That(result.Output, Does.Contain(expectedOutput));

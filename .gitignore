@@ -1,5 +1,3 @@
 /.lab/
-/tests/bin/
-/tests/obj/
-/tools/RngAudit/bin/
-/tools/RngAudit/obj/
+/lab/**/bin/
+/lab/**/obj/

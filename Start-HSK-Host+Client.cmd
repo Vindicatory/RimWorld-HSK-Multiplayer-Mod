@@ -61,7 +61,7 @@ goto error
 set "monitorArgs=%monitorArgs% -LaunchFailed"
 
 :monitor
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Watch-Quicktest.ps1" %monitorArgs%
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0lab\Watch-Quicktest.ps1" %monitorArgs%
 exit /b %errorlevel%
 
 :error

@@ -1,3 +1,3 @@
 *.cmd text eol=crlf
 *.patch text eol=lf
-overrides/multiplayer/files/** text eol=lf
+lab/overrides/multiplayer/files/** text eol=lf

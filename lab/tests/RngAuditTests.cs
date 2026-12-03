@@ -44,6 +44,58 @@ public class RngAuditTests
         Assert.That(all.Any(finding => finding.Category == "Other" && finding.CallChain.First().EndsWith(".ChooseDamage", StringComparison.Ordinal)), Is.True);
     }
 
+    [Test]
+    public void ProfileAuditFindsRandomAcrossActiveAssembliesAndUsesSelectedLoadFolders()
+    {
+        string run = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"rng-profile-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(run);
+        try
+        {
+            Write("Host/Config/ModsConfig.xml", "<ModsConfigData><version>1.5.4409 rev1120</version><activeMods><li>fixture.caller</li><li>fixture.dependency</li></activeMods></ModsConfigData>");
+            Write("game/Mods/Caller/About/About.xml", "<ModMetaData><packageId>fixture.caller</packageId></ModMetaData>");
+            Write("game/Mods/Dependency/About/About.xml", "<ModMetaData><packageId>FIXTURE.DEPENDENCY</packageId></ModMetaData>");
+            Write("game/Mods/Dependency/LoadFolders.xml",
+                "<loadFolders><v1.5><li>/</li><li IfModActive=\"missing, fixture.caller\">Current</li><li IfModNotActive=\"fixture.caller\">Excluded</li></v1.5><v1.4><li>Old</li></v1.4></loadFolders>");
+            Write("game/Mods/Inactive/About/About.xml", "<ModMetaData><packageId>fixture.inactive</packageId></ModMetaData>");
+
+            string dependency = typeof(AuditFixtures.ExternalRandom).Assembly.Location;
+            string caller = typeof(RngFixture).Assembly.Location;
+            Copy("game/Mods/Caller/Assemblies/Caller.dll", caller);
+            Copy("game/Mods/Dependency/Current/Assemblies/Shared.dll", dependency);
+            Copy("game/Mods/Dependency/Assemblies/Shared.dll", caller);
+            Copy("game/Mods/Dependency/Old/Assemblies/Old.dll", caller);
+            Copy("game/Mods/Dependency/Excluded/Assemblies/Excluded.dll", caller);
+            Copy("game/Mods/Inactive/Assemblies/Inactive.dll", caller);
+
+            using var log = new StringWriter();
+            ProfileAudit.WriteReport(run, includeOtherMethods: false, log);
+
+            string report = File.ReadAllText(Path.Combine(run, "rng-audit.tsv"));
+            Assert.That(log.ToString(), Does.Contain("Auditing 2 DLLs from 2/2 active packages"));
+            Assert.That(report, Does.Contain("fixture.caller\t"));
+            Assert.That(report, Does.Contain("DrawExternal -> AuditFixtures.ExternalRandom.Choose -> System.Random.Next"));
+            Assert.That(report, Does.Not.Contain("DrawExternalOverload ->"));
+        }
+        finally
+        {
+            Directory.Delete(run, recursive: true);
+        }
+
+        void Write(string relative, string contents)
+        {
+            string path = Path.Combine(run, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, contents);
+        }
+
+        void Copy(string relative, string source)
+        {
+            string path = Path.Combine(run, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Copy(source, path);
+        }
+    }
+
     private static class RngFixture
     {
         public static int Tick(int index) => DrawSmoke(index);
@@ -64,6 +116,8 @@ public class RngAuditTests
         }
 
         public static int PlaySound() => GetVariant("sfx");
+        public static int DrawExternal() => AuditFixtures.ExternalRandom.Choose(3);
+        public static int DrawExternalOverload() => AuditFixtures.ExternalRandom.Choose("label");
         public static int ChooseDamage() => Random.Shared.Next(20);
         public static int HandleEvent()
         {

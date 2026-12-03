@@ -15,8 +15,10 @@
 
     <ItemGroup>
         <ProjectReference Include="../tools/RngAudit/RngAudit.csproj" />
+        <ProjectReference Include="fixtures/RngDependency/RngDependency.csproj" />
+        <Compile Remove="fixtures/**/*.cs" />
         <None Include="../lab.ps1" Link="lab.ps1" CopyToOutputDirectory="PreserveNewest" />
-        <None Include="../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Watch-Quicktest.ps1" Link="Watch-Quicktest.ps1" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Test-HSK.cmd" Link="Test-HSK.cmd" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

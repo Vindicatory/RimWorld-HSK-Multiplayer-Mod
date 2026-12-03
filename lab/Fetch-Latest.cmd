@@ -8,7 +8,7 @@ if not "%~1"=="" if /i not "%~1"=="--no-pause" (
     exit /b 2
 )
 
-set "latest=%~dp0.lab\latest"
+for %%I in ("%~dp0..\.lab\latest") do set "latest=%%~fI"
 set "result=1"
 
 echo.

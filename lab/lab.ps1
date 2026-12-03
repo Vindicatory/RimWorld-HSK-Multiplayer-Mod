@@ -27,7 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$lab = Join-Path $PSScriptRoot '.lab'
+$lab = Join-Path (Split-Path -Parent $PSScriptRoot) '.lab'
 $downloads = Join-Path $lab 'downloads'
 $hskCommit = '501201033c53e758396c10df6e4ec354de327aa5'
 $mpCommit = '27c0912007e3ce545174cf972919922a671d2191'

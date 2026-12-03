@@ -2,11 +2,13 @@
 
 Build and run an isolated Windows test setup for Hardcore SK (HSK) and RimWorld Multiplayer. The repository stores scripts and compatibility overrides. Downloads, build outputs, game copies, settings, logs, and saves are stored under the Git-ignored `.lab/` directory.
 
+Run the two game launchers from the repository root. Scripts, source overrides, tests, and project notes are in `lab/`. The commands below use paths relative to the repository root.
+
 ## Project progress
 
-**10% · Join blocked by an immediate desync** `█░░░░░░░░░`
+**10% · Quicktest playable before intermittent desyncs** `█░░░░░░░░░`
 
-Quicktest launches the host and client. The client connects and loads the colony, then desyncs at tick 0. The next milestone is a repeatable join that stays in sync after unpausing.
+Quicktest launches both clients, joins, and has stayed in sync long enough for manual play. Intermittent desyncs still interrupt the session. See [PROGRESS.md](PROGRESS.md) for the latest findings and what to work on next.
 
 | Progress | Milestone | What counts as done | Status |
 | ---: | --- | --- | --- |
@@ -39,8 +41,8 @@ Double-click `Start-HSK-Host+Client.cmd` to open the host and client together in
 The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs. Prepare it once using the current overrides.
 
 ```powershell
-.\lab.ps1 -Action Build
-.\lab.ps1 -Action Prepare -Profile HSK -Run quicktest
+.\lab\lab.ps1 -Action Build
+.\lab\lab.ps1 -Action Prepare -Profile HSK -Run quicktest
 ```
 
 Each launch generates a new colony in Development Mode. Before starting the host, the launcher keeps the newest numbered desync archive for each role and removes older numbered archives from that role's `MpDesyncs` folder. Copy any report you want to keep out of that folder before another run. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
@@ -49,7 +51,7 @@ The Quicktest console stays open during and after startup. Type `kill` and press
 
 ## Prepare a fresh workspace
 
-Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
+Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab/lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
 
 | Dependency | Pinned version |
 | --- | --- |
@@ -58,9 +60,9 @@ Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK th
 | Multiplayer | [`v0.10.7`](https://github.com/rwmt/Multiplayer/releases/tag/v0.10.7) at `27c0912007e3ce545174cf972919922a671d2191` |
 
 ```powershell
-.\lab.ps1 -Action Fetch
-.\lab.ps1 -Action Build
-.\lab.ps1 -Action Prepare -Profile HSK -Run menu
+.\lab\lab.ps1 -Action Fetch
+.\lab\lab.ps1 -Action Build
+.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu
 ```
 
 `Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides to a fresh copy of the pinned source and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
@@ -74,64 +76,69 @@ Each run and role has its own save directory. Use the same run name and role to 
 To start a new run with copies of the saves and replays from an earlier run of the same profile, pass `-SavesFromRun` during preparation. Each role gets only its own files.
 
 ```powershell
-.\lab.ps1 -Action Prepare -Profile HSK -Run menu-next -SavesFromRun menu
+.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu-next -SavesFromRun menu
 ```
 
 ## Fetch current upstream sources
 
-Double-click `Fetch-Latest.cmd` or run `.\Fetch-Latest.cmd --no-pause` from the repository root. It clones HSK `master` into `.lab/latest/Hardcore-SK` and Multiplayer `dev` into `.lab/latest/Multiplayer`, including submodules. Subsequent runs fast-forward clean checkouts and report the commit and path for each. Treat these checkouts as reference copies for investigating current upstream code. The pinned build and deployment workflow reads the separately downloaded archives.
+Double-click `lab/Fetch-Latest.cmd` or run `.\lab\Fetch-Latest.cmd --no-pause` from the repository root. It clones HSK `master` into `.lab/latest/Hardcore-SK` and Multiplayer `dev` into `.lab/latest/Multiplayer`, including submodules. Subsequent runs fast-forward clean checkouts and report the commit and path for each. Treat these checkouts as reference copies for investigating current upstream code. The pinned build and deployment workflow reads the separately downloaded archives.
 
 ## Review and develop overrides
 
 | Repository path | Purpose |
 | --- | --- |
-| `lab.ps1` | Dependency pins, build and deployment steps, and log collection |
-| `overrides/multiplayer/files/Source/` | New C# files and tests copied to the same paths in the pinned Multiplayer source |
-| `overrides/multiplayer/*.patch` | Edits to existing Multiplayer files, applied in filename order before new files are copied |
-| `overrides/hsk/Mods/<mod-folder>/` | File replacements over an installed HSK mod. Match the upstream folder name. |
-| `overrides/hsk/Config/` | Config file replacements. `Prepare` generates the active mod list and local Multiplayer settings. |
+| `lab/lab.ps1` | Dependency pins, build and deployment steps, and log collection |
+| `lab/overrides/multiplayer/files/Source/` | New C# files and tests copied to the same paths in the pinned Multiplayer source |
+| `lab/overrides/multiplayer/*.patch` | Edits to existing Multiplayer files, applied in filename order before new files are copied |
+| `lab/overrides/hsk/Mods/<mod-folder>/` | File replacements over an installed HSK mod. Match the upstream folder name. |
+| `lab/overrides/hsk/Config/` | Config file replacements. `Prepare` generates the active mod list and local Multiplayer settings. |
 
 The menu override makes Multiplayer's Harmony prefixes run before RimThemesLite draws the main and pause menus.
 
 ```powershell
-.\lab.ps1 -Action Review
-.\lab.ps1 -Action Build
-.\lab.ps1 -Action Prepare -Profile HSK -Run menu-next
+.\lab\lab.ps1 -Action Review
+.\lab\lab.ps1 -Action Build
+.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu-next
 ```
 
 `Review` applies the overrides, runs `git diff --check`, and prints the diff and the path to the prepared source. `Build` records the pinned commit and a fingerprint of the patches and source files in `.lab/mp-build.json`. `Prepare` checks that the local build matches the current overrides and deploys it automatically for HSK when overrides exist. Rebuild after updating either kind of override.
 
-Edit new C# files directly under `overrides/multiplayer/files/`. Match the path they should have in the Multiplayer source tree. An overlay file must have a new path. The build rejects a collision with a file from upstream or a patch.
+Edit new C# files directly under `lab/overrides/multiplayer/files/`. Match the path they should have in the Multiplayer source tree. An overlay file must have a new path. The build rejects a collision with a file from upstream or a patch.
 
 For an edit to an existing upstream file, run `Edit` and change the file in the printed source directory. Leave your changes unstaged, then run `ExportPatch` with the printed ID and the next available patch name. Git generates the diff against the source as prepared by `Edit`, including the earlier overrides.
 
 ```powershell
-.\lab.ps1 -Action Edit
-.\lab.ps1 -Action ExportPatch -EditId <printed-id> -PatchName 0004-my-fix.patch
+.\lab\lab.ps1 -Action Edit
+.\lab\lab.ps1 -Action ExportPatch -EditId <printed-id> -PatchName 0004-my-fix.patch
 ```
 
-If the edit adds C# files, place them under `overrides/multiplayer/files/` after exporting the upstream edits. Keep edits to existing files in the generated patch. Run `Review` to inspect the combined result.
+If the edit adds C# files, place them under `lab/overrides/multiplayer/files/` after exporting the upstream edits. Keep edits to existing files in the generated patch. Run `Review` to inspect the combined result.
 
-Keep changes in tracked scripts or `overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab.ps1`, then review, build, and prepare a fresh run.
+Keep changes in tracked scripts or `lab/overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab/lab.ps1`, then review, build, and prepare a fresh run.
 
 ## Run and add regression tests
 
-Double-click `Test-HSK.cmd` or run `.\Test-HSK.cmd --no-pause` from a terminal. It runs the NUnit project under `tests/` without starting RimWorld or requiring a prepared profile. The tests exercise the actual Quicktest launcher with a simulated host and client, check both window profiles, and verify the exit codes from the log check.
+Double-click `lab/Test-HSK.cmd` or run `.\lab\Test-HSK.cmd --no-pause` from a terminal. It runs the NUnit project under `lab/tests/` without starting RimWorld or requiring a prepared profile. The tests exercise the actual Quicktest launcher with a simulated host and client, check both window profiles, and verify the exit codes from the log check.
 
-Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `tests/`. Put Multiplayer test files under `overrides/multiplayer/files/Source/Tests/` and run them with `.\Test-HSK.cmd multiplayer` after building. This command requires PowerShell 7 on PATH. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
+Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `lab/tests/`. Put Multiplayer test files under `lab/overrides/multiplayer/files/Source/Tests/` and run them with `.\lab\Test-HSK.cmd multiplayer` after building. This command requires PowerShell 7 on PATH. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
 
-After a manual Quicktest, close both instances and run `.\Test-HSK.cmd quicktest`. It checks the latest client `Player.log`. The command returns `0` if the client connected and loaded the game with no recorded desync, `1` if it finds a desync, or `2` if it cannot verify the connection and load. Run it before another launch replaces the log. The log check covers actions performed during the manual session.
+After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quicktest`. It checks the latest client `Player.log`. The command returns `0` if the client connected and loaded the game with no recorded desync, `1` if it finds a desync, or `2` if it cannot verify the connection and load. Run it before another launch replaces the log. The log check covers actions performed during the manual session.
 
 ## Audit random calls in mod DLLs
 
-Run the scanner from the repository root. The batch file defaults to the Core_SK DLL in the prepared Quicktest run. It also accepts another DLL path and an optional `--all` flag.
+From the repository root, run the audit against the prepared Quicktest profile or pass another prepared run directory.
 
 ```cmd
-Audit-CoreSK-Rng.cmd > .lab\core-sk-rng-audit.tsv
-Audit-CoreSK-Rng.cmd "C:\path\to\AnotherMod.dll" --all
+.\lab\Audit-Rng.cmd
+.\lab\Audit-Rng.cmd ".lab\r\HSK-menu"
+.\lab\Audit-Rng.cmd ".lab\r\HSK-quicktest" --all
+.\lab\Audit-CoreSK-Rng.cmd > .lab\core-sk-rng-audit.tsv
+.\lab\Audit-Rng.cmd "C:\path\to\AnotherMod.dll" --all
 ```
 
-The scanner reads managed IL without loading the DLL. It lists visual and audio candidates, paths to recognized random calls within the same assembly, local conditions such as `ShouldSpawnMotesAt`, and known tick callers. The `Push/Pop on path` column indicates that both calls appear in a method along the path. It does not verify that every exit restores state. Review the method bodies before patching. Calls across assembly boundaries, through runtime patches, or through unresolved virtual or reflective dispatch can require separate inspection.
+A profile audit saves `rng-audit.tsv` in the prepared run directory. It reads the host's active package IDs and follows the selected version and conditional folders in `LoadFolders.xml`. It scans deployed managed IL and follows statically resolved calls across the included assemblies. A single-DLL audit prints TSV to standard output. Both modes default to visual and audio candidates. Add `--all` to include methods outside those categories.
+
+The profile report puts paths with local conditions, short call chains, and no visible RNG scope first. Use the package, assembly, and call chain to locate the code. The `Push/Pop on path` column reports the presence of both calls in a method along the path. Verify the scope on all exits before relying on it. The scanner follows declared call targets. Harmony patches applied at runtime, reflective dispatch, and virtual overrides can require separate inspection. Review each candidate for changes to simulation state.
 
 The Core_SK pass verified a shared smoke path used by pods, wrecks, reactors, and turbines. The compatibility patch also isolates RNG for the Black Lotus smoke, terraformer flash, and verified shield feedback and pawn rendering methods. Tornado draw entry points already use an RNG scope. Aquaculture uses `GenSpawn.Spawn` for fish motes, and several sound-tagged candidates also run explosions or product generation. Those routes require a separate simulation-state check.
 
@@ -144,8 +151,8 @@ The Core_SK pass verified a shared smoke path used by pods, wrecks, reactors, an
 | Control | RimWorld, installed DLC, Harmony, Prepatcher, and the official Multiplayer release. Use `-UseBuiltMultiplayer` during preparation to compare the local build. |
 
 ```powershell
-.\lab.ps1 -Action Prepare -Profile Control -Run smoke
-.\lab.ps1 -Action Start -Profile Control -Run smoke -Role Host
+.\lab\lab.ps1 -Action Prepare -Profile Control -Run smoke
+.\lab\lab.ps1 -Action Start -Profile Control -Run smoke -Role Host
 ```
 
 For a manual co-op check, first verify that the main menu shows **Multiplayer** and the pause menu shows **Host**. Join the same colony from a second client and issue an order from each side. Then check equipment and ammunition, combat, saving, and reconnecting. Add caravans and a second settlement once the one-settlement scenario works.
@@ -153,7 +160,7 @@ For a manual co-op check, first verify that the main menu shows **Multiplayer** 
 For a startup failure or missing menu, inspect the run's `manifest.json`, `Host/Config/ModsConfig.xml`, and `Host/Player.log`. Check for the `Multiplayer version` log line and compare the Solo or Control log when available. The manifest records the prepared load order and the deployed Multiplayer DLL hash. Compare the host and client copies of `Config/ModsConfig.xml` to check their current load order. For a desync, note the last action and collect logs before restarting either client.
 
 ```powershell
-.\lab.ps1 -Action Collect -Profile HSK -Run menu
+.\lab\lab.ps1 -Action Collect -Profile HSK -Run menu
 ```
 
 The command prints the report directory. It contains the manifest, available player logs and mod lists, and the latest available desync report, replay, and save for each role.
