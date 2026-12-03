@@ -71,6 +71,7 @@ namespace Multiplayer.Client
     internal static class Multiplayer
     {
         public static object? Client { get; set; }
+        public static bool reloading;
     }
 }
 

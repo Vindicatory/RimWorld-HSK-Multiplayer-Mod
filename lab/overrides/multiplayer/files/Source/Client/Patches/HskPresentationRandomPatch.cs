@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Desyncs;
@@ -10,7 +11,7 @@ namespace Multiplayer.Client.Patches;
 [HarmonyPatch]
 internal static class HskPresentationRandomPatch
 {
-    private static readonly (string Type, string Method)[] PresentationMethods =
+    private static readonly (string Type, string Method)[] CorePresentationMethods =
     {
         ("SK.SK_Motes", "ThrowSmoke"),
         ("SK.ClusterPlant_BlackLotus", "ThrowPoisonSmoke"),
@@ -24,20 +25,34 @@ internal static class HskPresentationRandomPatch
         ("SK.PawnRenderSubWorker_ExtendedGraphic", "EditMaterialPropertyBlock"),
     };
 
+    private static readonly (string Anchor, string Type, string Method)[] OptionalPresentationMethods =
+    {
+        ("AIRobot.MoteThrowHelper", "AIRobot.MoteThrowHelper", "ThrowBatteryXYZ"),
+        ("AIRobot.MoteThrowHelper", "AIRobot.MoteThrowHelper", "ThrowNoRobotSign"),
+        ("SK.ProjectileCE_Bullet_RL", "SK.Util", "ThrowSmokeForRocketsandMortars"),
+    };
+
     [ThreadStatic]
     private static Random presentationRandom;
 
-    static bool Prepare() => AccessTools.TypeByName("SK.SK_Motes") != null;
+    static bool Prepare() => TargetMethods().Any();
 
     static IEnumerable<MethodBase> TargetMethods()
     {
         var core = AccessTools.TypeByName("SK.SK_Motes")?.Assembly;
-        if (core == null)
-            yield break;
-
-        foreach (var (typeName, methodName) in PresentationMethods)
+        if (core != null)
         {
-            var type = core.GetType(typeName);
+            foreach (var (typeName, methodName) in CorePresentationMethods)
+            {
+                var type = core.GetType(typeName);
+                if (type != null && AccessTools.DeclaredMethod(type, methodName) is { } method)
+                    yield return method;
+            }
+        }
+
+        foreach (var (anchor, typeName, methodName) in OptionalPresentationMethods)
+        {
+            var type = AccessTools.TypeByName(anchor)?.Assembly.GetType(typeName);
             if (type != null && AccessTools.DeclaredMethod(type, methodName) is { } method)
                 yield return method;
         }

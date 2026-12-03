@@ -71,10 +71,17 @@ public class RngAuditTests
             ProfileAudit.WriteReport(run, includeOtherMethods: false, log);
 
             string report = File.ReadAllText(Path.Combine(run, "rng-audit.tsv"));
+            string determinism = File.ReadAllText(Path.Combine(run, "determinism-audit.tsv"));
             Assert.That(log.ToString(), Does.Contain("Auditing 2 DLLs from 2/2 active packages"));
             Assert.That(report, Does.Contain("fixture.caller\t"));
             Assert.That(report, Does.Contain("DrawExternal -> AuditFixtures.ExternalRandom.Choose -> System.Random.Next"));
             Assert.That(report, Does.Not.Contain("DrawExternalOverload ->"));
+            Assert.That(determinism, Does.Contain("Local cache\tReview\tfixture.caller\t"));
+            Assert.That(determinism, Does.Contain("Shared ID\tReview\tfixture.caller\t"));
+            Assert.That(determinism, Does.Contain("Command sync\tReview\tfixture.caller\t"));
+            Assert.That(determinism, Does.Contain("FixtureTurret.SetForbiddenAcrossAssemblies"));
+            Assert.That(determinism, Does.Contain("calls Verse.ForbidUtility.SetForbidden"));
+            Assert.That(determinism, Does.Not.Contain("fixture.inactive"));
         }
         finally
         {

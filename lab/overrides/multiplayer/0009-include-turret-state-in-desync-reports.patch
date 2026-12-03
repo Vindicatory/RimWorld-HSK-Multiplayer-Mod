@@ -1,0 +1,61 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index 47df580..ed209a8 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -12,6 +12,8 @@ namespace Multiplayer.Client
+     {
+         public bool isLocalClientsOpinion;
+ 
++        internal Desyncs.TurretTraceBuffer turretTraces;
++
+         public int startTick;
+         public List<uint> commandRandomStates = new();
+         public List<uint> worldRandomStates = new();
+@@ -142,7 +144,8 @@ namespace Multiplayer.Client
+                 .Skip(start)
+                 .Take(end - start)
+                 .Join(a => traceId++ + " " + a, "\n\n")
+-                + Desyncs.LoadTickReport.Format(loadTickDiagnostics);
++                + Desyncs.LoadTickReport.Format(loadTickDiagnostics)
++                + (turretTraces?.Format(startTick) ?? string.Empty);
+         }
+ 
+         public void Clear()
+diff --git a/Source/Client/Desyncs/SaveableDesyncInfo.cs b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+index b0f79fb..42d7dca 100644
+--- a/Source/Client/Desyncs/SaveableDesyncInfo.cs
++++ b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+@@ -63,7 +63,8 @@ public class SaveableDesyncInfo
+         {
+             if (count == 0)
+             {
+-                return $"No traces (remote: {remoteCount}, local: {localCount})" + LoadTickReport.Format(local.loadTickDiagnostics);
++                return $"No traces (remote: {remoteCount}, local: {localCount})" + LoadTickReport.Format(local.loadTickDiagnostics)
++                    + (local.turretTraces?.Format(local.startTick) ?? string.Empty);
+             }
+ 
+             traceMessage = "Note: trace hashes are equal between local and remote\n\n";
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index 949e6e1..f499c05 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -185,6 +185,7 @@ namespace Multiplayer.Client
+             if (!ShouldCollect) return;
+             OpinionInBuilding.TryMarkSimulating();
+             OpinionInBuilding.GetRandomStatesForMap(map).Add((uint) (state >> 32));
++            TurretDiagnostics.Commit(this, map, currentOpinion);
+         }
+ 
+         /// <summary>
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index e7e93d1..a1f780c 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -29,6 +29,7 @@
+       <Compile Include="../Client/Patches/SkillLearningTimestampIl.cs" Link="SkillLearningTimestampIl.cs" />
+       <Compile Include="../Client/QuicktestHandshake.cs" Link="QuicktestHandshake.cs" />
+       <Compile Include="../Client/Patches/HskPresentationRandomPatch.cs" Link="HskPresentationRandomPatch.cs" />
++      <Compile Include="../Client/Desyncs/TurretTraceBuffer.cs" Link="TurretTraceBuffer.cs" />
+     </ItemGroup>
+ 
+ </Project>

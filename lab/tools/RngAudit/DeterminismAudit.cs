@@ -1,0 +1,280 @@
+using System.Reflection.Emit;
+using System.Reflection.Metadata.Ecma335;
+
+namespace HskLab.RngAudit;
+
+public sealed record DeterminismFinding(string Category, string Status, string PackageId, string AssemblyPath,
+    string Method, int MethodToken, int IlOffset, string Evidence);
+
+public static partial class AssemblyAudit
+{
+    private const string Review = "Review";
+    private const string Registered = "Registration evidence";
+    private const string SyncAttribute = "Multiplayer.API.SyncMethodAttribute";
+
+    public static IReadOnlyList<DeterminismFinding> ScanDeterminism(string path) =>
+        FindDeterminism(ReadAssembly(new AssemblyInput(path, ""), null, collectDetails: true));
+
+    private static IReadOnlyList<DeterminismFinding> FindDeterminism(Method[] methods)
+    {
+        var roots = methods.Where(method => method.Details != null).ToArray();
+        var findings = new List<DeterminismFinding>();
+        foreach (var method in roots)
+        {
+            FindLocalCaches(method, findings);
+            FindUnusedAllocations(method, findings);
+        }
+
+        FindCommands(methods, roots, findings);
+        return findings.OrderBy(finding => finding.Category, StringComparer.Ordinal)
+            .ThenBy(finding => finding.Status == Registered)
+            .ThenBy(finding => finding.PackageId, StringComparer.Ordinal)
+            .ThenBy(finding => finding.Method, StringComparer.Ordinal)
+            .ThenBy(finding => finding.IlOffset).ToArray();
+    }
+
+    private static DeterminismFinding Finding(string category, Method method, int offset, string evidence, string status = Review) =>
+        new(category, status, method.Input.PackageId, method.Input.Path, method.FullName, MetadataTokens.GetToken(method.Handle), offset, evidence);
+
+    private static void FindLocalCaches(Method method, List<DeterminismFinding> findings)
+    {
+        var instructions = method.Details!.Instructions;
+        if (!instructions.Any(instruction => instruction.Code.FlowControl == FlowControl.Cond_Branch))
+            return;
+
+        bool lookup = instructions.Any(instruction => instruction.IsCall && instruction.Symbol is Call call &&
+            call.Name is "TryGetValue" or "GetOrAdd" or "GetValue" or "get_Item" or "ContainsKey" or "SetOrRefresh" or "TryGetCachedValue");
+        var reported = new HashSet<FieldUse>();
+        for (int i = 0; i < instructions.Count; i++)
+        {
+            var instruction = instructions[i];
+            if (instruction.Symbol is not FieldUse field || !IsFieldRead(instruction.Code))
+                continue;
+            bool namedCache = HasCacheName(field.Name) || HasCacheName(field.FieldType);
+            bool staticField = instruction.Code == OpCodes.Ldsfld || instruction.Code == OpCodes.Ldsflda;
+            bool staticLookup = staticField && field.FieldType.Contains("Dictionary", StringComparison.Ordinal)
+                && (method.Key.Name.EndsWith("Prefix", StringComparison.Ordinal) || method.Key.Name.Contains("Tick", StringComparison.Ordinal));
+            bool directBranch = i + 1 < instructions.Count && instructions[i + 1].Code.FlowControl == FlowControl.Cond_Branch;
+            if ((namedCache || staticLookup) && (lookup || directBranch) && reported.Add(field))
+            {
+                string storage = staticField ? "static" : "instance";
+                findings.Add(Finding("Local cache", method, instruction.Offset,
+                    $"{storage} field {field.FullName} ({field.FieldType}) read on a path with a cache lookup or branch"));
+            }
+        }
+    }
+
+    private static bool HasCacheName(string name) =>
+        name.Contains("cache", StringComparison.OrdinalIgnoreCase) || name.Contains("memoiz", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsFieldRead(OpCode code) =>
+        code == OpCodes.Ldfld || code == OpCodes.Ldflda || code == OpCodes.Ldsfld || code == OpCodes.Ldsflda;
+
+    private static void FindUnusedAllocations(Method method, List<DeterminismFinding> findings)
+    {
+        var details = method.Details!;
+        var body = details.Instructions;
+        Dictionary<int, int>? byOffset = null;
+        for (int i = 0; i < body.Count; i++)
+        {
+            if (!body[i].IsCall || body[i].Symbol is not Call call || !AllocatesId(call))
+                continue;
+            int next = i + 1;
+            while (next < body.Count && body[next].Code == OpCodes.Nop)
+                next++;
+            if (next == body.Count)
+                continue;
+            var use = body[next];
+            if (use.Code == OpCodes.Pop)
+            {
+                findings.Add(Finding("Shared ID", method, body[i].Offset, $"{call} result discarded at IL_{use.Offset:X4}"));
+                continue;
+            }
+            if (details.HasExceptionHandlers || StoreLocal(use) is not { } local)
+                continue;
+
+            byOffset ??= body.Select((instruction, index) => (instruction.Offset, index)).ToDictionary(item => item.Offset, item => item.index);
+            if (FindUnusedReturn(body, byOffset, next + 1, local) is { } exit)
+                findings.Add(Finding("Shared ID", method, body[i].Offset,
+                    $"{call} stores local {local}; {exit.Reason} at IL_{exit.Offset:X4} can discard it before its first read"));
+        }
+    }
+
+    private static bool AllocatesId(Call call) =>
+        (call.Type == "Verse.JobMaker" && call.Name == "MakeJob")
+        || (call.Type == "Verse.ThingMaker" && call.Name == "MakeThing")
+        || (call.Type == "RimWorld.UniqueIDsManager" && call.Name.StartsWith("GetNext", StringComparison.Ordinal));
+
+    private static (int Offset, string Reason)? FindUnusedReturn(IReadOnlyList<Instruction> body, Dictionary<int, int> byOffset, int start, int local)
+    {
+        var seen = new HashSet<int>();
+        var pending = new Stack<int>();
+        pending.Push(start);
+        while (pending.TryPop(out int index) && index < body.Count)
+        {
+            if (!seen.Add(index))
+                continue;
+            var instruction = body[index];
+            if (ReadLocal(instruction) == local)
+                continue;
+            if (instruction.Code == OpCodes.Ret)
+                return (instruction.Offset, "a normal exit");
+            var flow = instruction.Code.FlowControl;
+            if (flow is FlowControl.Return or FlowControl.Throw || instruction.Code == OpCodes.Jmp)
+                continue;
+
+            // An overwrite also discards this allocation; later reads then use another value.
+            if (StoreLocal(instruction) == local)
+                return (instruction.Offset, "an overwrite");
+            if (flow != FlowControl.Branch)
+                pending.Push(index + 1);
+            if (flow is not (FlowControl.Branch or FlowControl.Cond_Branch))
+                continue;
+            if (instruction.Symbol is int[] targets)
+            {
+                foreach (int target in targets)
+                    if (byOffset.TryGetValue(target, out int destination))
+                        pending.Push(destination);
+            }
+            else if (byOffset.TryGetValue(instruction.Value, out int destination))
+            {
+                pending.Push(destination);
+            }
+        }
+        return null;
+    }
+
+    private static int? StoreLocal(Instruction instruction)
+    {
+        var code = instruction.Code;
+        if (code == OpCodes.Stloc || code == OpCodes.Stloc_S) return instruction.Value;
+        if (code == OpCodes.Stloc_0) return 0;
+        if (code == OpCodes.Stloc_1) return 1;
+        if (code == OpCodes.Stloc_2) return 2;
+        if (code == OpCodes.Stloc_3) return 3;
+        return null;
+    }
+
+    private static int? ReadLocal(Instruction instruction)
+    {
+        var code = instruction.Code;
+        if (code == OpCodes.Ldloc || code == OpCodes.Ldloc_S || code == OpCodes.Ldloca || code == OpCodes.Ldloca_S)
+            return instruction.Value;
+        if (code == OpCodes.Ldloc_0) return 0;
+        if (code == OpCodes.Ldloc_1) return 1;
+        if (code == OpCodes.Ldloc_2) return 2;
+        if (code == OpCodes.Ldloc_3) return 3;
+        return null;
+    }
+
+    private static void FindCommands(Method[] methods, Method[] roots, List<DeterminismFinding> findings)
+    {
+        var byKey = methods.ToLookup(method => method.Key);
+        var named = methods.ToLookup(method => (method.Key.Type, method.Key.Name));
+        var types = methods.ToLookup(method => method.Key.Type, StringComparer.Ordinal);
+        var registrations = FindRegistrations(roots, byKey, named, types);
+        var candidates = new Dictionary<Method, (int Offset, string Evidence)>();
+        foreach (var method in roots)
+        {
+            var details = method.Details!;
+            var attribute = details.Attributes.FirstOrDefault(IsSyncAttribute);
+            if (attribute != null)
+                candidates.TryAdd(method, (0, attribute == SyncAttribute ? $"multiplayer attribute {attribute}" : $"mod-specific sync attribute {attribute}"));
+
+            if (details.OverridesVirtualMethod && IsGameMutation(method.Key.Type, method.Key.Name, types))
+                candidates.TryAdd(method, (0, $"gameplay command override {method.FullName}"));
+        }
+
+        foreach (var root in roots.Where(IsUiEntry))
+        {
+            foreach (var instruction in root.Details!.Instructions)
+            {
+                if (!instruction.IsMethodPointer || instruction.Symbol is not Call call)
+                    continue;
+                var callback = ResolveTarget(byKey, root, call);
+                if (callback?.Details != null && !candidates.ContainsKey(callback)
+                    && FindGameplayWrite(callback, byKey, types, registrations) is { } command)
+                {
+                    candidates.Add(callback, (command.Offset, $"UI callback from {root.FullName}; {command.Evidence}"));
+                }
+            }
+
+            if (root.Key.Name is "ProcessInput" or "DoWindowContents" or "GizmoOnGUI" &&
+                !candidates.ContainsKey(root) && FindGameplayWrite(root, byKey, types, registrations) is { } write)
+                candidates.Add(root, (write.Offset, $"UI entry {root.FullName}; {write.Evidence}"));
+        }
+
+        foreach (var (method, candidate) in candidates)
+        {
+            bool registered = registrations.TryGetValue(method, out string? evidence);
+            findings.Add(Finding("Command sync", method, candidate.Offset,
+                registered ? $"{candidate.Evidence}; {evidence}" : $"{candidate.Evidence}; no resolved Multiplayer registration",
+                registered ? Registered : Review));
+        }
+    }
+
+    private static bool IsSyncAttribute(string value) => value.EndsWith(".SyncMethodAttribute", StringComparison.Ordinal)
+        || value.EndsWith("+SyncMethodAttribute", StringComparison.Ordinal)
+        || value.EndsWith(".SyncMethod", StringComparison.Ordinal) || value.EndsWith("+SyncMethod", StringComparison.Ordinal);
+
+    private static bool IsUiEntry(Method method)
+    {
+        var name = method.Key.Name;
+        return name is "GetGizmos" or "CompGetGizmosExtra" or "GetFloatMenuOptions" or "DoWindowContents" or "ProcessInput" or "GizmoOnGUI"
+            || (name == "MoveNext" && (method.Key.Type.Contains("<GetGizmos>", StringComparison.Ordinal)
+                || method.Key.Type.Contains("<CompGetGizmosExtra>", StringComparison.Ordinal)
+                || method.Key.Type.Contains("<GetFloatMenuOptions>", StringComparison.Ordinal)));
+    }
+
+    private static (int Offset, string Evidence)? FindGameplayWrite(Method root, ILookup<MethodKey, Method> byKey,
+        ILookup<string, Method> types, Dictionary<Method, string> registrations)
+    {
+        var seen = new HashSet<Method> { root };
+        var pending = new Queue<(Method Method, int Depth, int? EntryOffset)>();
+        pending.Enqueue((root, 0, null));
+        while (pending.TryDequeue(out var item) && seen.Count <= 256)
+        {
+            var method = item.Method;
+            foreach (var instruction in method.Details!.Instructions)
+            {
+                if (instruction.Code == OpCodes.Stfld && instruction.Symbol is FieldUse field && IsGameType(field.Type, types))
+                    return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} writes {field.FullName}");
+                if (!instruction.IsCall || instruction.Symbol is not Call call)
+                    continue;
+                var target = ResolveTarget(byKey, method, call);
+                if (target != null && registrations.ContainsKey(target))
+                    continue;
+                if (IsGameMutation(call.Type, call.Name, types))
+                    return (item.EntryOffset ?? instruction.Offset, $"{method.FullName} at IL_{instruction.Offset:X4} calls {call}");
+                if (item.Depth < 4 && target?.Details != null && seen.Add(target))
+                    pending.Enqueue((target, item.Depth + 1, item.EntryOffset ?? instruction.Offset));
+            }
+        }
+        return null;
+    }
+
+    private static bool IsGameMutation(string type, string name, ILookup<string, Method> types) =>
+        ((name is "OrderAttack" or "SetForcedTarget" or "Kill" or "Destroy" or "DeSpawn" or "SetFaction"
+            or "TryTakeOrderedJob" or "TryTakeOrderedJobPrioritizedWork" or "StartJob" or "EndCurrentJob" or "SetForbidden"
+            or "set_Forbidden" or "set_Drafted" or "EnqueueFirst" or "EnqueueLast")
+            && IsGameType(type, types))
+        || (type == "Verse.GenSpawn" && name == "Spawn")
+        || (type == "Verse.ForbidUtility" && name == "SetForbidden")
+        || (type is "Verse.DesignationManager" or "RimWorld.DesignationManager" && name is "AddDesignation" or "RemoveDesignation");
+
+    private static bool IsGameType(string type, ILookup<string, Method> types)
+    {
+        for (int level = 0; level < 16; level++)
+        {
+            if (type is "Verse.Thing" or "Verse.Pawn" or "Verse.Building" or "Verse.Map" or "Verse.ThingComp"
+                or "Verse.AI.Job" or "Verse.AI.JobQueue" or "Verse.AI.Pawn_JobTracker" or "RimWorld.Building_Turret"
+                or "RimWorld.Pawn_DraftController" or "RimWorld.Planet.WorldObject")
+                return true;
+            var parent = types[type].FirstOrDefault()?.BaseType;
+            if (parent == null || parent == type)
+                return false;
+            type = parent;
+        }
+        return false;
+    }
+}

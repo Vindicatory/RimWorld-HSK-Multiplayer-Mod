@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
+using Verse;
+using Verse.AI;
+
+namespace Multiplayer.Client.Desyncs;
+
+[HarmonyPatch]
+internal static class OrderedJobDiagnostics
+{
+    private const int MaxLines = 128;
+    private static readonly List<string> pending = new();
+    private static SyncCoordinator owner;
+    private static Pawn orderedPawn;
+
+    static MethodBase TargetMethod() => AccessTools.DeclaredMethod(typeof(JobDriver), "CheckCurrentToilEndOrFail");
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var invoke = AccessTools.DeclaredMethod(typeof(Func<JobCondition>), nameof(Func<JobCondition>.Invoke));
+        var evaluate = AccessTools.DeclaredMethod(typeof(OrderedJobDiagnostics), nameof(Evaluate));
+        foreach (var instruction in instructions)
+        {
+            if (instruction.Calls(invoke))
+            {
+                var driver = new CodeInstruction(OpCodes.Ldarg_0);
+                driver.labels.AddRange(instruction.labels);
+                driver.blocks.AddRange(instruction.blocks);
+                yield return driver;
+                yield return new CodeInstruction(OpCodes.Call, evaluate);
+            }
+            else
+            {
+                yield return instruction;
+            }
+        }
+    }
+
+    internal static void RecordOrder(Pawn pawn, Job job)
+    {
+        var sync = Multiplayer.game?.sync;
+        if (sync?.ShouldCollect != true || Multiplayer.GameComp?.debugMode != true || pawn == null || job == null)
+            return;
+
+        if (owner != sync)
+        {
+            pending.Clear();
+            owner = sync;
+        }
+        orderedPawn = pawn;
+        Add($"sync={TickPatch.Timer} mapTick={Find.TickManager.TicksGame} pawn={pawn.thingIDNumber} order={DescribeJob(job)} previous={DescribeJob(pawn.CurJob)}");
+    }
+
+    private static JobCondition Evaluate(Func<JobCondition> condition, JobDriver driver)
+    {
+        var result = condition();
+        if (orderedPawn != null && driver.pawn == orderedPawn && owner == Multiplayer.game?.sync && pending.Count < MaxLines)
+        {
+            var method = condition.Method;
+            Add($"sync={TickPatch.Timer} pawn={driver.pawn.thingIDNumber} job={DescribeJob(driver.job)} driver={driver.GetType().Name} condition={method.DeclaringType?.FullName}.{method.Name} result={result}");
+        }
+        return result;
+    }
+
+    internal static void Commit(SyncCoordinator sync, ClientSyncOpinion opinion)
+    {
+        if (owner != sync)
+            return;
+
+        var lines = opinion.orderedJobChecks ??= new List<string>();
+        foreach (string line in pending)
+        {
+            if (lines.Count == MaxLines)
+                lines.RemoveAt(0);
+            lines.Add(line);
+        }
+        pending.Clear();
+        orderedPawn = null;
+        owner = null;
+    }
+
+    private static void Add(string line)
+    {
+        if (pending.Count < MaxLines)
+            pending.Add(line);
+    }
+
+    private static string DescribeJob(Job job) =>
+        job == null ? "-" : $"{job.def?.defName}#{job.loadID} A={DescribeTarget(job.targetA)} B={DescribeTarget(job.targetB)}";
+
+    private static string DescribeTarget(LocalTargetInfo target) =>
+        target.Thing is { } thing ? $"{thing.def?.defName}#{thing.thingIDNumber}"
+            : target.IsValid ? $"{target.Cell.x},{target.Cell.z}" : "-";
+
+    internal static string Format(IReadOnlyList<string> lines) =>
+        lines == null || lines.Count == 0 ? string.Empty
+            : "\n\n=== Ordered job conditions ===\n" + string.Join("\n", lines);
+}

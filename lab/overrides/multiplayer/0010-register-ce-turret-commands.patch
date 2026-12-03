@@ -1,0 +1,25 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index bc63866..e86be20 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -88,6 +88,7 @@ namespace Multiplayer.Client
+             DoubleLongEvent(() =>
+             {
+                 MultiplayerData.CollectDefInfos();
++                HskTurretCommandSync.Register();
+                 Sync.PostInitHandlers();
+             }, "Loading"); // Right before the events from HandleCommandLine
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index a1f780c..0561529 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -30,6 +30,8 @@
+       <Compile Include="../Client/QuicktestHandshake.cs" Link="QuicktestHandshake.cs" />
+       <Compile Include="../Client/Patches/HskPresentationRandomPatch.cs" Link="HskPresentationRandomPatch.cs" />
+       <Compile Include="../Client/Desyncs/TurretTraceBuffer.cs" Link="TurretTraceBuffer.cs" />
++      <Compile Include="../Client/Patches/HskTurretCommandSync.cs" Link="HskTurretCommandSync.cs" />
++      <Compile Include="../Client/Patches/HskCorrectIngredientsPatch.cs" Link="HskCorrectIngredientsPatch.cs" />
+     </ItemGroup>
+ 
+ </Project>

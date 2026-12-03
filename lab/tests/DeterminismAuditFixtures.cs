@@ -1,0 +1,118 @@
+using System.Runtime.CompilerServices;
+
+namespace AuditFixtures
+{
+    internal static class CacheFixture
+    {
+        private static readonly Dictionary<int, bool> cachedResults = new();
+
+        public static bool ForbiddenPrefix(int target, bool live)
+        {
+            if (cachedResults.TryGetValue(target, out bool result))
+                return result;
+            return live;
+        }
+
+        public static bool ReadLiveState(bool live) => live;
+    }
+
+    internal static class JobFixture
+    {
+        public static void SpeculativeUnload(bool needed)
+        {
+            var job = Verse.JobMaker.MakeJob();
+            if (!needed)
+                return;
+            Publish(job);
+        }
+
+        public static void AllocateAfterGuard(bool needed)
+        {
+            if (!needed)
+                return;
+            Publish(Verse.JobMaker.MakeJob());
+        }
+
+        public static void ConsumeIdWithoutUsingIt() => RimWorld.UniqueIDsManager.GetNextJobID();
+
+        public static int ReturnId() => RimWorld.UniqueIDsManager.GetNextJobID();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Publish(Verse.Job job) => GC.KeepAlive(job);
+    }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    internal sealed class SyncMethodAttribute : Attribute { }
+
+    internal class FixtureTurret : Verse.Thing
+    {
+        private int target;
+
+        public IEnumerable<Action> GetGizmos()
+        {
+            yield return ToggleLocally;
+            yield return DrawOnly;
+            yield return SendRegisteredCommand;
+            yield return SetForbiddenAcrossAssemblies;
+        }
+
+        [SyncMethod]
+        public override void OrderAttack(int next) => target = next;
+
+        [SyncMethod]
+        public void RegisteredAttack(int next) => target = next;
+
+        [Multiplayer.API.SyncMethod]
+        public void ApiOnlyAttack(int next) => target = next;
+
+        private void ToggleLocally() => target = 1 - target;
+        private static void DrawOnly() => GC.KeepAlive("label");
+        private void SendRegisteredCommand() => RegisteredAttack(2);
+        private static void SetForbiddenAcrossAssemblies() => ExternalCommand.ChangeForbidden();
+    }
+
+    internal static class FixtureSyncStartup
+    {
+        public static void Register()
+        {
+            var turret = Type.GetType("AuditFixtures.FixtureTurret");
+            RegisterCommand(nameof(FixtureTurret.RegisteredAttack), turret);
+
+            static void RegisterCommand(string method, Type? type) => Multiplayer.API.MP.RegisterSyncMethod(type, method);
+        }
+    }
+}
+
+namespace Verse
+{
+    internal class Thing
+    {
+        public virtual void OrderAttack(int next) { }
+    }
+
+    internal sealed class Job { }
+
+    internal static class JobMaker
+    {
+        public static Job MakeJob() => new();
+    }
+}
+
+namespace RimWorld
+{
+    internal static class UniqueIDsManager
+    {
+        public static int GetNextJobID() => 1;
+    }
+}
+
+namespace Multiplayer.API
+{
+    [AttributeUsage(AttributeTargets.Method)]
+    internal sealed class SyncMethodAttribute : Attribute { }
+
+    internal static class MP
+    {
+        public static void RegisterSyncMethod(Type? type, string name) { }
+    }
+}

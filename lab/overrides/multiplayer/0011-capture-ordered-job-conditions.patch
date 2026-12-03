@@ -1,0 +1,82 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index ed209a8..73210e9 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -13,6 +13,7 @@ namespace Multiplayer.Client
+         public bool isLocalClientsOpinion;
+ 
+         internal Desyncs.TurretTraceBuffer turretTraces;
++        internal List<string> orderedJobChecks;
+ 
+         public int startTick;
+         public List<uint> commandRandomStates = new();
+@@ -145,7 +146,8 @@ namespace Multiplayer.Client
+                 .Take(end - start)
+                 .Join(a => traceId++ + " " + a, "\n\n")
+                 + Desyncs.LoadTickReport.Format(loadTickDiagnostics)
+-                + (turretTraces?.Format(startTick) ?? string.Empty);
++                + (turretTraces?.Format(startTick) ?? string.Empty)
++                + Desyncs.OrderedJobDiagnostics.Format(orderedJobChecks);
+         }
+ 
+         public void Clear()
+diff --git a/Source/Client/Desyncs/SaveableDesyncInfo.cs b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+index 42d7dca..00a2dc1 100644
+--- a/Source/Client/Desyncs/SaveableDesyncInfo.cs
++++ b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+@@ -64,7 +64,8 @@ public class SaveableDesyncInfo
+             if (count == 0)
+             {
+                 return $"No traces (remote: {remoteCount}, local: {localCount})" + LoadTickReport.Format(local.loadTickDiagnostics)
+-                    + (local.turretTraces?.Format(local.startTick) ?? string.Empty);
++                    + (local.turretTraces?.Format(local.startTick) ?? string.Empty)
++                    + OrderedJobDiagnostics.Format(local.orderedJobChecks);
+             }
+ 
+             traceMessage = "Note: trace hashes are equal between local and remote\n\n";
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index f499c05..fcd740e 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -162,6 +162,7 @@ namespace Multiplayer.Client
+             if (!ShouldCollect) return;
+             OpinionInBuilding.TryMarkSimulating();
+             OpinionInBuilding.commandRandomStates.Add((uint) (state >> 32));
++            OrderedJobDiagnostics.Commit(this, currentOpinion);
+         }
+ 
+         /// <summary>
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index b9471e9..827ef17 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -567,7 +567,7 @@ namespace Multiplayer.Client
+         public static int stylingStationJobStartedByMe = -1;
+ 
+         [MpPrefix(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJob))]
+-        static void TryTakeOrderedJob_Prefix(Job job)
++        static void TryTakeOrderedJob_Prefix(Pawn_JobTracker __instance, Job job)
+         {
+             // If Pawn_JobTracker.TryTakeOrderedJob is synced directly, JobMaker.MakeJob for its job is called in interface code (outside of a synced method)
+             // UniqueIDs assigned in the interface are always negative and specific to a client
+@@ -576,6 +576,7 @@ namespace Multiplayer.Client
+             if (Multiplayer.ExecutingCmds && job.loadID < 0)
+             {
+                 job.loadID = Find.UniqueIDsManager.GetNextJobID();
++                Desyncs.OrderedJobDiagnostics.RecordOrder(__instance.pawn, job);
+ 
+                 if (!TickPatch.currentExecutingCmdIssuedBySelf)
+                     return;
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 0561529..96ce142 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -32,6 +32,8 @@
+       <Compile Include="../Client/Desyncs/TurretTraceBuffer.cs" Link="TurretTraceBuffer.cs" />
+       <Compile Include="../Client/Patches/HskTurretCommandSync.cs" Link="HskTurretCommandSync.cs" />
+       <Compile Include="../Client/Patches/HskCorrectIngredientsPatch.cs" Link="HskCorrectIngredientsPatch.cs" />
++      <Compile Include="../Client/Patches/HskForbiddenCachePatch.cs" Link="HskForbiddenCachePatch.cs" />
++      <Compile Include="../Client/Patches/HskPickUpAndHaulJobAllocationPatch.cs" Link="HskPickUpAndHaulJobAllocationPatch.cs" />
+     </ItemGroup>
+ 
+ </Project>

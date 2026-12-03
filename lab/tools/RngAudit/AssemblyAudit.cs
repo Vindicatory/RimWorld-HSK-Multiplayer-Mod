@@ -15,7 +15,7 @@ public sealed record RngFinding(string Category, int RootToken, IReadOnlyList<st
     public string AssemblyPath { get; init; } = "";
 }
 
-public static class AssemblyAudit
+public static partial class AssemblyAudit
 {
     private static readonly Dictionary<ushort, OpCode> Opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(field => field.FieldType == typeof(OpCode)).Select(field => (OpCode)field.GetValue(null)!)
@@ -29,7 +29,8 @@ public static class AssemblyAudit
         public override string ToString() => $"{Type}.{Name}";
     }
 
-    private sealed record Method(AssemblyInput Input, MethodDefinitionHandle Handle, MethodKey Key, IReadOnlyList<Call> Calls)
+    private sealed record Method(AssemblyInput Input, MethodDefinitionHandle Handle, MethodKey Key,
+        IReadOnlyList<Call> Calls, string? BaseType, MethodDetails? Details)
     {
         public string FullName => $"{Key.Type}.{Key.Name}";
     }
@@ -38,16 +39,21 @@ public static class AssemblyAudit
     internal sealed record AssemblyInput(string Path, string PackageId, bool ScanAsRoot = true);
 
     public static IReadOnlyList<RngFinding> Scan(string path, bool includeOtherMethods = false) =>
-        Scan(new[] { new AssemblyInput(path, "") }, includeOtherMethods);
+        FindRng(ReadAssembly(new AssemblyInput(path, ""), null, collectDetails: false), includeOtherMethods);
 
-    internal static IReadOnlyList<RngFinding> Scan(IReadOnlyList<AssemblyInput> inputs, bool includeOtherMethods, Action<string>? warn = null)
+    internal static (IReadOnlyList<RngFinding> Rng, IReadOnlyList<DeterminismFinding> Determinism) ScanProfile(
+        IReadOnlyList<AssemblyInput> inputs, bool includeOtherMethods, Action<string> warn)
     {
-        var methods = inputs.SelectMany(input => ReadAssembly(input, warn)).ToArray();
+        var methods = inputs.SelectMany(input => ReadAssembly(input, warn, collectDetails: true)).ToArray();
+        return (FindRng(methods, includeOtherMethods), FindDeterminism(methods));
+    }
+
+    private static IReadOnlyList<RngFinding> FindRng(Method[] methods, bool includeOtherMethods)
+    {
         var byKey = methods.ToLookup(method => method.Key);
         Method? Resolve(Method caller, Call call)
         {
-            var matches = byKey[call.Target];
-            return matches.FirstOrDefault(method => method.Input == caller.Input) ?? (matches.Count() == 1 ? matches.First() : null);
+            return ResolveTarget(byKey, caller, call);
         }
 
         var outgoing = methods.ToDictionary(method => method, method => method.Calls
@@ -114,7 +120,13 @@ public static class AssemblyAudit
         return callers.Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 
-    private static Method[] ReadAssembly(AssemblyInput input, Action<string>? warn)
+    private static Method? ResolveTarget(ILookup<MethodKey, Method> methods, Method caller, Call call)
+    {
+        var matches = methods[call.Target];
+        return matches.FirstOrDefault(method => method.Input == caller.Input) ?? (matches.Count() == 1 ? matches.First() : null);
+    }
+
+    private static Method[] ReadAssembly(AssemblyInput input, Action<string>? warn, bool collectDetails)
     {
         using var stream = File.OpenRead(input.Path);
         using var pe = new PEReader(stream);
@@ -128,7 +140,8 @@ public static class AssemblyAudit
         }
         var metadata = pe.GetMetadataReader();
         var assembly = metadata.GetString(metadata.GetAssemblyDefinition().Name);
-        return metadata.MethodDefinitions.Select(handle => ReadMethod(pe, metadata, input, assembly, handle)).ToArray();
+        var fieldCache = new Dictionary<EntityHandle, FieldUse?>();
+        return metadata.MethodDefinitions.Select(handle => ReadMethod(pe, metadata, input, assembly, handle, collectDetails, fieldCache)).ToArray();
     }
     private static string Classify(Method method)
     {
@@ -164,15 +177,21 @@ public static class AssemblyAudit
         or "get_CurrentViewRect" or "get_CameraDriver" or "get_CurrentMap" or "get_realtimeSinceStartup"
         or "get_IsPlaying" or "get_gameObjectCreated";
 
-    private static Method ReadMethod(PEReader pe, MetadataReader metadata, AssemblyInput input, string assembly, MethodDefinitionHandle handle)
+    private static Method ReadMethod(PEReader pe, MetadataReader metadata, AssemblyInput input, string assembly,
+        MethodDefinitionHandle handle, bool collectDetails, Dictionary<EntityHandle, FieldUse?> fieldCache)
     {
         var definition = metadata.GetMethodDefinition(handle);
         var calls = new List<Call>();
+        var instructions = collectDetails && input.ScanAsRoot ? new List<Instruction>() : null;
+        bool hasExceptionHandlers = false;
         if (definition.RelativeVirtualAddress != 0)
         {
-            var il = pe.GetMethodBody(definition.RelativeVirtualAddress).GetILReader();
+            var body = pe.GetMethodBody(definition.RelativeVirtualAddress);
+            hasExceptionHandlers = body.ExceptionRegions.Length != 0;
+            var il = body.GetILReader();
             while (il.RemainingBytes > 0)
             {
+                int offset = il.Offset;
                 ushort value = il.ReadByte();
                 if (value == 0xFE)
                     value = (ushort)(0xFE00 | il.ReadByte());
@@ -182,6 +201,11 @@ public static class AssemblyAudit
                     var called = ResolveCall(metadata, assembly, MetadataTokens.EntityHandle(il.ReadInt32()));
                     if (called != null)
                         calls.Add(called);
+                    instructions?.Add(new Instruction(offset, opcode, Symbol: called));
+                }
+                else if (instructions != null)
+                {
+                    instructions.Add(ReadInstruction(metadata, assembly, fieldCache, offset, opcode, ref il));
                 }
                 else
                 {
@@ -190,7 +214,13 @@ public static class AssemblyAudit
                 }
             }
         }
-        return new Method(input, handle, DefinitionKey(metadata, assembly, definition), calls);
+        var baseHandle = metadata.GetTypeDefinition(definition.GetDeclaringType()).BaseType;
+        string? baseType = collectDetails && !baseHandle.IsNil ? MemberOwner(metadata, assembly, baseHandle).Type : null;
+        MethodDetails? details = instructions == null ? null : new(instructions,
+            definition.GetCustomAttributes().Select(attribute => ResolveCall(metadata, assembly,
+                metadata.GetCustomAttribute(attribute).Constructor)?.Type).OfType<string>().ToArray(),
+            hasExceptionHandlers, (definition.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot)) == MethodAttributes.Virtual);
+        return new Method(input, handle, DefinitionKey(metadata, assembly, definition), calls, baseType, details);
     }
 
     private static int OperandSize(ref BlobReader il, OperandType type) => type switch

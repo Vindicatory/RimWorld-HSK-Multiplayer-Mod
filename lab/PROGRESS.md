@@ -7,9 +7,12 @@ Updated 2026-12-04. See the [README](README.md) for launch commands, dependency 
 - Quicktest starts the host and client in parallel, joins automatically, and has supported a manual play session before intermittent desyncs. The stable-join milestone still requires three fresh successful sessions.
 - The Core_SK override isolates RNG in verified presentation methods, including `SK_Motes.ThrowSmoke`. The deployed Quicktest build used for the reports below includes that override.
 - The profile audit scans the prepared host's active mods. The Quicktest baseline covered 148 active packages and 209 mod DLLs and produced 57,780 candidate paths. The report is at `.lab/r/HSK-quicktest/rng-audit.tsv` after running `lab\Audit-Rng.cmd` from the repository root. Candidate rows require review before patching.
-- The ranked report surfaced `AIRobot.MoteThrowHelper.ThrowBatteryXYZ` in Misc Robots. It reaches `Verse.Rand` from the recharge station tick and references `ShouldSpawnMotesAt`. Review this as a possible presentation RNG leak.
+- The same profile audit writes `determinism-audit.tsv` for cache reads, unused shared ID allocations, and command registration evidence. The Quicktest baseline produced 757 review candidates and 139 command rows with registration evidence. It detects Performance Optimizer's forbidden cache and the speculative Pick Up And Haul job allocation. Combat Extended's forced attack has registration evidence with the lab adapter and appears as a review candidate when its DLL is inspected on its own.
+- The shared RNG scope now also covers Misc Robots' `ThrowBatteryXYZ` and `ThrowNoRobotSign` and HSK's `ThrowSmokeForRocketsandMortars` for Combat Extended. Review confirmed that the random values produce visual effects and that the Misc Robots mote defs do not allocate gameplay thing IDs.
+- Combat Extended turret diagnostics now record state before the turret tick, target selection, and burst. They attach to the failing sync interval and appear in both players' desync traces when Quicktest debug mode is enabled. A new manual reproduction is needed to identify the first differing turret field.
+- The build with the ordered-job compatibility fixes, CE turret command sync, and the Assorted Tweaks spawn guard is deployed in the existing Quicktest profile. All 23 focused Multiplayer tests passed on .NET 6, including eight ordered-job regression cases. The build still needs in-game verification.
 - Keep `.lab/` at the repository root. It holds the prepared profiles, saves, logs, and upstream checkouts. Use the two root launchers for manual sessions.
-- The profile audit and the 15 lab tests passed on December 4 without starting RimWorld. The lab tests ran directly through NUnit because VSTest timed out connecting to its test host in the Codex sandbox.
+- The profile audit and all 20 lab tests passed on December 4 without starting RimWorld. The lab tests ran directly through NUnit because VSTest timed out connecting to its test host in the Codex sandbox.
 
 ## Latest desync evidence
 
@@ -17,14 +20,27 @@ Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/M
 
 | Report | First differing tick | Observation |
 | --- | ---: | --- |
+| Desync-17 | 2192 | Both peers entered the ordered job with the same RNG state. The client ended the new job in `CheckCurrentToilEndOrFail` and ran a new job search. Pick Up And Haul spent an ID before checking whether unloading was needed. The archive lacks the job definition and the end condition that fired. |
+| Desync-18 | 2410 | Both peers reached `SK.CompLoot.SpawnLoot` after deconstruction. Assorted Tweaks then took different ingredient-generation branches. The installed hook uses `UnityEngine.Random.Range` for an ingredient choice and can allocate thing IDs while making temporary meat objects. |
+| Desync-19 | 4749 | The host had forced target 687 and 90 warmup ticks while the client had neither. Ammo, operator, rotation, and map RNG agreed before this tick. |
+| Desync-20 | 6607 | The same turret diverged in the opposite direction. The client had forced target 3406 and 90 warmup ticks. The host had neither. |
+
+The CE build tags its turret controls with a CE-specific attribute. Multiplayer 0.10.7 scans its own API attribute and registers only the vanilla turret override. The lab now registers the CE methods explicitly. The lab disables Assorted Tweaks' spawn-time ingredient rewrite during multiplayer and multiplayer reload. Its original behavior remains available in single-player.
+
+The default profile audit omitted the Assorted Tweaks branch because it is gameplay code. A focused `--all` scan reports the Unity RNG call. The profile audit also contained CE target-search paths, but the missing command registration was visible only after comparing forced target state on both peers.
+
+The client log still reports a config mismatch with matching game version, mod list, and files. Earlier comparison found a client-only RimThemesLite config with menu particle and video settings. Dubs Mint Minimap and Multiplayer's own settings are excluded from the join comparison. No link to the reported simulation failures has been confirmed.
+
+The ordered-job compatibility fixes bypass Performance Optimizer's `IsForbidden` cache in multiplayer and defer Pick Up And Haul's unload job allocation until the job is needed for a reservation or queue action. The cache can disagree between peers, and it was active on the recorded job-check path. The original archive cannot establish whether a stale forbidden result caused that specific job to end. Future Quicktest archives include the ordered job, its targets, and each evaluated end condition with its result.
+
+### Earlier reports
+
+| Report | First differing tick | Observation |
+| --- | ---: | --- |
 | Desync-13 | 3607 | Both peers entered the same synchronized ordered-job method with matching RNG state. Only the host reached the Pick Up And Haul inventory check and allocated a job ID after the new job started and its first toil ended or failed. |
 | Desync-14 | 4125 | The same ordered-job path diverged in the opposite direction. Only the client reached the additional unload check. Pick Up And Haul allocates the job before checking whether to enqueue it. Capture which job and toil first end or fail before attributing the divergence to that allocation. |
 | Desync-15 | 5878 | A different KPV instance, `Turret_KPV34803`, repeated the target search on the client versus the turret-top update on the host. The RNG state was identical at the first differing trace. |
 | Desync-16 | 7023 | After matching traces through the rhino health tick, the client traced an update for the same KPV while the host's next traced call applied plant damage. The host was already two RNG draws ahead at that recorded call. This archive alone does not establish where those draws occurred. |
-
-The latest connection again matched the game version, mod list, and mod files. The installed loader excludes Dubs Mint Minimap and Multiplayer's own config from comparison. The current client-only RimThemesLite config contains menu particle and video settings. The compared HugsLib settings match. There is no confirmed link from the warning to the simulation failures.
-
-### Earlier reports
 
 | Report | First differing tick | Observation |
 | --- | ---: | --- |
@@ -36,6 +52,6 @@ The latest connection again matched the game version, mod list, and mod files. T
 ## Next work
 
 1. Review high-priority audit rows across the active profile, starting with short visual and audio paths that depend on local state. Follow calls that also affect gameplay before approving any RNG isolation.
-2. Reuse the presentation RNG scope for verified effects across mods. For each fix, add a regression test that checks restoration of the simulation RNG.
-3. Trace the shared Combat Extended turret logic before target selection and firing. Compare target, operator, warmup, and cooldown across peers. Use the KPV reports as reproduction cases and verify the resulting behavior after reconnect.
-4. Trace the synchronized ordered-job path around job start and the first toil's end or fail condition on both peers. Include job and target identities and the resulting queue before the Pick Up And Haul unload check.
+2. Apply the shared presentation RNG scope to additional verified effects. Add a regression test for each fix that checks restoration of the simulation RNG.
+3. Verify forced attack and cancellation from both peers, including after reconnecting. Repeat the container loot check with food in the loot table.
+4. Verify an ordered job issued from each peer. If the same divergence recurs, use the ordered-job section in both traces to identify the first different end condition.

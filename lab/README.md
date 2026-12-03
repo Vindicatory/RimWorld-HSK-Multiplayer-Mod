@@ -136,11 +136,25 @@ From the repository root, run the audit against the prepared Quicktest profile o
 .\lab\Audit-Rng.cmd "C:\path\to\AnotherMod.dll" --all
 ```
 
-A profile audit saves `rng-audit.tsv` in the prepared run directory. It reads the host's active package IDs and follows the selected version and conditional folders in `LoadFolders.xml`. It scans deployed managed IL and follows statically resolved calls across the included assemblies. A single-DLL audit prints TSV to standard output. Both modes default to visual and audio candidates. Add `--all` to include methods outside those categories.
+A profile audit saves `rng-audit.tsv` and `determinism-audit.tsv` in the prepared run directory. It reads the host's active package IDs and follows the selected version and conditional folders in `LoadFolders.xml`. It scans deployed managed IL and follows statically resolved calls across the included assemblies. A single-DLL audit prints RNG results to standard output. The RNG report defaults to visual and audio candidates. Add `--all` to include gameplay RNG. The profile's determinism report checks all active mod assemblies with either flag.
 
 The profile report puts paths with local conditions, short call chains, and no visible RNG scope first. Use the package, assembly, and call chain to locate the code. The `Push/Pop on path` column reports the presence of both calls in a method along the path. Verify the scope on all exits before relying on it. The scanner follows declared call targets. Harmony patches applied at runtime, reflective dispatch, and virtual overrides can require separate inspection. Review each candidate for changes to simulation state.
 
 The Core_SK pass verified a shared smoke path used by pods, wrecks, reactors, and turbines. The compatibility patch also isolates RNG for the Black Lotus smoke, terraformer flash, and verified shield feedback and pawn rendering methods. Tornado draw entry points already use an RNG scope. Aquaculture uses `GenSpawn.Spawn` for fish motes, and several sound-tagged candidates also run explosions or product generation. Those routes require a separate simulation-state check.
+
+The same scope now covers the battery and missing-robot motes in Misc Robots and the smoke trail in HSK's Combat Extended integration. Those helpers use random values only for visual effects. The Misc Robots motes use the vanilla Mote category, which does not allocate a gameplay thing ID.
+
+### Read the determinism report
+
+| Category | Evidence reported |
+| --- | --- |
+| Local cache | A cache field is read in a method with a lookup or conditional branch. The report includes the field type and whether it is static or instance storage. |
+| Shared ID | A known job, thing, or ID allocation is dropped, overwritten, or followed by a normal return before its stored result is read. The report gives the allocation and discard offsets. A thing allocation's use of a shared ID can also depend on its definition at runtime. |
+| Command sync | A UI callback reaches a gameplay mutation, a gameplay override handles a command, or a method declares a sync attribute. The audit looks for resolvable Multiplayer registration calls and points to the registration site when it finds one. |
+
+Filter for `Review` to see candidates for inspection. Use the package ID, method token, and IL offset to locate each case. `Registration evidence` means the audit found a static registration path. To verify actual execution and compare what happened on both peers, use a multiplayer trace. Runtime patches can change the original method, cache lifetimes can depend on game state, and reflective or dynamically generated commands can require manual inspection.
+
+Use `--all` to include gameplay RNG paths such as the Assorted Tweaks ingredient rewrite.
 
 ## Diagnose and verify a run
 
@@ -166,6 +180,12 @@ For a startup failure or missing menu, inspect the run's `manifest.json`, `Host/
 The command prints the report directory. It contains the manifest, available player logs and mod lists, and the latest available desync report, replay, and save for each role.
 
 For a desync during loading or reconnecting, reproduce it with Multiplayer debug mode enabled on the host. Quicktest enables it automatically. Open the newest `Desync-*.zip` and look for **Before the first map tick after load** in `local_traces.txt` and `host_traces.txt`. Compare the same map and tick on each side. Each tick list has separate membership and order fingerprints, and the pawn rows include positions, jobs, path state, and movement costs. The section is present when the desynced interval contains a load tick and that player's trace is available. Keep both `Player.log` files with the archive.
+
+For a Combat Extended turret desync, compare **Combat Extended turret state before decisions** in the client and host traces. Match the turret ID, map tick, and phase, starting before the first differing RNG trace. The rows include current and forced targets, operator, warmup, cooldown, ammo, reload state, RNG, and turret-top rotation and idle timers. The section covers the failing sync interval and reports when its oldest samples were dropped. For a manual KPV reproduction, man the turret, let it acquire a hostile target, and repeat after reconnecting the client.
+
+The lab registers Combat Extended turret commands for forced attack, stopping a forced attack, and holding fire with Multiplayer. In a manual check, issue a forced attack and cancel it from each peer. Also open a loot container that spawns food. Multiplayer skips the optional Assorted Tweaks ingredient rewrite on spawn and during reload, so the spawned items keep their existing ingredients.
+
+For an ordered-job desync, compare **Ordered job conditions** in both traces. Match the pawn, job, and targets and find the first condition with a different result. In multiplayer, job checks use the live forbidden state and Pick Up And Haul allocates an unload job only when it needs one for a reservation or queue action.
 
 If a Quicktest window stops responding, leave it open for about 12 seconds. The Windows Quicktest monitor writes up to three samples to `Host/Quicktest-Hang.log` and `Client/Quicktest-Hang.log` within the run directory. It records the last sync tick, the main thread's instruction address, and the Mono method names it can resolve. Frame-pointer addresses after the current instruction are possible callers. `Collect` includes the files with the player logs.
 

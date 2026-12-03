@@ -57,7 +57,7 @@ public static class ProfileAudit
             inputs.Add(new AssemblyInput(vanilla, "ludeon.rimworld", ScanAsRoot: false));
 
         log.WriteLine($"Auditing {modAssemblyCount} DLLs from {activeIds.Length - missing}/{activeIds.Length} active packages.");
-        var findings = Scan(inputs, includeOtherMethods, log.WriteLine);
+        var (findings, determinism) = ScanProfile(inputs, includeOtherMethods, log.WriteLine);
         string report = Path.Combine(runPath, "rng-audit.tsv");
         using (var writer = File.CreateText(report))
         {
@@ -68,6 +68,16 @@ public static class ProfileAudit
                 writer.WriteLine($"{finding.PackageId}\t{Path.GetRelativePath(runPath, finding.AssemblyPath)}\t{AuditReport.Row(finding)}");
         }
         log.WriteLine($"{findings.Count} candidate paths. Report: {report}");
+
+        string determinismReport = Path.Combine(runPath, "determinism-audit.tsv");
+        using (var writer = File.CreateText(determinismReport))
+        {
+            writer.WriteLine("Category\tStatus\tPackage ID\tAssembly\tMethod\tMethod token\tIL offset\tEvidence");
+            foreach (var finding in determinism)
+                writer.WriteLine($"{finding.Category}\t{finding.Status}\t{finding.PackageId}\t{Path.GetRelativePath(runPath, finding.AssemblyPath)}"
+                    + $"\t{finding.Method}\t0x{finding.MethodToken:X8}\tIL_{finding.IlOffset:X4}\t{finding.Evidence}");
+        }
+        log.WriteLine($"{determinism.Count} determinism findings. Report: {determinismReport}");
     }
 
     private static IEnumerable<string> ModAssemblies(string mod, string packageId, Version version, HashSet<string> active)

@@ -23,6 +23,8 @@ namespace Multiplayer.Tests
             Rand.State = 100;
             DeferredStackTracing.ignoreTraces = 0;
             SK.SK_Motes.Particles = 0;
+            AIRobot.MoteThrowHelper.Motes = 0;
+            SK.Util.Trails = 0;
         }
 
         [Test]
@@ -70,6 +72,29 @@ namespace Multiplayer.Tests
 
             Assert.That(Rand.State, Is.EqualTo(104));
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RobotBatteryAndMissingRobotMotesPreserveTheNextGameplayDraw(bool visible)
+        {
+            AIRobot.MoteThrowHelper.ThrowBatteryXYZ(visible);
+            AIRobot.MoteThrowHelper.ThrowNoRobotSign(visible);
+
+            Assert.That(AIRobot.MoteThrowHelper.Motes, Is.EqualTo(visible ? 2 : 0));
+            Assert.That(Rand.Next(), Is.EqualTo(101));
+            Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CombatExtendedSmokeKeepsTheProjectileRollInTheGameStream(bool drawTrail)
+        {
+            SK.Util.ThrowSmokeForRocketsandMortars(drawTrail);
+
+            Assert.That(SK.Util.Trails, Is.EqualTo(drawTrail ? 1 : 0));
+            Assert.That(Rand.Next(), Is.EqualTo(101));
+            Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+        }
     }
 }
 
@@ -116,5 +141,46 @@ namespace SK
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void ThrowPoisonSmoke() => Rand.Next();
+    }
+
+    internal sealed class ProjectileCE_Bullet_RL { }
+
+    internal static class Util
+    {
+        public static int Trails;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowSmokeForRocketsandMortars(bool drawTrail)
+        {
+            if (!drawTrail)
+                return;
+            Rand.Next();
+            Rand.Next();
+            Rand.Next();
+            Trails++;
+        }
+    }
+}
+
+namespace AIRobot
+{
+    internal static class MoteThrowHelper
+    {
+        public static int Motes;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowBatteryXYZ(bool visible) => SpawnMote(visible);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowNoRobotSign(bool visible) => SpawnMote(visible);
+
+        private static void SpawnMote(bool visible)
+        {
+            if (!visible)
+                return;
+            Rand.Next();
+            Rand.Next();
+            Motes++;
+        }
     }
 }
