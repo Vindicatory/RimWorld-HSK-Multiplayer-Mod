@@ -45,6 +45,8 @@ The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs
 
 Each launch generates a new colony in Development Mode. Before starting the host, the launcher keeps the newest numbered desync archive for each role and removes older numbered archives from that role's `MpDesyncs` folder. Copy any report you want to keep out of that folder before another run. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
 
+The Quicktest console stays open during and after startup. Type `kill` and press Enter to force-stop all RimWorld instances, including any separate RimWorld session, and close the console. Type `exit` to close only the console. Save your game first if you need to keep the session.
+
 ## Prepare a fresh workspace
 
 Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
@@ -119,6 +121,19 @@ Double-click `Test-HSK.cmd` or run `.\Test-HSK.cmd --no-pause` from a terminal. 
 Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `tests/`. Put Multiplayer test files under `overrides/multiplayer/files/Source/Tests/` and run them with `.\Test-HSK.cmd multiplayer` after building. This command requires PowerShell 7 on PATH. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
 
 After a manual Quicktest, close both instances and run `.\Test-HSK.cmd quicktest`. It checks the latest client `Player.log`. The command returns `0` if the client connected and loaded the game with no recorded desync, `1` if it finds a desync, or `2` if it cannot verify the connection and load. Run it before another launch replaces the log. The log check covers actions performed during the manual session.
+
+## Audit random calls in mod DLLs
+
+Run the scanner from the repository root. The batch file defaults to the Core_SK DLL in the prepared Quicktest run. It also accepts another DLL path and an optional `--all` flag.
+
+```cmd
+Audit-CoreSK-Rng.cmd > .lab\core-sk-rng-audit.tsv
+Audit-CoreSK-Rng.cmd "C:\path\to\AnotherMod.dll" --all
+```
+
+The scanner reads managed IL without loading the DLL. It lists visual and audio candidates, paths to recognized random calls within the same assembly, local conditions such as `ShouldSpawnMotesAt`, and known tick callers. The `Push/Pop on path` column indicates that both calls appear in a method along the path. It does not verify that every exit restores state. Review the method bodies before patching. Calls across assembly boundaries, through runtime patches, or through unresolved virtual or reflective dispatch can require separate inspection.
+
+The Core_SK pass verified a shared smoke path used by pods, wrecks, reactors, and turbines. The compatibility patch also isolates RNG for the Black Lotus smoke, terraformer flash, and verified shield feedback and pawn rendering methods. Tornado draw entry points already use an RNG scope. Aquaculture uses `GenSpawn.Spawn` for fish motes, and several sound-tagged candidates also run explosions or product generation. Those routes require a separate simulation-state check.
 
 ## Diagnose and verify a run
 

@@ -7,9 +7,9 @@ if not "%~1"=="" if /i not "%~1"=="--no-pause" (
 )
 
 set "HSK_LAB_QUICKTEST_RUN=%~dp0.lab\r\HSK-quicktest"
-set "log=%HSK_LAB_QUICKTEST_RUN%\Host\Player.log"
-set "ready=%HSK_LAB_QUICKTEST_RUN%\Quicktest-Ready.txt"
 set "HSK_LAB_TEST_TOKEN=%RANDOM%-%RANDOM%-%RANDOM%"
+set "monitorArgs="
+if /i "%~1"=="--no-pause" set "monitorArgs=-NoPause"
 
 findstr /L /C:"0007-wire-parallel-quicktest.patch" "%HSK_LAB_QUICKTEST_RUN%\manifest.json" >nul 2>&1
 if errorlevel 1 goto missing
@@ -50,24 +50,7 @@ echo [2/2] Starting the client. It will join once the colony is ready.
 call "%~dp0Start-HSK.cmd" client quicktest --quicktest-client
 if errorlevel 1 goto failed
 
-set "attempts=120"
-:wait
-findstr /L /X /C:"%HSK_LAB_TEST_TOKEN%" "%ready%" >nul 2>&1
-if not errorlevel 1 goto ready
-findstr /L /C:"-hsk-lab-autohost=%HSK_LAB_TEST_TOKEN%" "%log%" >nul 2>&1
-if not errorlevel 1 (
-    findstr /L /C:"HSK Lab quicktest could not" "%log%" >nul 2>&1
-    if not errorlevel 1 goto failed
-)
-set /a attempts-=1 >nul
-if %attempts% leq 0 goto failed
-timeout /t 2 /nobreak >nul
-if errorlevel 1 goto failed
-goto wait
-
-:ready
-echo Host is ready. The client will join 127.0.0.1:30502 when its menu loads.
-exit /b 0
+goto monitor
 
 :missing
 echo The Quicktest profile needs the current Multiplayer build.
@@ -75,8 +58,11 @@ echo Run Build and Prepare -Profile HSK -Run quicktest first.
 goto error
 
 :failed
-echo Quicktest startup failed. Check the host log below.
-echo "%log%"
+set "monitorArgs=%monitorArgs% -LaunchFailed"
+
+:monitor
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Watch-Quicktest.ps1" %monitorArgs%
+exit /b %errorlevel%
 
 :error
 if /i not "%~1"=="--no-pause" pause

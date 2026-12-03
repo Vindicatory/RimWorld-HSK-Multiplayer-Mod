@@ -22,6 +22,7 @@ public class QuicktestTests
         run = Path.Combine(sandbox, ".lab", "r", "HSK-quicktest");
         Directory.CreateDirectory(sandbox);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-HSK-Host+Client.cmd"), Path.Combine(sandbox, "Start-HSK-Host+Client.cmd"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "Watch-Quicktest.ps1"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "Test-HSK.cmd"));
     }
 
@@ -141,6 +142,35 @@ public class QuicktestTests
             "client quicktest --quicktest-client",
         }));
         Assert.That(File.ReadAllText(ready), Is.EqualTo("previous-run\r\n"));
+    }
+
+    [Test]
+    public async Task KillStopsAllAndOnlyRimWorldProcessesAndClosesTheMonitor()
+    {
+        WriteFixture("kill-fixture.ps1", @"
+            $ErrorActionPreference = 'Stop'
+            . .\Watch-Quicktest.ps1
+            $script:Stopped = @()
+            function Get-Process {
+                [CmdletBinding()]
+                param([string[]]$Name)
+                if (($Name | Sort-Object) -join ',' -ne 'RimWorld,RimWorldWin,RimWorldWin64') { throw 'Unexpected process names' }
+                [pscustomobject]@{ Id = 21 }
+                [pscustomobject]@{ Id = 26 }
+            }
+            function Stop-Process {
+                [CmdletBinding()]
+                param($InputObject, [switch]$Force)
+                if (-not $Force) { throw 'Expected force' }
+                $script:Stopped += $InputObject.Id
+            }
+            if ((Invoke-QuicktestCommand 'exit') -ne $true -or $script:Stopped.Count -ne 0) { throw 'Exit should leave the game alone' }
+            if ((Invoke-QuicktestCommand 'kill') -ne $true -or ($script:Stopped -join ',') -ne '21,26') { throw 'Kill must stop both games and close the monitor' }
+            ");
+
+        var result = await RunBatch("powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File kill-fixture.ps1");
+
+        Assert.That(result.ExitCode, Is.Zero, result.Output);
     }
 
     [Test]
