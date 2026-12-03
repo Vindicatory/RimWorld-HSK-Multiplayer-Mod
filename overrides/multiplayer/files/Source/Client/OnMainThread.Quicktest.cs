@@ -1,3 +1,4 @@
+using Multiplayer.Client.Desyncs;
 using Multiplayer.Common;
 using Verse;
 
@@ -10,6 +11,7 @@ namespace Multiplayer.Client
 
         private void TryHostQuickTest()
         {
+            QuicktestHangWatch.Pulse();
             if (!quickTestHostPending || LongEventHandler.AnyEventNowOrWaiting
                 || Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null)
                 return;

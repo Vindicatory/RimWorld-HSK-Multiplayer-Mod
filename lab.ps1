@@ -431,7 +431,7 @@ switch ($Action) {
             if (-not (Test-Path -LiteralPath $dataRoot)) { continue }
             $roleReport = Join-Path $report $playerRole
             New-Item -ItemType Directory -Path $roleReport | Out-Null
-            foreach ($file in @('Player.log', 'Player-prev.log', 'Config/ModsConfig.xml')) {
+            foreach ($file in @('Player.log', 'Player-prev.log', 'Quicktest-Hang.log', 'Config/ModsConfig.xml')) {
                 $path = Join-Path $dataRoot $file
                 if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $roleReport }
             }

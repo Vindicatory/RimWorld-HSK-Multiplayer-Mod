@@ -1,0 +1,21 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 549c2a8..94c16fa 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -6,6 +6,7 @@
+         <Nullable>enable</Nullable>
+         <LangVersion>12</LangVersion>
+ 
++        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+         <IsPackable>false</IsPackable>
+     </PropertyGroup>
+ 
+@@ -23,6 +24,8 @@
+       <ProjectReference Include="..\Common\Common.csproj" />
+       <Compile Include="../Client/Patches/PawnCallRandomPatch.cs" Link="PawnCallRandomPatch.cs" />
+       <Compile Include="../Client/Desyncs/LoadTickReport.cs" Link="LoadTickReport.cs" />
++      <Compile Include="../Client/Desyncs/HangSampleGate.cs" Link="HangSampleGate.cs" />
++      <Compile Include="../Client/Desyncs/WindowsThreadSampler.cs" Link="WindowsThreadSampler.cs" />
+     </ItemGroup>
+ 
+ </Project>

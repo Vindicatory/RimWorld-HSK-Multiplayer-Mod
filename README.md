@@ -145,6 +145,8 @@ The command prints the report directory. It contains the manifest, available pla
 
 For a desync during loading or reconnecting, reproduce it with Multiplayer debug mode enabled on the host. Quicktest enables it automatically. Open the newest `Desync-*.zip` and look for **Before the first map tick after load** in `local_traces.txt` and `host_traces.txt`. Compare the same map and tick on each side. Each tick list has separate membership and order fingerprints, and the pawn rows include positions, jobs, path state, and movement costs. The section is present when the desynced interval contains a load tick and that player's trace is available. Keep both `Player.log` files with the archive.
 
+If a Quicktest window stops responding, leave it open for about 12 seconds. The Windows Quicktest monitor writes up to three samples to `Host/Quicktest-Hang.log` and `Client/Quicktest-Hang.log` within the run directory. It records the last sync tick, the main thread's instruction address, and the Mono method names it can resolve. Frame-pointer addresses after the current instruction are possible callers. `Collect` includes the files with the player logs.
+
 ## Local file reference
 
 | Path | Contents |
