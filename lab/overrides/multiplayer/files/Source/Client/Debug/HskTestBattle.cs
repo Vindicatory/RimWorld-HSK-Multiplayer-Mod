@@ -49,7 +49,8 @@ internal static class HskTestBattle
         }
         var kinds = DefDatabase<PawnKindDef>.AllDefsListForReading
             .Where(kind => kind.race?.race?.Humanlike == true && kind.race.thingClass == typeof(Pawn) &&
-                kind.combatPower > 0f && kind.weaponMoney.max > 0f && kind.weaponTags is { Count: > 0 })
+                kind.combatPower > 0f && kind.weaponMoney.max > 0f && kind.weaponTags is { Count: > 0 } &&
+                HskBattleEligibility.SupportsOrdinaryGeneration(kind))
             .OrderBy(kind => kind.defName, StringComparer.Ordinal).ToArray();
         var enemies = Find.FactionManager.AllFactions
             .Where(faction => !faction.IsPlayer && !faction.Hidden && !faction.defeated && faction.HostileTo(player) &&

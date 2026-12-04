@@ -1,0 +1,170 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index a38a1e5..6595c3a 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -15,6 +15,7 @@ namespace Multiplayer.Client
+         internal Desyncs.TurretTraceBuffer turretTraces;
+         internal List<string> orderedJobChecks;
+         internal List<string> ceReloadChecks;
++        internal Desyncs.HskJobTraceBuffer jobTransitions;
+ 
+         public int startTick;
+         public List<uint> commandRandomStates = new();
+@@ -138,6 +139,7 @@ namespace Multiplayer.Client
+             var start = Math.Max(0, diffAt - Multiplayer.settings.desyncTracesRadius);
+             var end = diffAt + Multiplayer.settings.desyncTracesRadius;
+             var traceId = start;
++            var first = desyncStackTraces.ElementAtOrDefault(diffAt);
+ 
+             return
+                 $"Trace count: {desyncStackTraces.Count}\nTrace of first desynced map random state:\n{diffAt} {desyncStackTraces.ElementAtOrDefault(diffAt)}" +
+@@ -149,7 +151,8 @@ namespace Multiplayer.Client
+                 + Desyncs.LoadTickReport.Format(loadTickDiagnostics)
+                 + (turretTraces?.Format(startTick) ?? string.Empty)
+                 + Desyncs.OrderedJobDiagnostics.Format(orderedJobChecks)
+-                + Desyncs.HskCeReloadDiagnostics.Format(ceReloadChecks);
++                + Desyncs.HskCeReloadDiagnostics.Format(ceReloadChecks)
++                + (jobTransitions?.Format(first?.tick ?? startTick, (first as StackTraceLogItemRaw)?.thingId ?? -1) ?? string.Empty);
+         }
+ 
+         public void Clear()
+diff --git a/Source/Client/Desyncs/SaveableDesyncInfo.cs b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+index 1f9edb3..054c1c4 100644
+--- a/Source/Client/Desyncs/SaveableDesyncInfo.cs
++++ b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+@@ -66,7 +66,8 @@ public class SaveableDesyncInfo
+                 return $"No traces (remote: {remoteCount}, local: {localCount})" + LoadTickReport.Format(local.loadTickDiagnostics)
+                     + (local.turretTraces?.Format(local.startTick) ?? string.Empty)
+                     + OrderedJobDiagnostics.Format(local.orderedJobChecks)
+-                    + HskCeReloadDiagnostics.Format(local.ceReloadChecks);
++                    + HskCeReloadDiagnostics.Format(local.ceReloadChecks)
++                    + local.jobTransitions?.Format(local.startTick, -1);
+             }
+ 
+             traceMessage = "Note: trace hashes are equal between local and remote\n\n";
+diff --git a/Source/Client/Networking/State/ClientLoadingState.cs b/Source/Client/Networking/State/ClientLoadingState.cs
+index 7a19083..bd79354 100644
+--- a/Source/Client/Networking/State/ClientLoadingState.cs
++++ b/Source/Client/Networking/State/ClientLoadingState.cs
+@@ -37,6 +37,16 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
+ 
+     private List<(long, uint)> downloadCheckpoints = new(capacity: 64);
+ 
++    private static readonly PacketHandlerInfo ignorePreSnapshot = new((_, _) => null, false);
++
++    public override PacketHandlerInfo? GetPacketHandler(Packets packet)
++    {
++        var handler = base.GetPacketHandler(packet);
++        if (handler == null && subState == LoadingState.Waiting && HskRejoinProtocol.IsPreSnapshotTraffic(packet))
++            return ignorePreSnapshot;
++        return handler;
++    }
++
+     [PacketHandler(Packets.Server_WorldDataStart)]
+     public void HandleWorldDataStart(ByteReader data)
+     {
+diff --git a/Source/Client/Session/Rejoiner.cs b/Source/Client/Session/Rejoiner.cs
+index f1d16b0..405c724 100644
+--- a/Source/Client/Session/Rejoiner.cs
++++ b/Source/Client/Session/Rejoiner.cs
+@@ -7,13 +7,14 @@ namespace Multiplayer.Client;
+ 
+ public static class Rejoiner
+ {
+-    public static void DoRejoin()
++    public static bool DoRejoin()
+     {
+-        Multiplayer.Client.Send(Packets.Client_RequestRejoin);
++        var client = Multiplayer.Client;
++        if (client == null || !HskRejoinProtocol.CanRequestRejoin(client.State, TickPatch.Simulating))
++            return false;
+ 
+-        Multiplayer.Client.ChangeState(ConnectionStateEnum.ClientLoading);
+-        Multiplayer.Client.GetState<ClientLoadingState>()!.subState = LoadingState.Waiting;
+-        Multiplayer.Client.Lenient = true;
++        client.Lenient = true;
++        client.ChangeState(ConnectionStateEnum.ClientLoading);
+ 
+         Multiplayer.session.desynced = false;
+ 
+@@ -32,5 +33,8 @@ public static class Rejoiner
+                 Find.WindowStack.Add(new RejoiningWindow());
+             });
+         }, "Entry", "LoadingLongEvent", true, null, false);
++
++        client.Send(Packets.Client_RequestRejoin);
++        return true;
+     }
+ }
+diff --git a/Source/Client/Windows/DesyncedWindow.cs b/Source/Client/Windows/DesyncedWindow.cs
+index 43088ad..249161e 100644
+--- a/Source/Client/Windows/DesyncedWindow.cs
++++ b/Source/Client/Windows/DesyncedWindow.cs
+@@ -16,7 +16,6 @@ namespace Multiplayer.Client
+         private readonly SaveableDesyncInfo desyncInfo;
+         private float openedAt;
+         private bool infoWritten;
+-        private bool rejoining;
+ 
+         public DesyncedWindow(string text, SaveableDesyncInfo desyncInfo)
+         {
+@@ -49,11 +48,8 @@ namespace Multiplayer.Client
+             GUI.BeginGroup(buttonsRect);
+ 
+             float x = 0;
+-            if (Widgets.ButtonText(new Rect(x, 0, 120, 35), "MpTryResync".Translate()) && !rejoining)
+-            {
+-                Log.Message("Multiplayer: requesting rejoin");
++            if (Widgets.ButtonText(new Rect(x, 0, 120, 35), "MpTryResync".Translate()))
+                 Rejoiner.DoRejoin();
+-            }
+ 
+             x += 120 + 10;
+ 
+diff --git a/Source/Common/Networking/State/ServerLoadingState.cs b/Source/Common/Networking/State/ServerLoadingState.cs
+index 0b50320..dee5470 100644
+--- a/Source/Common/Networking/State/ServerLoadingState.cs
++++ b/Source/Common/Networking/State/ServerLoadingState.cs
+@@ -9,6 +9,12 @@ public class ServerLoadingState : AsyncConnectionState
+     {
+     }
+ 
++    [PacketHandler(Packets.Client_RequestRejoin)]
++    public void IgnorePendingRejoin(ByteReader data)
++    {
++        // The original request already has a snapshot in progress.
++    }
++
+     protected override async Task RunState()
+     {
+         await Server.worldData.WaitJoinPoint();
+diff --git a/Source/Common/Networking/State/ServerPlayingState.cs b/Source/Common/Networking/State/ServerPlayingState.cs
+index e582116..647c730 100644
+--- a/Source/Common/Networking/State/ServerPlayingState.cs
++++ b/Source/Common/Networking/State/ServerPlayingState.cs
+@@ -16,6 +16,9 @@ namespace Multiplayer.Common
+         [PacketHandler(Packets.Client_RequestRejoin)]
+         public void HandleRejoin(ByteReader data)
+         {
++            if (Player.status == PlayerStatus.Simulating)
++                return;
++
+             Server.worldData.PrepareDesyncRejoin(Player.desyncJoinPointRevision, Player.IsHost);
+             Player.UpdateStatus(PlayerStatus.Simulating);
+             connection.ChangeState(ConnectionStateEnum.ServerLoading);
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index e872729..cc07302 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -54,6 +54,11 @@
+       <Compile Include="../Client/Patches/HskCeLiveInventory.cs" Link="HskCeLiveInventory.cs" />
+       <Compile Include="../Client/Patches/HskSeedsPlanterInputs.cs" Link="HskSeedsPlanterInputs.cs" />
+       <Compile Include="../Client/Patches/HskGeneratorMapGuard.cs" Link="HskGeneratorMapGuard.cs" />
++      <Compile Include="../Client/Patches/HskHospitalityJobContext.cs" Link="HskHospitalityJobContext.cs" />
++      <Compile Include="../Client/Patches/HskSkyAiWarmup.cs" Link="HskSkyAiWarmup.cs" />
++      <Compile Include="../Client/Patches/HskEmptyMinifiedGraphics.cs" Link="HskEmptyMinifiedGraphics.cs" />
++      <Compile Include="../Client/Debug/HskBattleEligibility.cs" Link="HskBattleEligibility.cs" />
++      <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>
+ 
+ </Project>

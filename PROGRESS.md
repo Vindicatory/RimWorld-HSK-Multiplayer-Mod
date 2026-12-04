@@ -36,6 +36,18 @@ The next manual run registered 51 CE commands and five workers on both peers. Th
 
 Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
 
+### Desync-41 and repeated resync requests
+
+The client smoke run reported four passes and eight skips. The first and third battle commands produced identical pawn rosters, RNG, and state hashes on both peers. The intermediate battle failed on both peers because the ordinary pawn request selected Anomaly's `CreepDrifter`. The battle roster now excludes creepjoiner forms, which require a separate generation request.
+
+At sync tick 10109 and map tick 4078, both peers matched through trace 967 with RNG state 1188159668259670. The host then finished the current toil sequence for `Ratkin25661` and allocated the follow-up job through `EndCurrentJob`. The client continued to the health tick of `Ratkin25691`. After accounting for the extra ID trace, the immediately following health draws matched. At map tick 4079 the host began a new job search for `Ratkin25661` and consumed RNG in the priority sorter. The archive has no job or toil state for `Ratkin25661` on the client at the first difference. The new job trace captures both peers' current job, toil progress, stance, path state, and ID counters around the differing tick.
+
+The related active-mod review found two confirmed process-wide gameplay inputs. Hospitality left the latest `DriverTick` worker in a static field used to veto forbidding. The fix makes the worker local to the executing driver or toil transition and restores the nested political guard on exceptions. SkyAI used one warmup latch for all pawns, and reload could start with a different latch. Multiplayer now uses SkyAI's existing persisted per-target `lastHarmTick` cooldown. These are verified hazards in the same job and stance paths. The archive does not establish whether either caused the first toil difference. The audit now points to these static fields and their writers. Common Sense also allocates a cleaning job before checking whether there is anything to clean, which is a separate candidate in the same job-ID class.
+
+Two resync clicks sent two `Client_RequestRejoin` packets. The server disconnected the client on the second packet in `ServerLoading` even though the host completed a fresh checkpoint. The client now enters loading before sending the request, the server keeps the same snapshot task on duplicates, and the playing connection ignores duplicates while the client is still catching up. Only the obsolete gameplay packets already in flight before the snapshot are ignored in client loading. The client log also showed an empty minified EMP container throwing on every draw. Both minified drawing paths now skip empty contents while the shared tick retains responsibility for cleanup.
+
+The build is deployed to Quicktest. All 156 focused Multiplayer tests and 61 lab tests passed, and profile preflight reported zero errors. The static audit reported six shared job-context candidates, including the verified Hospitality and SkyAI paths. The next in-game check is a live battle followed by a resync. If a pawn finishes its job at a different tick, compare the `Job transitions around the difference` sections for that pawn in both traces.
+
 ### Combat reload and catch-up after full colony setup
 
 The run used the Core_SK pawn-generation audit build. It connected without a mismatch dialog. Both peers ran **Make colony (full)** and produced identical `HSK_BATTLE` records at ticks 2148 and 2244, including pawn IDs, xenotypes, state hashes, and RNG counters.

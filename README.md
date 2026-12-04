@@ -206,6 +206,7 @@ The same scope now covers the battery and missing-robot motes in Misc Robots and
 | Pawn local map dependency / Pawn presentation RNG | A pawn or incident path pairs the viewed map with random decisions or a roster change, or calls a visual effect with both a local visibility check and a random draw. |
 | Job decision input | A method creates a job and reads a cache or the local god-mode flag, either directly or through a helper. |
 | Work eligibility RNG | A work-giver method can reach RNG even when a caller only probes whether work is available. |
+| Shared job context | A job, stance, or forbid check reads a static pawn or guard flag. The report locates a write or a Harmony transpiler binding to review for leaks between actors and calls. |
 
 Filter for `Review` to see candidates for inspection. Use the package ID, method token, and IL offset to locate each case. `Registration evidence` means the audit found a static registration path. To verify actual execution and compare what happened on both peers, use a multiplayer trace. Runtime patches can change the original method, cache lifetimes can depend on game state, and reflective or dynamically generated commands can require manual inspection.
 

@@ -53,6 +53,14 @@ namespace AuditFixtures
         public static Verse.Job? JobOnCell() => Verse.Rand.Int > 0 ? Verse.JobMaker.MakeJob() : null;
     }
 
+    internal static class ForbidJobContextFixture
+    {
+        private static Verse.Pawn? currentWorker;
+
+        public static void RememberJobWorker(Verse.Pawn actor) => currentWorker = actor;
+        public static bool IsForbiddenForGuest() => currentWorker?.IsGuest == true;
+    }
+
     [AttributeUsage(AttributeTargets.Method)]
     internal sealed class SyncMethodAttribute : Attribute { }
 
@@ -124,6 +132,11 @@ namespace AuditFixtures
 
 namespace Verse
 {
+    internal sealed class Pawn
+    {
+        public bool IsGuest { get; init; }
+    }
+
     internal static class DebugSettings
     {
         public static bool godMode;

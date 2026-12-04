@@ -249,7 +249,7 @@ namespace Verse
     internal readonly record struct FloatRange(int Value);
     internal sealed class ThingStyleDef { }
 
-    internal sealed class PawnKindDef
+    internal class PawnKindDef
     {
         public FactionDef? defaultFactionType;
         public FloatRange apparelMoney;

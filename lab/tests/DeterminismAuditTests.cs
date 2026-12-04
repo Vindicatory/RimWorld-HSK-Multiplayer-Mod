@@ -146,4 +146,12 @@ public class DeterminismAuditTests
             row.Method.EndsWith("JobInputFixture.JobOnCell", StringComparison.Ordinal));
         Assert.That(finding.Evidence, Does.Contain("eligibility probe").And.Contain("Verse.Rand.get_Int"));
     }
+
+    [Test]
+    public void FindsAJobRuleReadingAProcessLocalWorkerFromADifferentMethod()
+    {
+        var finding = findings.Single(row => row.Category == "Shared job context" &&
+            row.Method.EndsWith("ForbidJobContextFixture.IsForbiddenForGuest", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("currentWorker").And.Contain("RememberJobWorker"));
+    }
 }

@@ -1,3 +1,5 @@
+using System.Reflection.Emit;
+
 namespace HskLab.RngAudit;
 
 public static partial class AssemblyAudit
@@ -32,7 +34,42 @@ public static partial class AssemblyAudit
                     $"the work scanner may call this method as an eligibility probe; RNG path {rng}"));
             }
         }
+
+        FindSharedJobContext(roots, findings);
     }
+
+    private static void FindSharedJobContext(Method[] roots, List<DeterminismFinding> findings)
+    {
+        var byAssembly = roots.ToLookup(method => method.Input.Path, StringComparer.OrdinalIgnoreCase);
+        var transpilerTypes = roots.Where(method => method.Key.Name == "Transpiler")
+            .Select(method => (method.Input.Path, method.Key.Type)).ToHashSet();
+        foreach (var reader in roots.Where(method => method.FullName.Contains("Job", StringComparison.Ordinal) ||
+            method.FullName.Contains("Forbid", StringComparison.Ordinal) || method.FullName.Contains("Toil", StringComparison.Ordinal) ||
+            method.FullName.Contains("Stance", StringComparison.Ordinal)))
+        {
+            var seen = new HashSet<FieldUse>();
+            foreach (var instruction in reader.Details!.Instructions)
+            {
+                if (instruction.Code != OpCodes.Ldsfld || instruction.Symbol is not FieldUse field ||
+                    !IsJobContextField(field) || !seen.Add(field))
+                    continue;
+
+                var writers = byAssembly[reader.Input.Path].Where(candidate => (candidate != reader || field.Name == "used") &&
+                    (candidate.Details!.Instructions.Any(write => write.Code == OpCodes.Stsfld && Equals(write.Symbol, field)) ||
+                    (candidate.Key.Name is "Transpiler" or ".cctor" &&
+                        transpilerTypes.Contains((candidate.Input.Path, candidate.Key.Type)) &&
+                        candidate.Details.Instructions.Any(value => value.Code == OpCodes.Ldstr && Equals(value.Symbol, field.Name)))))
+                    .Select(candidate => candidate.FullName).Distinct(StringComparer.Ordinal).Take(4).ToArray();
+                if (writers.Length != 0)
+                    findings.Add(Finding("Shared job context", reader, instruction.Offset,
+                        $"reads static {field.FullName}; writer or patch binding: {string.Join(", ", writers)}; verify the value belongs to the simulated actor or is restored at scope exit"));
+            }
+        }
+    }
+
+    private static bool IsJobContextField(FieldUse field) =>
+        field.FieldType == "Verse.Pawn" ||
+        (field.FieldType == "Boolean" && (field.Name == "used" || field.Name.StartsWith("check", StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsLocalJobInput(FieldUse field) =>
         HasCacheName(field.Name) || (field.Type == "Verse.DebugSettings" && field.Name == "godMode");
