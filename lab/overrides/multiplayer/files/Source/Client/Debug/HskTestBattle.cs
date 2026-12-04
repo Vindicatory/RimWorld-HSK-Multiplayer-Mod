@@ -19,7 +19,7 @@ internal static class HskTestBattle
     private static readonly MethodInfo resetMagazine = ammoUser == null || ammoType == null ? null :
         AccessTools.DeclaredMethod(ammoUser, "ResetAmmoCount", new[] { ammoType.PropertyType });
 
-    private sealed record Fighter(Pawn Pawn, IntVec3 Cell, Rot4 Facing);
+    private sealed record Fighter(Pawn Pawn, IntVec3 Cell, Rot4 Facing, string Generation);
 
     [DebugAction("HSK Multiplayer Lab", "Spawn test battle (5 vs 5)", actionType = DebugActionType.ToolMap,
         allowedGameStates = AllowedGameStates.PlayingOnMap)]
@@ -89,10 +89,19 @@ internal static class HskTestBattle
             return;
         }
 
-        var fingerprint = LoadTickReport.Hash(fighters.Select(fighter => FormattableString.Invariant(
-            $"{fighter.Pawn.thingIDNumber}|{fighter.Pawn.Faction.loadID}|{fighter.Pawn.kindDef.defName}|{fighter.Pawn.equipment.Primary.def.defName}|{fighter.Cell.x},{fighter.Cell.z}")));
+        var fingerprint = LoadTickReport.Hash(fighters.Select(fighter => FighterState(fighter)));
         Log.Message(FormattableString.Invariant(
-            $"HSK_BATTLE map={map.uniqueID} tick={TickPatch.Timer} player={player.loadID} enemy={enemy.loadID} teams={HskBattleLayout.TeamSize}v{HskBattleLayout.TeamSize} state={fingerprint}"));
+            $"HSK_BATTLE map={map.uniqueID} tick={TickPatch.Timer} player={player.loadID} enemy={enemy.loadID} teams={HskBattleLayout.TeamSize}v{HskBattleLayout.TeamSize} state={fingerprint} rng={Rand.StateCompressed} generation=[{string.Join("; ", fighters.Select(fighter => fighter.Generation))}]"));
+    }
+
+    private static string FighterState(Fighter fighter)
+    {
+        var pawn = fighter.Pawn;
+        var weapon = pawn.equipment.Primary;
+        var hediffs = pawn.health.hediffSet.hediffs.Select(hediff =>
+            FormattableString.Invariant($"{hediff.def.defName}:{hediff.Part?.def.defName}:{hediff.Severity:R}"));
+        return FormattableString.Invariant(
+            $"{pawn.thingIDNumber}|{pawn.Faction.loadID}|{pawn.kindDef.defName}|{pawn.genes?.Xenotype?.defName}|{weapon.thingIDNumber}:{weapon.def.defName}|{fighter.Cell.x},{fighter.Cell.z}|{string.Join(",", hediffs)}");
     }
 
     private static void GenerateSquad(Map map, Faction faction, PawnKindDef[] kinds, ThingDef[] backupWeapons,
@@ -101,12 +110,16 @@ internal static class HskTestBattle
         foreach (var position in positions)
         {
             var kind = kinds[Rand.Range(0, kinds.Length)];
+            var before = Rand.StateCompressed;
+            var xenotype = ModLister.BiotechInstalled ? ChooseXenotype(kind, faction) : null;
             // Reuse normal gear generation, including Combat Extended's starting ammunition.
             // Avoid reusing world pawns or generating relatives while creating the fixture.
             var request = new PawnGenerationRequest(kind, faction, tile: map.Tile, forceGenerateNewPawn: true,
-                canGeneratePawnRelations: false, mustBeCapableOfViolence: true);
+                canGeneratePawnRelations: false, mustBeCapableOfViolence: true, forcedXenotype: xenotype);
             var pawn = PawnGenerator.GeneratePawn(request) ?? throw new InvalidOperationException($"Could not generate {kind.defName}.");
-            fighters.Add(new Fighter(pawn, ToCell(position), facing));
+            var generation = FormattableString.Invariant(
+                $"{kind.defName}:{xenotype?.defName ?? "-"}/{pawn.genes?.Xenotype?.defName ?? "-"}#{pawn.thingIDNumber}:{before}>{Rand.StateCompressed}");
+            fighters.Add(new Fighter(pawn, ToCell(position), facing, generation));
             if (pawn.equipment?.Primary == null)
             {
                 if (pawn.equipment == null || backupWeapons.Length == 0)
@@ -116,6 +129,22 @@ internal static class HskTestBattle
             }
             LoadCombatExtendedWeapon(pawn);
         }
+    }
+
+    private static XenotypeDef ChooseXenotype(PawnKindDef kind, Faction faction)
+    {
+        // Core_SK's implicit selection reads a default faction that scenario setup can change.
+        var set = (kind.useFactionXenotypes ? faction.def.xenotypeSet : null) ?? kind.xenotypeSet;
+        var baseliner = XenotypeDefOf.Baseliner;
+        var chances = new List<(XenotypeDef, float)>();
+        if (set != null)
+        {
+            for (int i = 0; i < set.Count; i++)
+                if (set[i].xenotype != null)
+                    chances.Add((set[i].xenotype, set[i].chance));
+            chances.Add((baseliner, set.BaselinerChance));
+        }
+        return HskBattleXenotypes.Choose(chances, baseliner, def => def.defName, Rand.Value);
     }
 
     private static void LoadCombatExtendedWeapon(Pawn pawn)

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Desyncs;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.Patches;
@@ -57,6 +58,12 @@ internal static class HskPresentationRandomPatch
             if (type != null && AccessTools.DeclaredMethod(type, methodName) is { } method)
                 yield return method;
         }
+
+        if (AccessTools.TypeByName("SK.Events.IncidentWorker_PortalRaid") != null)
+            foreach (var method in AccessTools.GetDeclaredMethods(typeof(FleckMaker)))
+                if (method.Name is "ThrowHeatGlow" or "ThrowFireGlow" ||
+                    (method.Name == "ThrowMetaPuffs" && method.GetParameters().Length == 1))
+                    yield return method;
     }
 
     static void Prefix(out bool __state)

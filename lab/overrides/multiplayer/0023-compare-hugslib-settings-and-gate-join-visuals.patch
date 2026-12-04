@@ -1,0 +1,78 @@
+diff --git a/Source/Client/Networking/JoinData.cs b/Source/Client/Networking/JoinData.cs
+index ec072c6..cadce32 100644
+--- a/Source/Client/Networking/JoinData.cs
++++ b/Source/Client/Networking/JoinData.cs
+@@ -220,9 +220,15 @@ namespace Multiplayer.Client
+                 remote.remoteMpVersion == MpVersion.Version,
+                 remote.CompareMods(activeModsSnapshot),
+                 remote.remoteFiles.MatchesForMods(modFilesSnapshot, modIds),
+-                !remote.hasConfigs || remote.remoteModConfigs.EqualAsSets(GetSyncableConfigContents(modIds)));
++                !remote.hasConfigs || remote.remoteModConfigs.Select(ComparableConfig)
++                    .EqualAsSets(GetSyncableConfigContents(modIds).Select(ComparableConfig)));
+         }
+ 
++        internal static ModConfig ComparableConfig(ModConfig config) => config with
++        {
++            Contents = Patches.HskJoinConfigPolicy.NormalizeForComparison(config.ModId, config.FileName, config.Contents)
++        };
++
+         internal static void TakeModDataSnapshot()
+         {
+             activeModsSnapshot = ModsConfig.ActiveModsInLoadOrder.ToList();
+diff --git a/Source/Client/OnMainThread.cs b/Source/Client/OnMainThread.cs
+index 976e4d3..b3ca5df 100644
+--- a/Source/Client/OnMainThread.cs
++++ b/Source/Client/OnMainThread.cs
+@@ -43,7 +43,8 @@ namespace Multiplayer.Client
+             Multiplayer.session.Update();
+             SyncFieldUtil.UpdateSync();
+ 
+-            if (!Multiplayer.arbiterInstance && Application.isFocused && !TickPatch.Simulating && !Multiplayer.session.desynced)
++            if (Multiplayer.Client is { } client && ClientVisualPacketPolicy.CanSend(
++                    client.State, Application.isFocused, Multiplayer.arbiterInstance, TickPatch.Simulating, Multiplayer.session.desynced))
+                 Multiplayer.session.playerCursors.SendVisuals();
+ 
+             if (Multiplayer.Client is SteamBaseConn steamConn && SteamManager.Initialized)
+diff --git a/Source/Client/Windows/JoinDataWindow.cs b/Source/Client/Windows/JoinDataWindow.cs
+index cc410a2..42b3e7e 100644
+--- a/Source/Client/Windows/JoinDataWindow.cs
++++ b/Source/Client/Windows/JoinDataWindow.cs
+@@ -162,8 +162,10 @@ namespace Multiplayer.Client
+ 
+             void AddConfigs(List<ModConfig> one, List<ModConfig> two, NodeStatus notInTwo)
+             {
+-                var oneDict = one.ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
+-                var twoDict = two.ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
++                var oneDict = one.Select(JoinData.ComparableConfig)
++                    .ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
++                var twoDict = two.Select(JoinData.ComparableConfig)
++                    .ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
+ 
+                 foreach (var kv in oneDict){
+                     AddNodesForPath(
+@@ -274,10 +276,12 @@ namespace Multiplayer.Client
+         private string DiffString()
+         {
+             var comparison = initialCompatibility ?? JoinData.Compare(remote);
++            var configPaths = configsRoot.paths.OrderBy(path => path, StringComparer.Ordinal).Take(8);
+             return $"RW version match: {comparison.RimWorldMatches} (host '{remote.remoteRwVersion}', client '{VersionControl.CurrentVersionStringWithRev}'), " +
+                 $"MP version match: {comparison.MultiplayerMatches}, " +
+                 $"Mod list diff: {comparison.Mods}, Files match: {comparison.FilesMatch}, " +
+                 $"Config sync enabled: {remote.hasConfigs}, Configs match: {comparison.ConfigsMatch}, " +
++                $"Config differences ({configsRoot.paths.Count}): [{string.Join(", ", configPaths)}], " +
+                 $"Defs match: {connectAnywayDisabled == null}";
+         }
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 380df61..5c43829 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -46,6 +46,8 @@
+       <Compile Include="../Client/Patches/HskDiseaseRandom.cs" Link="HskDiseaseRandom.cs" />
+       <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
+       <Compile Include="../Client/Debug/HskBattleLayout.cs" Link="HskBattleLayout.cs" />
++      <Compile Include="../Client/Debug/HskBattleXenotypes.cs" Link="HskBattleXenotypes.cs" />
++      <Compile Include="../Client/UI/ClientVisualPacketPolicy.cs" Link="ClientVisualPacketPolicy.cs" />
+     </ItemGroup>
+ 
+ </Project>

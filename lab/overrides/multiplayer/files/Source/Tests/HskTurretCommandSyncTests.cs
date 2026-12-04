@@ -103,6 +103,7 @@ namespace Verse
     internal readonly struct LocalTargetInfo
     {
         public readonly Pawn Pawn;
+        public Thing? Thing => Pawn;
 
         private LocalTargetInfo(Pawn pawn) => Pawn = pawn;
 

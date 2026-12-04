@@ -42,6 +42,44 @@ namespace Multiplayer.Tests
         {
             Assert.That(HskJoinConfigPolicy.IsLocalAppearance(packageId), Is.EqualTo(excluded));
         }
+
+        [Test]
+        public void LocalQuickstartAndPublishingPreferencesDoNotCauseAJoinWarning()
+        {
+            var host = "<settings><HugsLib><quickstartSettings>ScenarioToGen=Crashlanded</quickstartSettings><logPublisherSettings>Host</logPublisherSettings></HugsLib><AllowTool><enabled>True</enabled></AllowTool></settings>";
+            var client = "<settings><AllowTool><enabled>True</enabled></AllowTool></settings>";
+            Assert.That(ComparableHugsLibSettings(host), Is.EqualTo(ComparableHugsLibSettings(client)));
+        }
+
+        [TestCase("<AllowTool><quickstartSettings>Host</quickstartSettings></AllowTool>",
+            "<AllowTool><quickstartSettings>Client</quickstartSettings></AllowTool>")]
+        [TestCase("<HugsLib><otherSetting>True</otherSetting></HugsLib>",
+            "<HugsLib><otherSetting>False</otherSetting></HugsLib>")]
+        [TestCase("<DefensivePositions><enabled>True</enabled></DefensivePositions>",
+            "<DefensivePositions><enabled>False</enabled></DefensivePositions>")]
+        public void SettingsOutsideTheTwoLocalHugsLibSectionsStillCauseAWarning(string host, string client)
+        {
+            Assert.That(ComparableHugsLibSettings($"<settings>{host}</settings>"),
+                Is.Not.EqualTo(ComparableHugsLibSettings($"<settings>{client}</settings>")));
+        }
+
+        [TestCase("<settings><HugsLib>")]
+        [TestCase("<!DOCTYPE settings [<!ENTITY value 'data'>]><settings>&value;</settings>")]
+        [TestCase("<unknown><HugsLib><quickstartSettings>ScenarioToGen=Crashlanded</quickstartSettings></HugsLib></unknown>")]
+        public void UnrecognizedOrMalformedContentsAreComparedAsProvided(string contents)
+        {
+            Assert.That(ComparableHugsLibSettings(contents), Is.EqualTo(contents));
+        }
+
+        [Test]
+        public void TheSameXmlInAnotherModsFileIsComparedAsProvided()
+        {
+            const string contents = "<settings><HugsLib><quickstartSettings>ScenarioToGen=Crashlanded</quickstartSettings></HugsLib></settings>";
+            Assert.That(HskJoinConfigPolicy.NormalizeForComparison("other.mod", "ModSettings", contents), Is.EqualTo(contents));
+        }
+
+        private static string ComparableHugsLibSettings(string contents) =>
+            HskJoinConfigPolicy.NormalizeForComparison("unlimitedhugs.hugslib", "ModSettings", contents);
     }
 }
 
@@ -57,11 +95,13 @@ namespace RimWorld
 
 namespace Verse
 {
-    internal sealed class ThingDef
+    internal class ThingDef
     {
         public string defName = "UnrelatedBuilding";
         public BuildingProperties building = new();
         public bool Claimable => false;
+        public bool IsRangedWeapon { get; init; }
+        public ThingDef? blueprintDef;
     }
 
     internal class Building

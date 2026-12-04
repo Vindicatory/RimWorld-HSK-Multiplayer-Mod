@@ -75,4 +75,75 @@ public class DeterminismAuditTests
         Assert.That(api.Status, Is.EqualTo("Review"));
         Assert.That(api.Evidence, Does.Contain("Multiplayer.API.SyncMethodAttribute"));
     }
+
+    [Test]
+    public void FindsDirectAndHelperWritesOfPawnKindDefinitionsAndTheirRandomReaders()
+    {
+        var faction = findings.Single(row => row.Category == "Pawn definition write" &&
+            row.Method.EndsWith("StartingPawnFixture.ApplyScenarioToSharedKind", StringComparison.Ordinal));
+        var hediffs = findings.Single(row => row.Category == "Pawn definition write" &&
+            row.Method.EndsWith("StartingPawnFixture.ApplyHediffOverride", StringComparison.Ordinal));
+        var hediffRng = findings.Single(row => row.Category == "Pawn RNG dependency" && row.Method == "Verse.PawnGenerator.GeneratePawn");
+        var recruitPredicate = findings.Single(row => row.Category == "Pawn RNG dependency" &&
+            row.Method.Contains("WandererJoinFixture", StringComparison.Ordinal));
+
+        Assert.That(faction.Evidence, Does.Contain("writes Verse.PawnKindDef.defaultFactionType").And.Contain("shared definition source"));
+        Assert.That(hediffs.Evidence, Does.Contain("writes Verse.PawnKindDef.techHediffsChance").And.Contain("ApplyScenarioToSharedKind"));
+        Assert.That(hediffRng.Evidence, Does.Contain("ApplyHediffOverride").And.Contain("RollImplant -> Verse.Rand.get_Int"));
+        Assert.That(recruitPredicate.Evidence, Does.Contain("reads Verse.PawnKindDef.defaultFactionType").And.Contain("GenerateRecruit"));
+        Assert.That(findings.Any(row => row.Category.StartsWith("Pawn ", StringComparison.Ordinal) &&
+            (row.Method.EndsWith(".PeekFaction", StringComparison.Ordinal) || row.Method.EndsWith("PawnKindDef..ctor", StringComparison.Ordinal))), Is.False);
+    }
+
+    [TestCase("StartingPawnFixture.GenerateStartingPawn", "starter pawns")]
+    [TestCase("RaidFixture.GenerateRaidPawn", "raids or faction groups")]
+    [TestCase("WandererJoinFixture.GenerateRecruit", "recruits or join incidents")]
+    public void FindsPawnGenerationEntryPoints(string method, string context)
+    {
+        var finding = findings.Single(row => row.Category == "Pawn generation entry" &&
+            row.Method.EndsWith(method, StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain(context).And.Contain("Verse.PawnGenerator.GeneratePawn"));
+    }
+
+    [Test]
+    public void FindsARecruitPathThatUsesTheViewedMapAndRandom()
+    {
+        var finding = findings.Single(row => row.Category == "Pawn local map dependency" &&
+            row.Method.EndsWith("WandererJoinFixture.Disguise", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("Verse.Find.get_CurrentMap").And.Contain("Verse.Rand.get_Int"));
+    }
+
+    [Test]
+    public void FindsViewportDependentRandomnessInRaidEffects()
+    {
+        var finding = findings.Single(row => row.Category == "Pawn presentation RNG" &&
+            row.Method.EndsWith("RaidFixture.OpenRaidPortal", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("FleckMaker.ShouldSpawnMotesAt").And.Contain("Verse.Rand.get_Int"));
+    }
+
+    [Test]
+    public void FindsViewedMapAffectingRaidRosterWithoutRandomCalls()
+    {
+        var finding = findings.Single(row => row.Category == "Pawn local map dependency" &&
+            row.Method.EndsWith("RaidFixture.LimitRaid", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("Verse.Find.get_CurrentMap").And.Contain("WorldPawns.RemovePawn"));
+    }
+
+    [Test]
+    public void FindsJobAllocationDependingOnACachedWeaponListAndLocalGodMode()
+    {
+        var decisions = findings.Where(row => row.Category == "Job decision input" &&
+            row.Method.EndsWith("JobInputFixture.EquipFallback", StringComparison.Ordinal)).ToArray();
+        Assert.That(decisions, Has.Length.EqualTo(2));
+        Assert.That(decisions.Any(row => row.Evidence.Contains("weaponListCached", StringComparison.Ordinal)), Is.True);
+        Assert.That(decisions.Any(row => row.Evidence.Contains("Verse.DebugSettings.godMode", StringComparison.Ordinal)), Is.True);
+    }
+
+    [Test]
+    public void FindsRandomWorkEligibilityChecks()
+    {
+        var finding = findings.Single(row => row.Category == "Work eligibility RNG" &&
+            row.Method.EndsWith("JobInputFixture.JobOnCell", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("eligibility probe").And.Contain("Verse.Rand.get_Int"));
+    }
 }

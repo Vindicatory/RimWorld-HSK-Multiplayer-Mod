@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Client.Patches;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Tests
@@ -26,6 +27,7 @@ namespace Multiplayer.Tests
             AIRobot.MoteThrowHelper.Motes = 0;
             SK.Util.Trails = 0;
             Flecker.CompFlecker.Particles = 0;
+            FleckMaker.Particles = 0;
         }
 
         [Test]
@@ -106,6 +108,64 @@ namespace Multiplayer.Tests
 
             Assert.That(Flecker.CompFlecker.Particles, Is.EqualTo(visible ? 1 : 0));
             Assert.That(Rand.Next(), Is.EqualTo(101));
+        }
+
+        [TestCase(false, 0)]
+        [TestCase(true, 5)]
+        public void PortalRaidKeepsTheDrawsForItsPawnsAndPortalOnTheSharedStream(bool visible, int particles)
+        {
+            int portalRoll = SK.Events.IncidentWorker_PortalRaid.Spawn(visible);
+
+            Assert.That(FleckMaker.Particles, Is.EqualTo(particles));
+            Assert.That(portalRoll, Is.EqualTo(102));
+            Assert.That(Rand.State, Is.EqualTo(102));
+            Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+        }
+    }
+}
+
+namespace SK.Events
+{
+    internal static class IncidentWorker_PortalRaid
+    {
+        public static int Spawn(bool visible)
+        {
+            Rand.Next();
+            FleckMaker.ThrowHeatGlow(visible);
+            FleckMaker.ThrowHeatGlow(visible);
+            FleckMaker.ThrowFireGlow(visible);
+            FleckMaker.ThrowFireGlow(visible);
+            FleckMaker.ThrowMetaPuffs(visible);
+            return Rand.Next();
+        }
+    }
+}
+
+namespace RimWorld
+{
+    internal static class FleckMaker
+    {
+        public static int Particles;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowHeatGlow(bool visible) => Spawn(visible);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowFireGlow(bool visible) => Spawn(visible);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowMetaPuffs(bool visible)
+        {
+            Rand.Next();
+            Spawn(visible);
+        }
+
+        private static void Spawn(bool visible)
+        {
+            if (!visible)
+                return;
+            Rand.Next();
+            Particles++;
         }
     }
 }

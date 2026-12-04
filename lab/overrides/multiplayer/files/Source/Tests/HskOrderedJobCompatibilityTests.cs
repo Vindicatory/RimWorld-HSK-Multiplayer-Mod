@@ -153,7 +153,11 @@ namespace PickUpAndHaul
 
 namespace Verse.AI
 {
-    internal sealed record Job(int Id, LocalTargetInfo Target);
+    internal sealed record Job(int Id, LocalTargetInfo Target)
+    {
+        public LocalTargetInfo targetB;
+        public ThingDef? plantDefToSow;
+    }
 }
 
 namespace Verse

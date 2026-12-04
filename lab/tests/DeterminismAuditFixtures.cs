@@ -41,6 +41,18 @@ namespace AuditFixtures
         private static void Publish(Verse.Job job) => GC.KeepAlive(job);
     }
 
+    internal static class JobInputFixture
+    {
+        private static readonly List<int> weaponListCached = new();
+
+        public static Verse.Job? EquipFallback() =>
+            CanEquip() ? Verse.JobMaker.MakeJob() : null;
+
+        private static bool CanEquip() => !Verse.DebugSettings.godMode && weaponListCached.Count != 0;
+
+        public static Verse.Job? JobOnCell() => Verse.Rand.Int > 0 ? Verse.JobMaker.MakeJob() : null;
+    }
+
     [AttributeUsage(AttributeTargets.Method)]
     internal sealed class SyncMethodAttribute : Attribute { }
 
@@ -112,6 +124,11 @@ namespace AuditFixtures
 
 namespace Verse
 {
+    internal static class DebugSettings
+    {
+        public static bool godMode;
+    }
+
     internal class Window { }
 
     internal static class Scribe_Values

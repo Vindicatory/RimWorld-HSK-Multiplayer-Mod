@@ -152,7 +152,7 @@ See the [in-game command regression plan](COMMAND-TEST-PLAN.md) for the inventor
 
 Quicktest automatically captures the runtime command registry and observed controls in each peer's `HSK-CommandInventory.log`. The player log links the capture and retains the smoke results. Run `.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest --commands` to generate the command inventory and package coverage reports. The [inventory workflow](COMMAND-TEST-PLAN.md#build-the-command-inventory) lists the audit refresh and manual capture steps.
 
-Quicktest creates fresh join points when a player joins and pauses after a desync. The server can also create a recovery point on demand. An automatic desync-triggered join point would save and reload the host's current map, so Quicktest leaves that step to the next connection.
+Quicktest creates join points when a player joins and pauses after a desync. If the affected player chooses to resync, the server waits for a checkpoint created after the reported desync before sending the world. The host saves and reloads once if it needs to make that checkpoint. Simultaneous requests share the same checkpoint.
 
 ### Spawn a test battle
 
@@ -200,6 +200,12 @@ The same scope now covers the battery and missing-robot motes in Misc Robots and
 | Local cache | A cache field is read in a method with a lookup or conditional branch. The report includes the field type and whether it is static or instance storage. |
 | Shared ID | A known job, thing, or ID allocation is dropped, overwritten, or followed by a normal return before its stored result is read. The report gives the allocation and discard offsets. A thing allocation's use of a shared ID can also depend on its definition at runtime. |
 | Command sync | A UI callback reaches a gameplay mutation, a gameplay override handles a command, or a method declares a sync attribute. This includes writes to fields passed to Scribe and direct clears of saved collections, including through simple getters. The audit looks for resolvable Multiplayer registration calls and points to the registration site when it finds one. |
+| Pawn definition write | A mod writes a pawn-kind field or a faction field used by pawn generation. The report names a nearby shared definition source when it finds one. |
+| Pawn RNG dependency | A path reads a field flagged by the definition-write scan and can reach RNG, including reads in selection callbacks and vanilla consumers. |
+| Pawn generation entry | A starter, raid, or recruit path reaches pawn generation or faction group generation. |
+| Pawn local map dependency / Pawn presentation RNG | A pawn or incident path pairs the viewed map with random decisions or a roster change, or calls a visual effect with both a local visibility check and a random draw. |
+| Job decision input | A method creates a job and reads a cache or the local god-mode flag, either directly or through a helper. |
+| Work eligibility RNG | A work-giver method can reach RNG even when a caller only probes whether work is available. |
 
 Filter for `Review` to see candidates for inspection. Use the package ID, method token, and IL offset to locate each case. `Registration evidence` means the audit found a static registration path. To verify actual execution and compare what happened on both peers, use a multiplayer trace. Runtime patches can change the original method, cache lifetimes can depend on game state, and reflective or dynamically generated commands can require manual inspection.
 

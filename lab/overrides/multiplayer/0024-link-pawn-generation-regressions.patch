@@ -1,0 +1,14 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 5c43829..9aede4a 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -48,6 +48,9 @@
+       <Compile Include="../Client/Debug/HskBattleLayout.cs" Link="HskBattleLayout.cs" />
+       <Compile Include="../Client/Debug/HskBattleXenotypes.cs" Link="HskBattleXenotypes.cs" />
+       <Compile Include="../Client/UI/ClientVisualPacketPolicy.cs" Link="ClientVisualPacketPolicy.cs" />
++      <Compile Include="../Client/Patches/HskStarterPawnKindScope.cs" Link="HskStarterPawnKindScope.cs" />
++      <Compile Include="../Client/Patches/HskRecruitDisguiseMap.cs" Link="HskRecruitDisguiseMap.cs" />
++      <Compile Include="../Client/Patches/HskRaidPawnCapMap.cs" Link="HskRaidPawnCapMap.cs" />
+     </ItemGroup>
+ 
+ </Project>

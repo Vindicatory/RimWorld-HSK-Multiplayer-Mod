@@ -26,6 +26,8 @@ public static partial class AssemblyAudit
         }
 
         FindCommands(methods, roots, findings);
+        FindPawnGeneration(methods, findings);
+        FindJobInputRisks(methods, roots, findings);
         return findings.OrderBy(finding => finding.Category, StringComparer.Ordinal)
             .ThenBy(finding => finding.Status == Registered)
             .ThenBy(finding => finding.PackageId, StringComparer.Ordinal)

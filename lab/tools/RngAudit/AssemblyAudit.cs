@@ -24,13 +24,13 @@ public static partial class AssemblyAudit
     private static readonly Regex Visual = new("Draw|Render|Mote|Fleck|Smoke|Splash|Particle|Visual|Graphic|Effecter|Portrait", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Audio = new("Sound|Audio|Sustainer|PlayOneShot", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private sealed record Call(string Type, string Name, MethodKey Target)
+    private sealed record Call(string Type, string Name, MethodKey Target, string? ClosedType = null)
     {
-        public override string ToString() => $"{Type}.{Name}";
+        public override string ToString() => $"{ClosedType ?? Type}.{Name}";
     }
 
     private sealed record Method(AssemblyInput Input, MethodDefinitionHandle Handle, MethodKey Key,
-        IReadOnlyList<Call> Calls, string? BaseType, MethodDetails? Details)
+        IReadOnlyList<Call> Calls, string? BaseType, MethodDetails? Details, IReadOnlyList<Instruction> PawnDefAccesses)
     {
         public string FullName => $"{Key.Type}.{Key.Name}";
     }
@@ -170,7 +170,7 @@ public static partial class AssemblyAudit
         return (call.Type.StartsWith("Verse.", StringComparison.Ordinal) || call.Type.StartsWith("RimWorld.", StringComparison.Ordinal))
             && (call.Name.Contains("RandomElement", StringComparison.Ordinal)
                 || call.Name is "get_RandomInRange" or "InRandomOrder" or "RoundRandom"
-                    or "RandomHorizontalVector" or "RandomHorizontalOffset" or "get_RandomCell");
+                    or "RandomHorizontalVector" or "RandomHorizontalOffset" or "get_RandomCell" or "AdjacentCells8WayRandomized");
     }
 
     private static bool IsLocalCondition(Call call) => call.Name is "ShouldSpawnMotesAt" or "ShouldSpawnMotesAtIntVec"
@@ -183,6 +183,7 @@ public static partial class AssemblyAudit
         var definition = metadata.GetMethodDefinition(handle);
         var calls = new List<Call>();
         var instructions = collectDetails && input.ScanAsRoot ? new List<Instruction>() : null;
+        List<Instruction>? pawnDefAccesses = null;
         bool hasExceptionHandlers = false;
         if (definition.RelativeVirtualAddress != 0)
         {
@@ -203,9 +204,12 @@ public static partial class AssemblyAudit
                         calls.Add(called);
                     instructions?.Add(new Instruction(offset, opcode, Symbol: called));
                 }
-                else if (instructions != null)
+                else if (instructions != null || (collectDetails && opcode.OperandType == OperandType.InlineField))
                 {
-                    instructions.Add(ReadInstruction(metadata, assembly, fieldCache, offset, opcode, ref il));
+                    var instruction = ReadInstruction(metadata, assembly, fieldCache, offset, opcode, ref il);
+                    instructions?.Add(instruction);
+                    if (instruction.Symbol is FieldUse field && IsPawnGenerationDefField(field))
+                        (pawnDefAccesses ??= new List<Instruction>()).Add(instruction);
                 }
                 else
                 {
@@ -220,7 +224,8 @@ public static partial class AssemblyAudit
             definition.GetCustomAttributes().Select(attribute => ResolveCall(metadata, assembly,
                 metadata.GetCustomAttribute(attribute).Constructor)?.Type).OfType<string>().ToArray(),
             hasExceptionHandlers, (definition.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot)) == MethodAttributes.Virtual);
-        return new Method(input, handle, DefinitionKey(metadata, assembly, definition), calls, baseType, details);
+        return new Method(input, handle, DefinitionKey(metadata, assembly, definition), calls, baseType, details,
+            pawnDefAccesses ?? (IReadOnlyList<Instruction>)Array.Empty<Instruction>());
     }
 
     private static int OperandSize(ref BlobReader il, OperandType type) => type switch
@@ -251,7 +256,10 @@ public static partial class AssemblyAudit
         var (owner, type) = MemberOwner(metadata, assembly, member.Parent);
         var name = metadata.GetString(member.Name);
         var keyForMember = new MethodKey(owner, type, name, FormatSignature(member.DecodeMethodSignature(SignatureNames.Unscoped, null)));
-        return new Call(type, name, keyForMember);
+        string? closedType = member.Parent.Kind == HandleKind.TypeSpecification && type.StartsWith("Verse.DefDatabase", StringComparison.Ordinal)
+            ? metadata.GetTypeSpecification((TypeSpecificationHandle)member.Parent).DecodeSignature(SignatureNames.Unscoped, null)
+            : null;
+        return new Call(type, name, keyForMember, closedType);
     }
 
     private static MethodKey DefinitionKey(MetadataReader metadata, string assembly, MethodDefinition method) =>

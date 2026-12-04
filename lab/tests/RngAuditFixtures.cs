@@ -4,6 +4,7 @@ namespace Verse
     {
         public static void PushState() { }
         public static void PopState() { }
+        public static int Int => 13;
     }
 }
 

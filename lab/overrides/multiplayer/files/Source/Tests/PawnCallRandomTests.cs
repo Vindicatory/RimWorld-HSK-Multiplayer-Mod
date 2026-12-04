@@ -72,6 +72,7 @@ namespace Multiplayer.Client
     {
         public static object? Client { get; set; }
         public static bool reloading;
+        public static bool InInterface;
     }
 }
 
@@ -103,9 +104,10 @@ namespace Verse
         }
     }
 
-    internal sealed class Pawn
+    internal sealed class Pawn : ThingWithComps
     {
-        public int thingIDNumber = 42;
+        public bool Hostile { get; init; }
+        public readonly Pawn_InventoryTracker inventory = new();
     }
 
     internal static class Gen
@@ -122,14 +124,52 @@ namespace Verse
     {
         public static TickManager TickManager { get; } = new();
         public static Map? CurrentMap { get; set; }
+        public static List<Map> Maps { get; } = new();
     }
 
-    internal sealed class Map { }
-
-    internal sealed class Thing
+    internal sealed class Map
     {
+        public int Tile { get; init; }
+        public readonly MapPawns mapPawns = new();
+    }
+
+    internal sealed class MapPawns
+    {
+        public List<Pawn> Pawns { get; } = new();
+        public IReadOnlyList<Pawn> AllPawnsSpawned => Pawns;
+    }
+
+    internal class Thing
+    {
+        public int thingIDNumber = 42;
+        public ThingDef def = new();
+        public Map? Map { get; set; }
         public Map? MapHeld { get; set; }
     }
+
+    internal class ThingWithComps : Thing
+    {
+        public CompEquippable? Equippable { get; init; }
+        public int ComponentTicks { get; private set; }
+        public bool DespawnInBaseTick { get; init; }
+
+        public T? GetComp<T>() where T : ThingComp => Equippable as T;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public virtual void Tick()
+        {
+            ComponentTicks++;
+            if (DespawnInBaseTick)
+                Map = null;
+        }
+    }
+
+    internal sealed class Pawn_InventoryTracker
+    {
+        public readonly List<Thing> innerContainer = new();
+    }
+
+    internal sealed class CompEquippable : ThingComp { }
 
     internal class ThingComp
     {
