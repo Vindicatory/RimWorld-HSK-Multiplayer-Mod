@@ -1,0 +1,196 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Multiplayer.Client;
+using Multiplayer.Client.Patches;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+using Verse.AI;
+
+namespace Multiplayer.Tests
+{
+    public class HskBroadDesyncTests
+    {
+        [Test]
+        public void WorkCellsAndHaulingLanesCannotOverlapPreviouslyReservedFootprints()
+        {
+            var plan = new HskFixtureFootprint<int>(cell => cell >= 0);
+            Assert.That(plan.TryReserve(new[] { 1, 2, 3 }), Is.True);
+            Assert.That(plan.TryReserve(new[] { 3, 4, 5 }), Is.False);
+            Assert.That(plan.TryReserve(new[] { 4, 5, -1 }), Is.False);
+            Assert.That(plan.TryReserve(new[] { 4, 5, 6 }), Is.True);
+            Assert.That(plan.TryReserve(new[] { 6, 7 }), Is.False);
+            Assert.That(plan.TryReserve(new[] { 7, 8 }), Is.True);
+        }
+
+        [Test]
+        public void DifferentInsertionOrderProducesTheSameCandidatesAndLeavesTheSourceIntact()
+        {
+            var first = new List<int> { 48, 10, 29, 10 };
+            var second = new List<int> { 10, 29, 10, 48 };
+            var ordered = HskDeterministicCandidates.Snapshot(first, id => id);
+            Assert.That(ordered, Is.EqualTo(HskDeterministicCandidates.Snapshot(second, id => id)));
+            Assert.That(ordered, Is.EqualTo(new[] { 10, 10, 29, 48 }));
+            Assert.That(first, Is.EqualTo(new[] { 48, 10, 29, 10 }));
+        }
+
+        [Test]
+        public void SuspendingAnAlreadyEndedJobDoesNotRunCleanupButAnActiveJobDoes()
+        {
+            var harmony = new Harmony("hsk-lab.tests.suspend-current-job");
+            harmony.CreateClassProcessor(typeof(HskSuspendCurrentJob)).Patch();
+            try
+            {
+                var tracker = new Pawn_JobTracker();
+                Assert.DoesNotThrow(tracker.SuspendCurrentJob);
+                Assert.That(tracker.Suspended, Is.False);
+                tracker.curJob = new object();
+                tracker.SuspendCurrentJob();
+                Assert.That(tracker.Suspended, Is.True);
+            }
+            finally
+            {
+                harmony.UnpatchAll(harmony.Id);
+            }
+        }
+
+        [Test]
+        public void OpeningADialogWhileWorldUiReloadsOnlyNotifiesAnAvailableSelector()
+        {
+            var harmony = new Harmony("hsk-lab.tests.world-dialog-open");
+            harmony.CreateClassProcessor(typeof(HskWorldDialogOpen)).Patch();
+            try
+            {
+                var window = new Window();
+                Find.World = new World();
+                Assert.DoesNotThrow(window.PreOpen);
+                var selector = new WorldSelector();
+                Find.World.UI = new RimWorld.Planet.WorldInterface { selector = selector };
+                window.PreOpen();
+                Assert.That(window.Opens, Is.EqualTo(2));
+                Assert.That(selector.Notifications, Is.EqualTo(1));
+            }
+            finally
+            {
+                Find.World = null;
+                harmony.UnpatchAll(harmony.Id);
+            }
+        }
+
+        [Test]
+        public void DebugColonySetupHandlesMissingStockpilesAndRestoresFlagsOnFailure()
+        {
+            var harmony = new Harmony("hsk-lab.tests.colony-debug-safety");
+            harmony.CreateClassProcessor(typeof(HskColonyDebugSafety)).Patch();
+            try
+            {
+                DebugSettings.godMode = false;
+                Thing.allowDestroyNonDestroyable = false;
+                WhileYoureUp.Mod.Pile = null;
+                WhileYoureUp.Mod.Brush = new Designator { Accept = false };
+                Assert.DoesNotThrow(WhileYoureUp.Mod.MakeColonyWyu);
+                Assert.That(WhileYoureUp.Mod.Brush.Writes, Is.Zero);
+                Assert.That(DebugSettings.godMode, Is.False);
+                Assert.That(Thing.allowDestroyNonDestroyable, Is.False);
+
+                var pile = new Zone_Stockpile();
+                WhileYoureUp.Mod.Pile = pile;
+                WhileYoureUp.Mod.Brush.Accept = true;
+                WhileYoureUp.Mod.Throw = true;
+                Assert.Throws<InvalidOperationException>(WhileYoureUp.Mod.MakeColonyWyu);
+                Assert.That(pile.settings.Priority, Is.EqualTo(StoragePriority.Preferred));
+                Assert.That(WhileYoureUp.Mod.Brush.Writes, Is.EqualTo(1));
+                Assert.That(DebugSettings.godMode, Is.False);
+                Assert.That(Thing.allowDestroyNonDestroyable, Is.False);
+            }
+            finally
+            {
+                WhileYoureUp.Mod.Throw = false;
+                harmony.UnpatchAll(harmony.Id);
+            }
+        }
+    }
+}
+
+namespace RimWorld.Planet
+{
+    internal sealed class World { public WorldInterface? UI { get; set; } }
+    internal sealed class WorldInterface { public WorldSelector? selector; }
+    internal sealed class WorldSelector
+    {
+        public int Notifications;
+        public void Notify_DialogOpened() => Notifications++;
+    }
+}
+
+namespace Verse
+{
+    internal class Zone { }
+    internal readonly struct AcceptanceReport(bool accepted) { public bool Accepted => accepted; }
+    internal sealed class Designator
+    {
+        public bool Accept;
+        public int Writes;
+        public AcceptanceReport CanDesignateCell(IntVec3 cell) => new(Accept);
+        public void DesignateMultiCell(IEnumerable<IntVec3> cells) => Writes += cells.Count();
+    }
+
+    internal sealed class Window
+    {
+        public int Opens;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void PreOpen()
+        {
+            Opens++;
+            if (Find.World != null)
+                Find.WorldSelector.Notify_DialogOpened();
+        }
+    }
+}
+
+namespace RimWorld
+{
+    internal enum StoragePriority { Preferred = 2 }
+    internal sealed class StorageSettings { public StoragePriority Priority { get; set; } }
+    internal sealed class Zone_Stockpile : Zone { public StorageSettings settings = new(); }
+}
+
+namespace WhileYoureUp
+{
+    internal static class Mod
+    {
+        public static Verse.Zone? Pile;
+        public static Verse.Designator Brush = new();
+        public static bool Throw;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void MakeColonyWyu()
+        {
+            DebugSettings.godMode = true;
+            Thing.allowDestroyNonDestroyable = true;
+            Brush.DesignateMultiCell(new[] { default(IntVec3) });
+            ((Zone_Stockpile)Pile!).settings.Priority = StoragePriority.Preferred;
+            if (Throw) throw new InvalidOperationException();
+            DebugSettings.godMode = false;
+            Thing.allowDestroyNonDestroyable = false;
+        }
+    }
+}
+
+namespace Verse.AI
+{
+    internal sealed class Pawn_JobTracker
+    {
+        internal object? curJob;
+        internal bool Suspended;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void SuspendCurrentJob()
+        {
+            if (curJob == null)
+                throw new NullReferenceException();
+            Suspended = true;
+        }
+    }
+}

@@ -11,7 +11,6 @@ public class QuicktestTests
     private const string Connected = "LabClient 0 Net client connected";
     private const string Loaded = "Game loaded";
     private const string Desynced = "LabClient 9420 Desynced after last valid tick -1: Wrong random state on map 0";
-
     private string sandbox = null!;
     private string run = null!;
 
@@ -19,14 +18,10 @@ public class QuicktestTests
     public void CreateSandbox()
     {
         sandbox = Path.Combine(Path.GetTempPath(), $"Hsk Lab Tests {Guid.NewGuid():N}");
-        run = Path.Combine(sandbox, ".lab", "r", "HSK-quicktest");
-        Directory.CreateDirectory(sandbox);
+        run = Quicktest.RunPath(sandbox);
         Directory.CreateDirectory(Path.Combine(sandbox, "lab"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-HSK-Host+Client.cmd"), Path.Combine(sandbox, "Start-HSK-Host+Client.cmd"));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "lab", "Watch-Quicktest.ps1"));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "QuicktestWindows.cs"), Path.Combine(sandbox, "lab", "QuicktestWindows.cs"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "lab", "Test-HSK.cmd"));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Compare-QuicktestSmoke.ps1"), Path.Combine(sandbox, "lab", "Compare-QuicktestSmoke.ps1"));
     }
 
     [TearDown]
@@ -39,154 +34,122 @@ public class QuicktestTests
     }
 
     [Test]
-    public async Task StartsBothInstancesBeforeReadinessAndSetsWindowPreferences()
+    public void StartsBothInstancesBeforeReadinessAndSetsWindowPreferences()
     {
-        PrepareProfile("Server started.");
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
-        Assert.That(File.ReadAllLines(Path.Combine(sandbox, "started.txt")), Is.EqualTo(new[]
+        PrepareProfile();
+        var roles = new List<string>();
+        using var output = new StringWriter();
+        int result = Quicktest.Run(sandbox, new[] { "--no-pause" }, output, game =>
         {
-            "host quicktest --quicktest-host",
-            "client quicktest --quicktest-client",
-        }));
-        Assert.That(result.Output, Does.Contain("Host is ready"));
-        foreach (var role in new[] { "Host", "Client" })
+            Assert.That(File.Exists(Path.Combine(run, "Quicktest-Ready.txt")), Is.False);
+            roles.Add(game.Role);
+            SimulateLaunch(game);
+            return null;
+        });
+        Assert.That(result, Is.Zero, output.ToString());
+        Assert.That(roles, Is.EqualTo(new[] { "Host", "Client" }));
+        Assert.That(output.ToString(), Does.Contain("Host is ready"));
+        foreach (var role in roles)
         {
             var prefs = XElement.Load(Path.Combine(run, role, "Config", "Prefs.xml"));
             Assert.That((string?)prefs.Element("fullscreen"), Is.EqualTo("False"), role);
             Assert.That((string?)prefs.Element("screenWidth"), Is.EqualTo("1120"), role);
             Assert.That((string?)prefs.Element("screenHeight"), Is.EqualTo("768"), role);
         }
-
-        var hostPrefs = XElement.Load(Path.Combine(run, "Host", "Config", "Prefs.xml"));
-        Assert.That((string?)hostPrefs.Element("devMode"), Is.EqualTo("True"));
+        Assert.That((string?)XElement.Load(Path.Combine(run, "Host", "Config", "Prefs.xml")).Element("devMode"), Is.EqualTo("True"));
     }
 
     [TestCase("PASS", "PASS", "PASS", 0)]
     [TestCase("PASS", "SKIP", "PASS", 2)]
     [TestCase("PASS", "PASS", "FAIL", 1)]
     [TestCase("FAIL", "PASS", "PASS", 1)]
-    public async Task FullQuicktestRunsOfflineChecksAndRequiresBothCompleteGamePhases(
+    public void FullQuicktestRunsOfflineChecksAndRequiresBothCompleteGamePhases(
         string offlineResult, string initialResult, string rejoinResult, int expectedCode)
     {
-        PrepareProfile("Server started.");
-        WriteFixture("lab/Prepare-QuicktestChecks.ps1", $@"
-$ErrorActionPreference = 'Stop'
-Set-Content -LiteralPath (Join-Path $env:HSK_LAB_QUICKTEST_RUN ""TestAll-$env:HSK_LAB_TEST_TOKEN.txt"") -Value 'Offline result: {offlineResult}'
-");
-        WriteFixture("Start-HSK.cmd", $@"
-@echo off
-if not ""%HSK_LAB_FULL_TEST%""==""1"" exit /b 42
-set ""pathBase=%HSK_LAB_QUICKTEST_RUN%""
-if /i ""%~1""==""host"" (set ""role=Host"") else set ""role=Client""
-set ""log=%pathBase%\%role%\Player.log""
->""%log%"" echo HSK_FULL stale summary FAIL stale-run
->>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% initial 40/3
->>""%log%"" echo HSK_SMOKE 40/3 begin RUNNING initial-check
->>""%log%"" echo HSK_SMOKE 40/3 initial-check {initialResult} initial-evidence
->>""%log%"" echo HSK_SMOKE 40/3 summary PASS finished
->>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% rejoin 80/3
->>""%log%"" echo HSK_SMOKE 80/3 begin RUNNING rejoin-check
->>""%log%"" echo HSK_SMOKE 80/3 rejoin-check {rejoinResult} rejoin-evidence
->>""%log%"" echo HSK_SMOKE 80/3 summary PASS finished
->>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% summary PASS completed
-if /i ""%role%""==""Client"" >""%pathBase%\Quicktest-Ready.txt"" echo %HSK_LAB_TEST_TOKEN%
-exit /b 0
-");
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
+        PrepareProfile();
+        using var output = new StringWriter();
+        int result = Quicktest.Run(sandbox, new[] { "--test-all", "--no-pause" }, output, game =>
+        {
+            SimulateLaunch(game);
+            var token = Token(game);
+            Assert.That(game.Arguments, Does.Contain($"-hsk-lab-test-all={token}"));
+            File.AppendAllLines(game.Log, new[]
+            {
+                "HSK_FULL stale summary FAIL stale-run",
+                $"HSK_FULL {token} initial 40/3",
+                "HSK_SMOKE 40/3 begin RUNNING initial-check",
+                $"HSK_SMOKE 40/3 initial-check {initialResult} initial-evidence",
+                "HSK_SMOKE 40/3 summary PASS finished",
+                $"HSK_FULL {token} rejoin 80/3",
+                "HSK_SMOKE 80/3 begin RUNNING rejoin-check",
+                $"HSK_SMOKE 80/3 rejoin-check {rejoinResult} rejoin-evidence",
+                "HSK_SMOKE 80/3 summary PASS finished",
+                $"HSK_FULL {token} summary PASS completed",
+            });
+            return null;
+        }, (_, path, token) =>
+        {
+            File.WriteAllText(Quicktest.ReportPath(path, token), $"Offline result: {offlineResult}");
+            return 0;
+        });
+        Assert.That(result, Is.EqualTo(expectedCode), output.ToString());
         var report = File.ReadAllText(Directory.GetFiles(run, "TestAll-*.txt").Single());
         Assert.That(report, Does.Contain($"Offline result: {offlineResult}").And.Contain("initial-check").And.Contain("rejoin-check"));
         Assert.That(report, Does.Not.Contain("stale-run"));
     }
 
     [Test]
-    public async Task FullQuicktestStopsAtFailedOfflinePreparation()
+    public void FullQuicktestStopsAtFailedOfflinePreparation()
     {
-        PrepareProfile("Server started.");
-        WriteFixture("lab/Prepare-QuicktestChecks.ps1", "Write-Output 'Offline check failed'; exit 1");
-        WriteFixture("Start-HSK.cmd", "@echo off\r\n>started-game.txt echo Started");
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
-        Assert.That(result.Output, Does.Contain("Offline check failed"));
-        Assert.That(File.Exists(Path.Combine(sandbox, "started-game.txt")), Is.False);
+        PrepareProfile();
+        using var output = new StringWriter();
+        int result = Quicktest.Run(sandbox, new[] { "--test-all", "--no-pause" }, output,
+            _ => throw new AssertionException("The game started before offline checks completed."), (_, _, _) => 1);
+        Assert.That(result, Is.EqualTo(1), output.ToString());
     }
 
     [TestCase("Host", "-hsk-lab-autohost=123-45-6", false)]
     [TestCase("Client", "-hsk-lab-autojoin=123-45-6", false)]
     [TestCase("Host", "-hsk-lab-autohost=123-45-6", true)]
     [TestCase("Client", "-hsk-lab-autojoin=123-45-6", true)]
-    public async Task QuicktestStartRecordsTheProcessItLaunchedForTheRequestedRole(string role, string tokenArgument, bool full)
+    public void QuicktestStartRecordsTheProcessItLaunchedForTheRequestedRole(string role, string tokenArgument, bool full)
     {
-        PrepareProfile("Server started.");
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-QuicktestGame.ps1"), Path.Combine(sandbox, "lab", "Start-QuicktestGame.ps1"));
-        WriteFixture("start-fixture.ps1", @"
-param([string]$Role, [string]$Mode)
-$env:HSK_LAB_TEST_TOKEN = '123-45-6'
-$env:HSK_LAB_FULL_TEST = $Mode
-function Start-Process {
-    param([string]$FilePath, [string]$WorkingDirectory, [string[]]$ArgumentList, [switch]$PassThru)
-    if (-not $PassThru -or (Split-Path $FilePath -Leaf) -ne 'RimWorldWin64.exe') { throw 'Unexpected process launch' }
-    Set-Content -LiteralPath (Join-Path $PSScriptRoot 'args.txt') -Value $ArgumentList
-    [pscustomobject]@{ Id = 4824; StartTime = [datetime]::new(638996823234599224, [DateTimeKind]::Utc) }
-}
-$run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
-& (Join-Path $PSScriptRoot 'lab/Start-QuicktestGame.ps1') -GameDirectory (Join-Path $run 'game') -DataDirectory (Join-Path $run $Role) -Role $Role
-");
-
-        var result = await RunBatch($"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File start-fixture.ps1 -Role {role} -Mode {(full ? 1 : 0)}");
-
-        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
-        var identity = HskLab.QuicktestWindows.ReadIdentity(File.ReadAllText(Path.Combine(run, role, "Quicktest-Window.pid")), "123-45-6");
-        Assert.That(identity, Is.Not.Null);
-        Assert.That(identity!.Id, Is.EqualTo(4824));
-        Assert.That(identity.StartTicks, Is.EqualTo(638996823234599224));
-        var arguments = File.ReadAllLines(Path.Combine(sandbox, "args.txt"));
-        Assert.That(arguments, Does.Contain(tokenArgument).And.Contain($"-username=Lab{role}"));
-        Assert.That(arguments, Does.Contain($"\"-savedatafolder={Path.Combine(run, role).Replace('\\', '/')}\""));
-        Assert.That(arguments, Does.Contain($"\"{Path.Combine(run, role, "Player.log")}\""));
-        Assert.That(arguments.Contains("-quicktest"), Is.EqualTo(role == "Host"));
-        Assert.That(arguments.Contains("-hsk-lab-test-all=123-45-6"), Is.EqualTo(full));
+        PrepareProfile();
+        var game = Quicktest.CreateLaunch(run, role, token: "123-45-6", full: full);
+        var launch = game.StartInfo();
+        Quicktest.RecordIdentity(game, "123-45-6", new QuicktestWindows.ProcessIdentity(4824, 638996823234599224));
+        var identity = QuicktestWindows.ReadIdentity(File.ReadAllText(Path.Combine(run, role, "Quicktest-Window.pid")), "123-45-6");
+        Assert.That(identity?.Id, Is.EqualTo(4824));
+        Assert.That(identity!.StartTicks, Is.EqualTo(638996823234599224));
+        Assert.That(launch.ArgumentList, Does.Contain(tokenArgument).And.Contain($"-username=Lab{role}"));
+        Assert.That(launch.ArgumentList, Does.Contain($"-savedatafolder={Path.Combine(run, role).Replace('\\', '/')}"));
+        Assert.That(launch.ArgumentList, Does.Contain(Path.Combine(run, role, "Player.log")));
+        Assert.That(launch.ArgumentList.Contains("-quicktest"), Is.EqualTo(role == "Host"));
+        Assert.That(launch.ArgumentList.Contains("-hsk-lab-test-all=123-45-6"), Is.EqualTo(full));
     }
 
     [Test]
-    public async Task KeepsOnlyNewestNumberedDesyncArchivePerRole()
+    public void KeepsOnlyNewestNumberedDesyncArchivePerRole()
     {
-        PrepareProfile("Server started.");
+        PrepareProfile();
         var older = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         foreach (var role in new[] { "Host", "Client" })
         {
-            var reports = Directory.CreateDirectory(Path.Combine(run, role, "MpDesyncs"));
-            string oldReport = Path.Combine(reports.FullName, "Desync-99.zip");
-            string latestReport = Path.Combine(reports.FullName, "Desync-01.zip");
-            File.WriteAllText(oldReport, "older report");
-            File.WriteAllText(latestReport, "latest report");
-            File.WriteAllText(Path.Combine(reports.FullName, "Desync-notes.zip"), "unrelated archive");
-            File.SetLastWriteTimeUtc(oldReport, older);
-            File.SetLastWriteTimeUtc(latestReport, older.AddDays(1));
+            WriteRunFixture($"{role}/MpDesyncs/Desync-99.zip", "older report");
+            WriteRunFixture($"{role}/MpDesyncs/Desync-01.zip", "latest report");
+            WriteRunFixture($"{role}/MpDesyncs/Desync-notes.zip", "unrelated archive");
+            File.SetLastWriteTimeUtc(Path.Combine(run, role, "MpDesyncs", "Desync-99.zip"), older);
+            File.SetLastWriteTimeUtc(Path.Combine(run, role, "MpDesyncs", "Desync-01.zip"), older.AddDays(1));
         }
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+        Assert.That(RunQuicktest(), Is.Zero);
         foreach (var role in new[] { "Host", "Client" })
-        {
-            var remaining = Directory.GetFiles(Path.Combine(run, role, "MpDesyncs")).Select(Path.GetFileName);
-            Assert.That(remaining, Is.EquivalentTo(new[] { "Desync-01.zip", "Desync-notes.zip" }), role);
-        }
+            Assert.That(Directory.GetFiles(Path.Combine(run, role, "MpDesyncs")).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "Desync-01.zip", "Desync-notes.zip" }), role);
     }
 
     [Test]
-    public async Task PrepareExcludesRocketManFromMultiplayerAndKeepsItInSolo()
+    public void PrepareExcludesRocketManFromMultiplayerAndKeepsItInSolo()
     {
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "lab.ps1"), Path.Combine(sandbox, "lab", "lab.ps1"));
-
         WriteFixture("fixture-game/Version.txt", "1.5.4409 rev1118");
         WriteFixture("fixture-game/RimWorldWin64_Data/Managed/Assembly-CSharp.dll", "assembly placeholder");
         WriteFixture(".lab/mp-release/Multiplayer/1.5/AssembliesCustom/Multiplayer.dll", "assembly placeholder");
@@ -194,89 +157,63 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
         WriteFixture("fixture-hsk/Mods/Harmony/About/About.xml", "<ModMetaData><packageId>brrainz.harmony</packageId></ModMetaData>");
         WriteFixture("fixture-hsk/Mods/RocketMan/About/About.xml", "<ModMetaData><packageId>Krkr.RocketMan</packageId></ModMetaData>");
         WriteFixture("fixture-hsk/ModsConfig.xml", "<ModsConfigData><version/><activeMods><li>brrainz.harmony</li><li>ludeon.rimworld</li><li>Krkr.RocketMan</li></activeMods></ModsConfigData>");
+        WriteFixture(".lab/r/HSK-earlier/manifest.json", "{}");
+        WriteFixture(".lab/r/HSK-earlier/Host/Saves/colony.rws", "host save");
+        WriteFixture(".lab/r/HSK-earlier/Client/MpReplays/colony.zip", "client replay");
 
-        var result = await RunBatch("pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File lab\\lab.ps1 -Action Prepare -Run quicktest -GameRoot fixture-game -HskRoot fixture-hsk");
-
-        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
-        foreach (string role in new[] { "Host", "Client" })
-        {
+        int code = new LabCommands(sandbox).Execute("Prepare", new[] { "-Run", "quicktest",
+            "-GameRoot", Path.Combine(sandbox, "fixture-game"), "-HskRoot", Path.Combine(sandbox, "fixture-hsk"), "-SavesFromRun", "earlier" });
+        Assert.That(code, Is.Zero);
+        foreach (var role in new[] { "Host", "Client" })
             Assert.That(ReadMods(role), Is.EqualTo(new[] { "brrainz.harmony", "ludeon.rimworld", "rwmt.multiplayer" }));
-        }
         Assert.That(ReadMods("Solo"), Is.EqualTo(new[] { "brrainz.harmony", "ludeon.rimworld", "krkr.rocketman" }));
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(run, "manifest.json")));
         Assert.That(manifest.RootElement.GetProperty("multiplayerExcludedMods").EnumerateArray().Select(mod => mod.GetString()),
-            Is.EqualTo(new[] { "Krkr.RocketMan" }));
-        Assert.That(File.Exists(Path.Combine(run, "game", "Mods", "RocketMan", "About", "About.xml")), Is.True);
+            Is.EqualTo(new[] { "krkr.rocketman" }));
+        Assert.That(File.Exists(Path.Combine(run, "game", "Mods", "RocketMan", "About", "About.xml")));
+        Assert.That(File.ReadAllText(Path.Combine(run, "Host", "Saves", "colony.rws")), Is.EqualTo("host save"));
+        Assert.That(File.ReadAllText(Path.Combine(run, "Client", "MpReplays", "colony.zip")), Is.EqualTo("client replay"));
+        Assert.That(File.Exists(Path.Combine(run, "Client", "Saves", "colony.rws")), Is.False);
     }
-
-    private void WriteFixture(string relativePath, string contents)
-    {
-        string path = Path.Combine(sandbox, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, contents);
-    }
-
-    private string[] ReadMods(string role) => XElement.Load(Path.Combine(run, role, "Config", "ModsConfig.xml"))
-        .Element("activeMods")!.Elements("li").Select(mod => mod.Value).ToArray();
 
     [Test]
-    public async Task DoesNotSignalReadinessWhenHostFailsAfterAnEarlierRun()
+    public void DoesNotSignalReadinessWhenHostFailsAfterAnEarlierRun()
     {
-        PrepareProfile("HSK Lab quicktest could not start its local server.");
-        string ready = Path.Combine(run, "Quicktest-Ready.txt");
-        File.WriteAllText(ready, "previous-run\r\n");
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
-        Assert.That(result.Output, Does.Contain("Quicktest startup failed"));
-        Assert.That(File.ReadAllLines(Path.Combine(sandbox, "started.txt")), Is.EqualTo(new[]
+        PrepareProfile();
+        WriteRunFixture("Quicktest-Ready.txt", "previous-run\r\n");
+        var roles = new List<string>();
+        using var output = new StringWriter();
+        int result = Quicktest.Run(sandbox, new[] { "--no-pause" }, output, game =>
         {
-            "host quicktest --quicktest-host",
-            "client quicktest --quicktest-client",
-        }));
-        Assert.That(File.ReadAllText(ready), Is.EqualTo("previous-run\r\n"));
+            roles.Add(game.Role);
+            SimulateLaunch(game, ready: false);
+            return null;
+        });
+        Assert.That(result, Is.EqualTo(1), output.ToString());
+        Assert.That(output.ToString(), Does.Contain("Quicktest startup failed"));
+        Assert.That(roles, Is.EqualTo(new[] { "Host", "Client" }));
+        Assert.That(File.ReadAllText(Path.Combine(run, "Quicktest-Ready.txt")), Is.EqualTo("previous-run\r\n"));
     }
 
     [Test]
-    public async Task KillStopsAllAndOnlyRimWorldProcessesAndClosesTheMonitor()
+    public void KillStopsAllAndOnlyRimWorldProcessesAndClosesTheMonitor()
     {
-        WriteFixture("kill-fixture.ps1", @"
-            $ErrorActionPreference = 'Stop'
-            . .\lab\Watch-Quicktest.ps1
-            $script:Stopped = @()
-            function Get-Process {
-                [CmdletBinding()]
-                param([string[]]$Name)
-                if (($Name | Sort-Object) -join ',' -ne 'RimWorld,RimWorldWin,RimWorldWin64') { throw 'Unexpected process names' }
-                [pscustomobject]@{ Id = 21 }
-                [pscustomobject]@{ Id = 26 }
-            }
-            function Stop-Process {
-                [CmdletBinding()]
-                param($InputObject, [switch]$Force)
-                if (-not $Force) { throw 'Expected force' }
-                $script:Stopped += $InputObject.Id
-            }
-            if ((Invoke-QuicktestCommand 'exit') -ne $true -or $script:Stopped.Count -ne 0) { throw 'Exit should leave the game alone' }
-            if ((Invoke-QuicktestCommand 'kill') -ne $true -or ($script:Stopped -join ',') -ne '21,26') { throw 'Kill must stop both games and close the monitor' }
-            ");
-
-        var result = await RunBatch("powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File kill-fixture.ps1");
-
-        Assert.That(result.ExitCode, Is.Zero, result.Output);
+        using var output = new StringWriter();
+        Assert.That(Quicktest.RunConsoleCommand("exit", _ => throw new AssertionException("Exit stopped a game."), output), Is.True);
+        Assert.That(Quicktest.RunConsoleCommand("kill", names =>
+        {
+            Assert.That(names, Is.EquivalentTo(new[] { "RimWorldWin64", "RimWorldWin", "RimWorld" }));
+            return true;
+        }, output), Is.True);
     }
 
     [Test]
-    public async Task RequiresPreparedProfileBeforeStartingHost()
+    public void RequiresPreparedProfileBeforeStartingHost()
     {
-        PrepareProfile("Server started.");
+        PrepareProfile();
         File.Delete(Path.Combine(run, "Client", "Config", "ModsConfig.xml"));
-
-        var result = await RunBatch("Start-HSK-Host+Client.cmd --no-pause");
-
-        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
-        Assert.That(File.Exists(Path.Combine(sandbox, "started.txt")), Is.False);
+        Assert.Throws<InvalidOperationException>(() => Quicktest.Run(sandbox, new[] { "--no-pause" }, TextWriter.Null,
+            _ => throw new AssertionException("Started the host with an incomplete profile.")));
     }
 
     [TestCase(null, 2, "log not found")]
@@ -288,30 +225,21 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
     [TestCase(Connected + "\n" + Loaded + "\nFAIL: Multiplayer.Client.Patches.HskWreckSalvagePatch", 1, "startup patch failed")]
     public async Task ChecksQuicktestClientLog(string? logContents, int expectedCode, string expectedOutput)
     {
-        if (logContents is not null)
-        {
-            var client = Directory.CreateDirectory(Path.Combine(run, "Client"));
-            File.WriteAllText(Path.Combine(client.FullName, "Player.log"), logContents.Replace("\n", "\r\n") + "\r\n");
-        }
-
-        var result = await RunBatch(@"lab\Test-HSK.cmd quicktest");
-
-        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
-        Assert.That(result.Output, Does.Contain(expectedOutput));
+        if (logContents != null)
+            WriteRunFixture("Client/Player.log", logContents.Replace("\n", "\r\n") + "\r\n");
+        var (code, output) = await RunBatch(@"lab\Test-HSK.cmd quicktest");
+        Assert.That(code, Is.EqualTo(expectedCode), output);
+        Assert.That(output, Does.Contain(expectedOutput));
     }
 
     [Test]
     public async Task ChecksHostPatchFailuresEvenWhenTheClientLoadedTheGame()
     {
-        foreach (var role in new[] { "Host", "Client" })
-            Directory.CreateDirectory(Path.Combine(run, role));
-        File.WriteAllLines(Path.Combine(run, "Host", "Player.log"), new[] { "FAIL: Multiplayer.Client.Patches.HskWreckSalvagePatch" });
-        File.WriteAllLines(Path.Combine(run, "Client", "Player.log"), new[] { Connected, Loaded });
-
-        var result = await RunBatch(@"lab\Test-HSK.cmd quicktest");
-
-        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
-        Assert.That(result.Output, Does.Contain("startup patch failed").And.Contain(@"Host\Player.log"));
+        WriteRunFixture("Host/Player.log", "FAIL: Multiplayer.Client.Patches.HskWreckSalvagePatch\r\n");
+        WriteRunFixture("Client/Player.log", $"{Connected}\r\n{Loaded}\r\n");
+        var (code, output) = await RunBatch(@"lab\Test-HSK.cmd quicktest");
+        Assert.That(code, Is.EqualTo(1), output);
+        Assert.That(output, Does.Contain("startup patch failed").And.Contain(@"Host\Player.log"));
     }
 
     [TestCase("40/3", "PASS aa", 0, "PASS after-ticks aa")]
@@ -320,18 +248,16 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
     [TestCase("40/3", "SKIP map-paused", 1, "FAIL after-ticks")]
     [TestCase("40/3", null, 2, "PENDING after-ticks")]
     [TestCase("41/3", "PASS aa", 2, "Waiting for the same smoke run")]
-    public async Task ChecksSmokeLogs(string clientId, string? clientFinal, int expectedCode, string expectedOutput)
+    public void ChecksSmokeLogs(string clientId, string? clientFinal, int expectedCode, string expectedOutput)
     {
         WriteSmokeLog("Host", "40/3", "PASS aa");
         WriteSmokeLog("Client", clientId, clientFinal);
         using var liveLog = File.Open(Path.Combine(run, "Client", "Player.log"), FileMode.Append, FileAccess.Write, FileShare.Read);
-
-        var result = await RunBatch(@"lab\Test-HSK.cmd smoke");
-
-        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
-        Assert.That(result.Output, Does.Contain(expectedOutput));
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.Compare(run, output), Is.EqualTo(expectedCode), output.ToString());
+        Assert.That(output.ToString(), Does.Contain(expectedOutput));
         if (expectedCode == 0)
-            Assert.That(result.Output, Does.Contain("SKIP turret-mode"));
+            Assert.That(output.ToString(), Does.Contain("SKIP turret-mode"));
     }
 
     [TestCase("other-check", "PASS bb", "PASS", 0, "summary host=PASS")]
@@ -339,21 +265,73 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
     [TestCase("after-ticks", "PASS bb", "PASS", 1, "FAIL test plan")]
     [TestCase("other-check", "FAIL multiplayer-desynced", "FAIL", 1, "FAIL other-check")]
     [TestCase("other-check", "PASS bb", null, 2, "summary host=PASS")]
-    public async Task ComparesTheDeclaredSmokeRunAndItsFinalSummary(
+    public void ComparesTheDeclaredSmokeRunAndItsFinalSummary(
         string clientCheck, string clientEvidence, string? clientSummary, int expectedCode, string expectedOutput)
     {
         WritePlannedSmokeLog("Host", "other-check", "PASS bb", "PASS");
         WritePlannedSmokeLog("Client", clientCheck, clientEvidence, clientSummary);
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.Compare(run, output), Is.EqualTo(expectedCode), output.ToString());
+        Assert.That(output.ToString(), Does.Contain(expectedOutput));
+    }
 
-        var result = await RunBatch(@"lab\Test-HSK.cmd smoke");
+    [Test]
+    public async Task LauncherRoutesTheFullRunThroughTheNativeLabCommand()
+    {
+        WriteFixture("lab/Lab.cmd", "@echo off\r\necho %*\r\nexit /b 2\r\n");
+        var (code, output) = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
+        Assert.That(code, Is.EqualTo(2), output);
+        Assert.That(output.Trim(), Is.EqualTo("quicktest --test-all --no-pause"));
+    }
 
-        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
-        Assert.That(result.Output, Does.Contain(expectedOutput));
+    [Test]
+    public async Task LabLauncherLeavesBuildOutputsWritableWhileRunning()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Lab.cmd"), Path.Combine(sandbox, "lab", "Lab.cmd"));
+        WriteFixture("lab/tools/HskLab/HskLab.Cli.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net6.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>");
+        WriteFixture("lab/tools/HskLab/Program.cs", @"
+var output = System.IO.Path.Combine(args[0], ""lab"", ""tools"", ""HskLab"", ""bin"", ""Release"", ""net6.0"", ""HskLab.Cli.dll"");
+using var writable = System.IO.File.Open(output, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None);
+System.Console.WriteLine(""Tool build output is writable"");
+return 3;");
+
+        var (code, output) = await RunBatch(@"lab\Lab.cmd quicktest");
+        Assert.That(code, Is.EqualTo(3), output);
+        Assert.That(output, Does.Contain("Tool build output is writable"));
+        Assert.That(Directory.GetFileSystemEntries(Path.Combine(sandbox, ".lab", "cli-sessions")), Is.Empty);
+    }
+
+    private void PrepareProfile()
+    {
+        WriteRunFixture("game/RimWorldWin64.exe", "fixture");
+        WriteRunFixture("manifest.json", "{\"patches\": [\"0007-wire-parallel-quicktest.patch\"]}");
+        WriteRunFixture("Host/Config/ModsConfig.xml", "<ModsConfigData/>");
+        WriteRunFixture("Client/Config/ModsConfig.xml", "<ModsConfigData/>");
+        WriteRunFixture("Host/Config/Prefs.xml", "<PrefsData><devMode>True</devMode></PrefsData>");
+    }
+
+    private int RunQuicktest() => Quicktest.Run(sandbox, new[] { "--no-pause" }, TextWriter.Null, game =>
+    {
+        SimulateLaunch(game);
+        return null;
+    });
+
+    private static string Token(Quicktest.GameLaunch game) =>
+        game.Arguments.Single(arg => arg.StartsWith("-hsk-lab-autohost=", StringComparison.Ordinal) ||
+            arg.StartsWith("-hsk-lab-autojoin=", StringComparison.Ordinal)).Split('=')[1];
+
+    private void SimulateLaunch(Quicktest.GameLaunch game, bool ready = true)
+    {
+        if (game.Role == "Host")
+            File.WriteAllLines(game.Log, new[] { $"-hsk-lab-autohost={Token(game)}",
+                ready ? "Server started." : "HSK Lab quicktest could not start its local server." });
+        else if (ready)
+            File.WriteAllText(Path.Combine(run, "Quicktest-Ready.txt"), Token(game));
     }
 
     private void WritePlannedSmokeLog(string role, string check, string evidence, string? summary)
     {
-        Directory.CreateDirectory(Path.Combine(run, role));
         var rows = new List<string>
         {
             "HSK_SMOKE 40/3 other-check FAIL stale-result",
@@ -361,14 +339,13 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
             $"HSK_SMOKE 40/3 begin RUNNING {check}",
             $"HSK_SMOKE 40/3 {check} {evidence}",
         };
-        if (summary is not null)
+        if (summary != null)
             rows.Add($"HSK_SMOKE 40/3 summary {summary} finished");
-        File.WriteAllLines(Path.Combine(run, role, "Player.log"), rows);
+        WriteRunFixture($"{role}/Player.log", string.Join("\n", rows));
     }
 
     private void WriteSmokeLog(string role, string id, string? final)
     {
-        Directory.CreateDirectory(Path.Combine(run, role));
         var rows = new List<string>
         {
             "HSK_SMOKE 20/3 after-ticks FAIL stale-result",
@@ -378,41 +355,25 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
             $"HSK_SMOKE {id} wreck-eligibility PASS aa",
             $"HSK_SMOKE {id} turret-mode SKIP no-ce-turret",
         };
-        if (final is not null)
+        if (final != null)
             rows.Add($"HSK_SMOKE {id} after-ticks {final}");
-        File.WriteAllLines(Path.Combine(run, role, "Player.log"), rows);
+        WriteRunFixture($"{role}/Player.log", string.Join("\n", rows));
     }
 
-    private void PrepareProfile(string hostOutcome)
+    private void WriteRunFixture(string relative, string contents) => Write(Path.Combine(run, relative), contents);
+    private void WriteFixture(string relative, string contents) => Write(Path.Combine(sandbox, relative), contents);
+    private string[] ReadMods(string role) => XElement.Load(Path.Combine(run, role, "Config", "ModsConfig.xml"))
+        .Element("activeMods")!.Elements("li").Select(mod => mod.Value).ToArray();
+
+    private static void Write(string path, string contents)
     {
-        foreach (var role in new[] { "Host", "Client" })
-        {
-            var config = Directory.CreateDirectory(Path.Combine(run, role, "Config"));
-            File.WriteAllText(Path.Combine(config.FullName, "ModsConfig.xml"), "<ModsConfigData/>");
-        }
-
-        File.WriteAllText(Path.Combine(run, "manifest.json"), "{\"patches\": [\"0007-wire-parallel-quicktest.patch\"]}");
-        File.WriteAllText(Path.Combine(run, "Host", "Config", "Prefs.xml"), "<PrefsData><fullscreen>True</fullscreen><devMode>True</devMode></PrefsData>");
-
-        // The fake host only becomes ready when the fake client has already started.
-        File.WriteAllLines(Path.Combine(sandbox, "Start-HSK.cmd"), new[]
-        {
-            "@echo off",
-            "echo %*>>\"%~dp0started.txt\"",
-            "if /i not \"%~1\"==\"host\" goto client",
-            "set \"log=%HSK_LAB_QUICKTEST_RUN%\\Host\\Player.log\"",
-            ">\"%log%\" echo -hsk-lab-autohost=%HSK_LAB_TEST_TOKEN%",
-            $">>\"%log%\" echo {hostOutcome}",
-            "exit /b 0",
-            ":client",
-            $"if \"{hostOutcome}\"==\"Server started.\" >\"%HSK_LAB_QUICKTEST_RUN%\\Quicktest-Ready.txt\" echo %HSK_LAB_TEST_TOKEN%",
-            "exit /b 0",
-        });
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, contents);
     }
 
     private async Task<(int ExitCode, string Output)> RunBatch(string command)
     {
-        var startInfo = new ProcessStartInfo("cmd.exe", $"/d /c call {command}")
+        var info = new ProcessStartInfo("cmd.exe", $"/d /c call {command}")
         {
             WorkingDirectory = sandbox,
             UseShellExecute = false,
@@ -420,26 +381,17 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
-
-        using var process = Process.Start(startInfo)!;
+        using var process = Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
+        try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
-            {
                 process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
-
-            throw new TimeoutException($"{command} timed out.{Environment.NewLine}{await stdout}{await stderr}");
+            throw;
         }
-
         return (process.ExitCode, (await stdout) + (await stderr));
     }
 }

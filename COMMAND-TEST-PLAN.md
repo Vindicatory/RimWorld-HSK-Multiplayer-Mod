@@ -12,10 +12,10 @@ Quicktest records each peer's actual Multiplayer registrations in `HSK-CommandIn
 
 To collect in another multiplayer debug session, use **Debug actions → HSK Multiplayer Lab → Start command inventory capture**. Exercise the controls on the host and client, then regenerate the report while the logs are available.
 
-```powershell
-.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest
-.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest --catalog
-.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest --commands
+```cmd
+lab\Audit-Rng.cmd .lab\r\HSK-quicktest
+lab\Audit-Rng.cmd .lab\r\HSK-quicktest --catalog
+lab\Audit-Rng.cmd .lab\r\HSK-quicktest --commands
 ```
 
 The first two commands refresh the static evidence after a profile or build change. The third joins the existing evidence and logs into `command-inventory.tsv` and `command-inventory-packages.tsv` in the selected run directory. Static and runtime methods are joined by assembly module ID and metadata token, so overloads and same-name DLLs keep their own records. The inventory also displays signatures and each peer's wire IDs. A partial or missing registry remains pending. Packages with no evidence still appear in the package report.

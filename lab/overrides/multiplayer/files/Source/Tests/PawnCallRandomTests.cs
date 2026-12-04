@@ -125,6 +125,8 @@ namespace Verse
         public static TickManager TickManager { get; } = new();
         public static Map? CurrentMap { get; set; }
         public static List<Map> Maps { get; } = new();
+        public static RimWorld.Planet.World? World { get; set; }
+        public static RimWorld.Planet.WorldSelector WorldSelector => World!.UI!.selector!;
     }
 
     internal sealed class Map
@@ -141,6 +143,7 @@ namespace Verse
 
     internal class Thing
     {
+        public static bool allowDestroyNonDestroyable;
         public int thingIDNumber = 42;
         public ThingDef def = new();
         public Map? Map { get; set; }

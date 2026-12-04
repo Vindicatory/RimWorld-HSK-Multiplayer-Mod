@@ -1,0 +1,47 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index 6595c3a..5968dc6 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -15,6 +15,7 @@ namespace Multiplayer.Client
+         internal Desyncs.TurretTraceBuffer turretTraces;
+         internal List<string> orderedJobChecks;
+         internal List<string> ceReloadChecks;
++        internal List<string> candidateChecks;
+         internal Desyncs.HskJobTraceBuffer jobTransitions;
+ 
+         public int startTick;
+@@ -152,6 +153,7 @@ namespace Multiplayer.Client
+                 + (turretTraces?.Format(startTick) ?? string.Empty)
+                 + Desyncs.OrderedJobDiagnostics.Format(orderedJobChecks)
+                 + Desyncs.HskCeReloadDiagnostics.Format(ceReloadChecks)
++                + Desyncs.HskCandidateDiagnostics.Format(candidateChecks)
+                 + (jobTransitions?.Format(first?.tick ?? startTick, (first as StackTraceLogItemRaw)?.thingId ?? -1) ?? string.Empty);
+         }
+ 
+diff --git a/Source/Client/Desyncs/SaveableDesyncInfo.cs b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+index 054c1c4..c564c38 100644
+--- a/Source/Client/Desyncs/SaveableDesyncInfo.cs
++++ b/Source/Client/Desyncs/SaveableDesyncInfo.cs
+@@ -67,6 +67,7 @@ public class SaveableDesyncInfo
+                     + (local.turretTraces?.Format(local.startTick) ?? string.Empty)
+                     + OrderedJobDiagnostics.Format(local.orderedJobChecks)
+                     + HskCeReloadDiagnostics.Format(local.ceReloadChecks)
++                    + HskCandidateDiagnostics.Format(local.candidateChecks)
+                     + local.jobTransitions?.Format(local.startTick, -1);
+             }
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index f9b1aa0..1e6f207 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -44,6 +44,10 @@
+       <Compile Include="../Client/Networking/ModFileDict.cs" Link="ModFileDict.cs" />
+       <Compile Include="../Client/Debug/HskScenarioReplay.cs" Link="HskScenarioReplay.cs" />
+       <Compile Include="../Client/Debug/HskHaulProgress.cs" Link="HskHaulProgress.cs" />
++      <Compile Include="../Client/Debug/HskFixtureFootprint.cs" Link="HskFixtureFootprint.cs" />
++      <Compile Include="../Client/Patches/HskDeterministicCandidates.cs" Link="HskDeterministicCandidates.cs" />
++      <Compile Include="../Client/Patches/HskLandedPodCargo.cs" Link="HskLandedPodCargo.cs" />
++      <Compile Include="../Client/Patches/HskSuspendCurrentJob.cs" Link="HskSuspendCurrentJob.cs" />
+       <Compile Include="../Client/Patches/HskDiseaseRandom.cs" Link="HskDiseaseRandom.cs" />
+       <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
+       <Compile Include="../Client/Debug/HskBattleLayout.cs" Link="HskBattleLayout.cs" />

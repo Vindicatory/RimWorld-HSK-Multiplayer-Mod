@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LudeonTK;
 using Multiplayer.Client.AsyncTime;
@@ -86,28 +87,52 @@ internal static class HskCommandFixtures
 
     internal static HskFullGameplay PrepareFull(Map map)
     {
-        var turret = SpawnTestBuilding(map, "Turret_KPV", Faction.OfPlayer);
-        var wreck = SpawnTestBuilding(map, "ShipWreckLanded");
-        var crate = SpawnTestBuilding(map, "AncientHermeticCrate") as Building_Casket;
-        var meal = ThingMaker.MakeThing(ThingDefOf.MealSurvivalPack);
-        if (crate?.TryAcceptThing(meal, allowSpecialEffects: false) != true)
-            throw new InvalidOperationException("Failed to stock the test crate.");
-
-        var haulCell = FindCell(map, cell => FitsHaul(map, cell));
+        var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
+        var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
+        var crateDef = DefDatabase<ThingDef>.GetNamed("AncientHermeticCrate");
         var haulDef = DefDatabase<ThingDef>.GetNamed(HskHaulScenario.ItemDefName);
-        var (hauler, item) = SpawnHaul(map, haulCell, haulDef);
-        var operatorPawn = SpawnPawn(map, AdjacentClear(map, turret));
-        var opener = SpawnPawn(map, AdjacentClear(map, crate));
-        var salvager = SpawnPawn(map, AdjacentClear(map, wreck),
-            pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction));
-        return new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager);
+        var footprint = new HskFixtureFootprint<IntVec3>(cell => Clear(cell, map));
+        var turretCells = ReserveBuilding(map, footprint, turretDef);
+        var crateCells = ReserveBuilding(map, footprint, crateDef);
+        var wreckCells = ReserveBuilding(map, footprint, wreckDef);
+        var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
+        if (!haulCell.IsValid)
+            throw new InvalidOperationException("No clear hauling lane remains after reserving the fixture work cells.");
+
+        var created = new List<Thing>();
+        Zone_Stockpile stockpile = null;
+        try
+        {
+            var turret = SpawnBuilding(map, turretDef, turretCells.Building, Faction.OfPlayer, created);
+            var wreck = SpawnBuilding(map, wreckDef, wreckCells.Building, created: created);
+            var crate = (Building_Casket)SpawnBuilding(map, crateDef, crateCells.Building, created: created);
+            var meal = ThingMaker.MakeThing(ThingDefOf.MealSurvivalPack);
+            created.Add(meal);
+            if (!crate.TryAcceptThing(meal, allowSpecialEffects: false))
+                throw new InvalidOperationException("Failed to stock the test crate.");
+
+            var (hauler, item) = SpawnHaul(map, haulCell, haulDef, created, zone => stockpile = zone);
+            var operatorPawn = SpawnPawn(map, turretCells.Worker, created: created);
+            var opener = SpawnPawn(map, crateCells.Worker, created: created);
+            var salvager = SpawnPawn(map, wreckCells.Worker,
+                pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction), created);
+            return new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager);
+        }
+        catch
+        {
+            stockpile?.Delete();
+            foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
+                thing.Destroy(DestroyMode.Vanish);
+            throw;
+        }
     }
 
-    private static (Pawn, Thing) SpawnHaul(Map map, IntVec3 destination, ThingDef itemDef)
+    private static (Pawn, Thing) SpawnHaul(Map map, IntVec3 destination, ThingDef itemDef,
+        List<Thing> created = null, Action<Zone_Stockpile> registerZone = null)
     {
         var itemCell = destination + HskHaulScenario.ItemOffset;
         var pawnCell = destination + HskHaulScenario.PawnOffset;
-        var colonist = SpawnPawn(map, pawnCell, pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Hauling));
+        var colonist = SpawnPawn(map, pawnCell, pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Hauling), created);
         colonist.Name = new NameTriple("HSK", HskHaulScenario.PawnNick, "Fixture");
         colonist.workSettings.SetPriority(WorkTypeDefOf.Hauling, 3);
 
@@ -116,48 +141,56 @@ internal static class HskCommandFixtures
         zone.settings.filter.SetDisallowAll();
         zone.settings.filter.SetAllow(itemDef, true);
         map.zoneManager.RegisterZone(zone);
+        registerZone?.Invoke(zone);
         zone.AddCell(destination);
-        var item = GenSpawn.Spawn(ThingMaker.MakeThing(itemDef), itemCell, map);
+        var item = ThingMaker.MakeThing(itemDef);
+        created?.Add(item);
+        GenSpawn.Spawn(item, itemCell, map);
         return (colonist, item);
     }
 
-    private static Pawn SpawnPawn(Map map, IntVec3 cell, Predicate<Pawn> validator = null)
+    private static Pawn SpawnPawn(Map map, IntVec3 cell, Predicate<Pawn> validator = null, List<Thing> created = null)
     {
         var colonist = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
             forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowFood: false, allowAddictions: false,
             validatorPreGear: validator, dontGiveWeapon: true));
+        created?.Add(colonist);
         GenSpawn.Spawn(colonist, cell, map);
         colonist.workSettings.EnableAndInitialize();
         return colonist;
     }
 
-    private static Building SpawnTestBuilding(Map map, string name, Faction faction = null)
-    {
-        var def = DefDatabase<ThingDef>.GetNamed(name);
-        return SpawnBuilding(map, def, FindCell(map, cell => Fits(def, cell, map)), faction);
-    }
-
-    private static Building SpawnBuilding(Map map, ThingDef def, IntVec3 cell, Faction faction = null)
+    private static Building SpawnBuilding(Map map, ThingDef def, IntVec3 cell, Faction faction = null, List<Thing> created = null)
     {
         var thing = ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+        created?.Add(thing);
         if (faction != null)
             thing.SetFaction(faction);
         return (Building)GenSpawn.Spawn(thing, cell, map, Rot4.North);
     }
 
-    internal static IntVec3 FindCell(Map map, Predicate<IntVec3> fits)
+    private static (IntVec3 Building, IntVec3 Worker) ReserveBuilding(Map map, HskFixtureFootprint<IntVec3> footprint, ThingDef def)
     {
-        var cell = GenRadial.RadialCellsAround(map.Center, 32f, true)
-            .Concat(CellRect.WholeMap(map).Cells)
-            .FirstOrFallback(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8) && fits(cell), IntVec3.Invalid);
-        return cell.IsValid ? cell : throw new InvalidOperationException("No clear cell for the test fixture.");
+        foreach (var cell in CandidateCells(map))
+        {
+            var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size).ToArray();
+            var access = def.hasInteractionCell
+                ? new[] { ThingUtility.InteractionCellWhenAt(def, cell, Rot4.North, map) }
+                : GenAdj.CellsAdjacentCardinal(cell, Rot4.North, def.Size);
+            foreach (var worker in access)
+                if (!occupied.Contains(worker) && footprint.TryReserve(occupied.Append(worker)))
+                    return (cell, worker);
+        }
+        throw new InvalidOperationException($"No clear footprint and work cell for {def.defName}.");
     }
 
-    private static IntVec3 AdjacentClear(Map map, Building building) => GenAdj.CellsAdjacentCardinal(building)
-        .First(cell => Clear(cell, map));
+    private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)
+        .Concat(CellRect.WholeMap(map).Cells).Where(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8));
 
-    private static bool FitsHaul(Map map, IntVec3 destination) => Enumerable.Range(-5, 6)
-        .All(x => Clear(destination + new IntVec3(x, 0, 0), map));
+    private static IEnumerable<IntVec3> HaulFootprint(IntVec3 destination) =>
+        Enumerable.Range(-5, 6).Select(x => destination + new IntVec3(x, 0, 0));
+
+    private static bool FitsHaul(Map map, IntVec3 destination) => HaulFootprint(destination).All(cell => Clear(cell, map));
 
     private static Map FixtureMap => Multiplayer.ExecutingCmds && Multiplayer.GameComp?.debugMode == true &&
         !TickPatch.Simulating && !Multiplayer.IsReplay ? Multiplayer.MapContext : null;

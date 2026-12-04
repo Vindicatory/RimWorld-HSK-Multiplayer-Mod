@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Patches;
 using RimWorld;
@@ -11,7 +12,12 @@ namespace Multiplayer.Tests
         private readonly Harmony harmony = new("hsk-lab.tests.wreck-salvage");
 
         [OneTimeSetUp]
-        public void InstallPatch() => harmony.CreateClassProcessor(typeof(HskWreckSalvagePatch)).Patch();
+        public void InstallPatch()
+        {
+            harmony.CreateClassProcessor(typeof(HskWreckSalvagePatch)).Patch();
+            foreach (var patch in typeof(HskLandedPodCargo).GetNestedTypes(BindingFlags.NonPublic))
+                harmony.CreateClassProcessor(patch).Patch();
+        }
 
         [OneTimeTearDown]
         public void RemovePatch() => harmony.UnpatchAll(harmony.Id);
@@ -31,6 +37,24 @@ namespace Multiplayer.Tests
             Assert.That(host.DeconstructibleBy(colony), Is.True);
             Assert.That(client.DeconstructibleBy(colony), Is.True);
             Assert.That(new Building().DeconstructibleBy(colony), Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SpawningLandedCargoRepairsMissingContainersWithoutReplacingValidCargo(bool respawning)
+        {
+            var map = new Map();
+            var emptyWreck = new SK.DropPodLanded();
+            emptyWreck.SpawnSetup(map, respawning);
+            Assert.That(emptyWreck.cargo!.innerContainer, Is.Not.Null);
+            var payload = new ActiveDropPodInfo();
+            var loadedPod = new SK.DropPodLanded { cargo = payload };
+            loadedPod.SpawnSetup(map, respawning);
+            Assert.That(loadedPod.cargo, Is.SameAs(payload));
+            loadedPod.Deploy(null);
+            Assert.That(loadedPod.Deployments, Is.Zero);
+            loadedPod.Deploy(map);
+            Assert.That(loadedPod.Deployments, Is.EqualTo(1));
         }
 
         [TestCase("skyarkhangel.rimthemeslite", true)]
@@ -86,6 +110,7 @@ namespace Multiplayer.Tests
 namespace RimWorld
 {
     internal sealed class Faction { }
+    internal sealed class ActiveDropPodInfo { public readonly object innerContainer = new(); }
 
     internal sealed class BuildingProperties
     {
@@ -119,5 +144,17 @@ namespace SK
     internal sealed class DropPodLanded : Building
     {
         public DropPodLanded() => def.defName = "ShipWreckLanded";
+        public ActiveDropPodInfo? cargo;
+        public int Deployments;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void SpawnSetup(Map map, bool respawningAfterLoad) { }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Deploy(Map? map)
+        {
+            if (map == null || cargo == null) throw new NullReferenceException();
+            Deployments++;
+        }
     }
 }

@@ -1,6 +1,6 @@
 # HSK Multiplayer work log
 
-Updated 2026-12-04. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
+Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
 ## Current state
 
@@ -34,7 +34,25 @@ The next manual run registered 51 CE commands and five workers on both peers. Th
 
 ## Latest desync evidence
 
-Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
+Reports are stored in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
+
+### December 5 full Quicktest and Desync-42 through Desync-44
+
+Full run `10886-31732-14869` launched both peers. The launcher held its compiler output open while the lab test project tried to rebuild the same DLL. The launcher now runs from a private copy, so nested builds and other lab commands can update their outputs. At sync tick 719 both peers failed fixture preparation in `AdjacentClear` after the earlier placements consumed the worker access cells. Full Quicktest now reserves building footprints, interaction or adjacent worker cells, and the hauling lane before it spawns anything. A failed spawn rolls back its temporary objects and stockpile.
+
+The partial fixture left a Core SK wreck with null cargo, which threw on both peers in `ShipWreckLanded.Tick`. Both landed pod classes now initialize missing cargo on spawn or load and skip deployment when the map or container is absent. A separate CE weapon fallback attempted to suspend a job that had already ended. The shared suspend entry point now skips empty jobs while preserving active-job cleanup.
+
+| Archive | Earliest evidenced divergence | Shared-path fix |
+| --- | --- | --- |
+| Desync-42 | At sync tick 6142 the host alone drew map RNG while selecting a shooting target through SkyMind after a draft command. The client advanced to the next world draw. The comparison contains no target candidate list or effective-verb snapshot. | Weighted shooting selection uses stable candidate IDs for vanilla and mod callers, including SkyMind. |
+| Desync-43 | At sync tick 5552 both peers entered the colony wander-root draw for `Human619` with matching RNG. The first differing trace has the same draw with different stack depth. At trace 44 the downstream path search chooses a different branch with the RNG still matched. | Order valid wander cells by coordinate and buildings and fallback pawns by ID before the existing random choices. |
+| Desync-44 | At sync tick 13869 the peers matched through trace 5753. The host then damaged `Filth_Fuel28649`, while the client had moved on to `ExplosionCE28925`. The RNG still matched at trace 5754. | Standard and CE explosions use an ID-ordered snapshot of things in the affected cell. |
+
+New archives include raw and normalized candidate fingerprints and the first normalized candidates around shooting, wander-root selection, and blast processing. These changes cover confirmed order-sensitive inputs. The recorded archives lack the earlier candidate membership and effective-verb state needed to establish that order caused every divergence.
+
+On reload the debug palette opened while the world existed and its UI was still unavailable. Dialog initialization now notifies the world selector when it is ready. The While Your Up colony debug action sent occupied terrain cells to its zone designator and assumed the stockpile existed afterward. The action now validates cells, sets priority only on an existing stockpile, and restores the god mode and destruction flags on every exit. The original exception skipped that restoration.
+
+The updated build is deployed to Quicktest. All 70 lab tests and 187 Multiplayer tests passed, including the launcher file-lock regression and the fixture placement, cargo, job suspension, dialog, and colony-debug regressions. Preflight reported zero errors and 40 review items. The next full two-peer run will verify fixture setup and rejoin and collect candidate fingerprints if a combat or movement desync recurs.
 
 ### Desync-41 and repeated resync requests
 
@@ -195,6 +213,10 @@ The production build passed and is deployed to Quicktest. All 163 focused Multip
 The launcher regressions cover matching and missing gameplay results, a failed rejoin check, stale launch tokens, offline failures, and preflight blocking startup. Running the complete offline assembly also exposed a shared test flag left by the presentation fixture. The fixtures now clear the flag around their own tests.
 
 The production build is deployed to Quicktest. All 68 lab tests and 180 Multiplayer tests passed. The Multiplayer loopback fixture passed with local UDP enabled. Preflight reported zero errors and 40 review items. The gameplay audit covered 148 active packages and 209 DLLs and reported 1,215 determinism rows. The live phases still need their first two-peer run. Continue with Defensive Positions and Stargate coverage in the same full suite.
+
+### Native Windows tooling
+
+The Windows batch launchers now call the .NET lab tool for Quicktest, profile preparation, build staging, patch export, and log collection. The native edit stage matched the existing Multiplayer build fingerprint, and `Lab.cmd Build` compiled the pinned client successfully. All 69 lab tests passed with PowerShell directories removed from the test process search path, including the full-run launcher and role-specific save copy regressions.
 
 ### Combat test fixture
 

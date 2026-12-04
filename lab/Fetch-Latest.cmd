@@ -38,7 +38,7 @@ if errorlevel 1 set "result=1"
 
 echo.
 echo   ---------------------------------
-if "%result%"=="0" echo   Ready. Working profiles use the pinned versions in lab.ps1.
+if "%result%"=="0" echo   Ready. Working profiles use the pinned versions in Lab.cmd.
 
 :finish
 if not "%result%"=="0" echo   Update incomplete. See the message above.

@@ -13,11 +13,11 @@ if "%~1"=="" pause
 exit /b %result%
 
 :multiplayer
-pwsh.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0lab.ps1" -Action Test
+call "%~dp0Lab.cmd" Test
 exit /b %errorlevel%
 
 :smoke
-pwsh.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Compare-QuicktestSmoke.ps1"
+call "%~dp0Lab.cmd" smoke
 exit /b %errorlevel%
 
 :quicktest

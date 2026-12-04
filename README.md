@@ -52,9 +52,9 @@ Double-click `Start-HSK-Host+Client.cmd` to open the client on the left and the 
 
 The launcher uses the dedicated `HSK-quicktest` run, with its own saves and logs. Prepare it once using the current overrides.
 
-```powershell
-.\lab\lab.ps1 -Action Build
-.\lab\lab.ps1 -Action Prepare -Profile HSK -Run quicktest
+```cmd
+lab\Lab.cmd Build
+lab\Lab.cmd Prepare -Profile HSK -Run quicktest
 ```
 
 Each launch generates a new colony in Development Mode. Before starting the host, the launcher keeps the newest numbered desync archive for each role and removes older numbered archives from that role's `MpDesyncs` folder. Copy any report you want to keep out of that folder before another run. The server starts paused, ready for manual checks after the client joins. If startup times out, check `.lab/r/HSK-quicktest/Host/Player.log`.
@@ -67,7 +67,7 @@ The Quicktest console stays open during and after startup. Type `kill` and press
 Start-HSK-Host+Client.cmd --test-all
 ```
 
-Prepare Quicktest with the current build first. The launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts two clients with a temporary colony. The host places the test fixtures and replays the complete suite after both players have joined. Quicktest requests a fresh Multiplayer join point, reconnects the client, and repeats the suite with fresh fixtures in that colony.
+Prepare Quicktest with the current build first. The .NET launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts two clients with a temporary colony. The host places the test fixtures and replays the complete suite after both players have joined. Quicktest requests a fresh Multiplayer join point, reconnects the client, and repeats the suite with fresh fixtures in that colony.
 
 The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed. On a desync, Quicktest uses the same single rejoin attempt to continue with fresh test fixtures and keeps the first phase's failed result.
 
@@ -75,7 +75,7 @@ Use the regular launcher for manual sessions. The **Run all desync tests** debug
 
 ## Prepare a fresh workspace
 
-Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab/lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
+Use Windows with Git for Windows and `dotnet.exe` on PATH, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab/Lab.cmd` commands from the repository root.
 
 | Dependency | Pinned version |
 | --- | --- |
@@ -83,10 +83,10 @@ Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK th
 | HSK | [`master` at `501201033c53e758396c10df6e4ec354de327aa5`](https://github.com/HardcoreSK/Hardcore-SK/commit/501201033c53e758396c10df6e4ec354de327aa5) |
 | Multiplayer | [`v0.10.7`](https://github.com/rwmt/Multiplayer/releases/tag/v0.10.7) at `27c0912007e3ce545174cf972919922a671d2191` |
 
-```powershell
-.\lab\lab.ps1 -Action Fetch
-.\lab\lab.ps1 -Action Build
-.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu
+```cmd
+lab\Lab.cmd Fetch
+lab\Lab.cmd Build
+lab\Lab.cmd Prepare -Profile HSK -Run menu
 ```
 
 `Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides to a fresh copy of the pinned source and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
@@ -99,8 +99,8 @@ Each run and role has its own save directory. Use the same run name and role to 
 
 To start a new run with copies of the saves and replays from an earlier run of the same profile, pass `-SavesFromRun` during preparation. Each role gets only its own files.
 
-```powershell
-.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu-next -SavesFromRun menu
+```cmd
+lab\Lab.cmd Prepare -Profile HSK -Run menu-next -SavesFromRun menu
 ```
 
 ## Fetch current upstream sources
@@ -111,7 +111,7 @@ Double-click `lab/Fetch-Latest.cmd` or run `.\lab\Fetch-Latest.cmd --no-pause` f
 
 | Repository path | Purpose |
 | --- | --- |
-| `lab/lab.ps1` | Dependency pins, build and deployment steps, and log collection |
+| `lab/Lab.cmd` and `lab/tools/HskLab/` | Dependency pins, build and profile preparation, Quicktest, and log collection |
 | `lab/overrides/multiplayer/files/Source/` | New C# files and tests copied to the same paths in the pinned Multiplayer source |
 | `lab/overrides/multiplayer/*.patch` | Edits to existing Multiplayer files, applied in filename order before new files are copied |
 | `lab/overrides/hsk/Mods/<mod-folder>/` | File replacements over an installed HSK mod. Match the upstream folder name. |
@@ -119,10 +119,10 @@ Double-click `lab/Fetch-Latest.cmd` or run `.\lab\Fetch-Latest.cmd --no-pause` f
 
 The menu override makes Multiplayer's Harmony prefixes run before RimThemesLite draws the main and pause menus.
 
-```powershell
-.\lab\lab.ps1 -Action Review
-.\lab\lab.ps1 -Action Build
-.\lab\lab.ps1 -Action Prepare -Profile HSK -Run menu-next
+```cmd
+lab\Lab.cmd Review
+lab\Lab.cmd Build
+lab\Lab.cmd Prepare -Profile HSK -Run menu-next
 ```
 
 `Review` applies the overrides, runs `git diff --check`, and prints the diff and the path to the prepared source. `Build` records the pinned commit and a fingerprint of the patches and source files in `.lab/mp-build.json`. `Prepare` checks that the local build matches the current overrides and deploys it automatically for HSK when overrides exist. Rebuild after updating either kind of override.
@@ -131,20 +131,20 @@ Edit new C# files directly under `lab/overrides/multiplayer/files/`. Match the p
 
 For an edit to an existing upstream file, run `Edit` and change the file in the printed source directory. Leave your changes unstaged, then run `ExportPatch` with the printed ID and the next available patch name. Git generates the diff against the source as prepared by `Edit`, including the earlier overrides.
 
-```powershell
-.\lab\lab.ps1 -Action Edit
-.\lab\lab.ps1 -Action ExportPatch -EditId <printed-id> -PatchName 0004-my-fix.patch
+```cmd
+lab\Lab.cmd Edit
+lab\Lab.cmd ExportPatch -EditId PRINTED_ID -PatchName 0028-my-fix.patch
 ```
 
 If the edit adds C# files, place them under `lab/overrides/multiplayer/files/` after exporting the upstream edits. Keep edits to existing files in the generated patch. Run `Review` to inspect the combined result.
 
-Keep changes in tracked scripts or `lab/overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab/lab.ps1`, then review, build, and prepare a fresh run.
+Keep changes in tracked tools or `lab/overrides/`. Use English for Markdown and code comments. Inspect the pinned source when writing a fix, and use the latest checkouts to check how upstream has changed. When upgrading a dependency, update its pins and archive checks in `lab/tools/HskLab/LabCommands.cs`, then review, build, and prepare a fresh run.
 
 ## Run and add regression tests
 
 Double-click `lab/Test-HSK.cmd` or run `.\lab\Test-HSK.cmd --no-pause` from a terminal. It runs the NUnit project under `lab/tests/` without starting RimWorld or requiring a prepared profile. The tests exercise the actual Quicktest launcher with a simulated host and client, check both window profiles, and verify the exit codes from the log check.
 
-Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `lab/tests/`. Put Multiplayer test files under `lab/overrides/multiplayer/files/Source/Tests/` and run them with `.\lab\Test-HSK.cmd multiplayer` after building. This command requires PowerShell 7 on PATH. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
+Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `lab/tests/`. Put Multiplayer test files under `lab/overrides/multiplayer/files/Source/Tests/` and run them with `.\lab\Test-HSK.cmd multiplayer` after building. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
 
 After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quicktest`. It returns `0` after the client connects and loads the game, `1` for a recorded desync, a join mismatch, or a Multiplayer startup patch failure on either peer, and `2` if it cannot verify the connection and load. Run it before another launch replaces the logs.
 
@@ -234,17 +234,17 @@ Use `--all` to include gameplay RNG paths such as the Assorted Tweaks ingredient
 | Solo | The same HSK run with Multiplayer inactive. Start it with `.\Start-HSK.cmd solo menu` to compare a startup failure. |
 | Control | RimWorld, installed DLC, Harmony, Prepatcher, and the official Multiplayer release. Use `-UseBuiltMultiplayer` during preparation to compare the local build. |
 
-```powershell
-.\lab\lab.ps1 -Action Prepare -Profile Control -Run smoke
-.\lab\lab.ps1 -Action Start -Profile Control -Run smoke -Role Host
+```cmd
+lab\Lab.cmd Prepare -Profile Control -Run smoke
+lab\Lab.cmd Start -Profile Control -Run smoke -Role Host
 ```
 
 For a manual co-op check, first verify that the main menu shows **Multiplayer** and the pause menu shows **Host**. Join the same colony from a second client and issue an order from each side. Then check equipment and ammunition, combat, saving, and reconnecting. Add caravans and a second settlement once the one-settlement scenario works.
 
 For a startup failure or missing menu, inspect the run's `manifest.json`, `Host/Config/ModsConfig.xml`, and `Host/Player.log`. Check for the `Multiplayer version` log line and compare the Solo or Control log when available. The manifest records the prepared load order and the deployed Multiplayer DLL hash. Compare the host and client copies of `Config/ModsConfig.xml` to check their current load order. For a desync, note the last action and collect logs before restarting either client.
 
-```powershell
-.\lab\lab.ps1 -Action Collect -Profile HSK -Run menu
+```cmd
+lab\Lab.cmd Collect -Profile HSK -Run menu
 ```
 
 The command prints the report directory. It contains the manifest, available player logs and mod lists, and the latest available desync report, replay, and save for each role.
