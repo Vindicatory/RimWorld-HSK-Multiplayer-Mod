@@ -1,0 +1,25 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index 90e896f..b975d2c 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -89,6 +89,7 @@ namespace Multiplayer.Client
+             {
+                 MultiplayerData.CollectDefInfos();
+                 HskCombatExtendedSync.Register();
++                HskDefensivePositionsSync.Register();
+                 Sync.PostInitHandlers();
+             }, "Loading"); // Right before the events from HandleCommandLine
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index e9dda7c..3f315ae 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -38,6 +38,8 @@
+       <Compile Include="../Client/Patches/HskRecordedDesyncFixes.cs" Link="HskRecordedDesyncFixes.cs" />
+       <Compile Include="../Client/Patches/HskWreckSalvagePatch.cs" Link="HskWreckSalvagePatch.cs" />
+       <Compile Include="../Client/Patches/HskJoinConfigPolicy.cs" Link="HskJoinConfigPolicy.cs" />
++      <Compile Include="../Client/Patches/HskModCommandResolver.cs" Link="HskModCommandResolver.cs" />
++      <Compile Include="../Client/Patches/HskStargateTransfer.cs" Link="HskStargateTransfer.cs" />
+     </ItemGroup>
+ 
+ </Project>

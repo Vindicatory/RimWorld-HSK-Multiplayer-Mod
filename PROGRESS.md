@@ -83,6 +83,13 @@ The pinned Multiplayer build sequences commands on the server while every peer r
 - Compare read-only simulation fingerprints at join points, after load, and during play. Start with object ownership, container contents, active jobs, turret state, and shared ID counters. Compare the full RNG state. The current opinion primarily compares RNG draw counters and optional stack trace hashes, so differences can stay hidden until they alter gameplay. Include the command identity and per-peer outcome when a synchronized command throws. Run the same command trace twice from one save with different presentation conditions and with a save-and-reconnect boundary.
 - Use host-resolved outcomes for features that depend on local files or other non-shared inputs, such as Stargate transfers. Keep checkpoint recovery separate from prevention. A rejoin reloads a checkpoint and replays the command history, so the same simulation difference can repeat. Test a recovery policy only after state comparisons can validate the checkpoint and replay.
 
+## Stargate and Defensive Positions
+
+- Defensive Positions ships a hard-coded comparison against an old Multiplayer API version. The lab uses the active API to register its five legacy commands, the saved slot selector, and the three original workers. Verify changing and clearing positions, squad edits, and repeated recall after reconnecting from both peers.
+- Core SK Stargate uses synchronized controls in multiplayer. A send moves existing occupants into save-backed transit, and another charged gate of the same faction can recall them within the same session. Recall keeps occupants in transit when placement fails. Each successful transfer uses one charge. The cross-save file path remains available in single-player. Test staged and in-transit occupants across a save and reconnect, then repeat the wreck scenario.
+- RocketMan remains excluded. Beyond Soyuz's camera-dependent pawn ticks, the pinned Cosmodrome assembly includes live-stat and reachability caches. The catalog audit now covers RocketMan's supplemental plugin DLLs and the optional HSK packages that the active profile scan omits.
+- The updated Quicktest build passed 67 focused Multiplayer tests and 14 lab audit tests without launching RimWorld. The catalog found all 32 optional packages, the excluded RocketMan package, and two active packages with supplemental DLLs. It scanned 45 candidate DLLs in total. Preflight reported zero errors on the deployed profile.
+
 ## Next work
 
 1. Review high-priority audit rows across the active profile, starting with short visual and audio paths that depend on local state. Follow calls that also affect gameplay before approving any RNG isolation.

@@ -20,9 +20,9 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 
 | Package | Package ID | Status | Quicktest | Evidence |
 | --- | --- | --- | --- | --- |
-| Core SK | `skyarkhangel.hsk` | 🔴 Unstable | Enabled | Wreck salvage fix awaits replay of Desync-23. Stargate still has local file-backed gameplay commands. [Findings](PROGRESS.md#latest-desync-evidence) |
-| Defensive Positions | `unlimitedhugs.defensivepositions` | 🔴 Unstable | Enabled | The installed Multiplayer compatibility layer reported an MP API version mismatch at startup on both peers. |
-| RocketMan - Performance Mod | `krkr.rocketman` | 🔴 Unstable | Excluded | Soyuz bases pawn tick frequency on the local camera. [Profile notes](README.md#diagnose-and-verify-a-run) |
+| RocketMan - Performance Mod | `krkr.rocketman` | 🔴 Unstable | Excluded | Soyuz bases pawn tick frequency on the local camera. Cosmodrome also caches mutable stats and reachability. The catalog audit includes its plugin DLLs. [Profile notes](README.md#diagnose-and-verify-a-run) |
+| Core SK | `skyarkhangel.hsk` | 🟠 Fix awaiting retest | Enabled | Stargate controls now use synced commands and save-backed transit within the session. Verify a transfer after reconnecting and repeat the Desync-23 wreck scenario. [Findings](PROGRESS.md#stargate-and-defensive-positions) |
+| Defensive Positions | `unlimitedhugs.defensivepositions` | 🟠 Fix awaiting retest | Enabled | The lab replaces the legacy API version gate and registers the position and squad commands. Test saving, recalling, and clearing positions from both peers. [Findings](PROGRESS.md#stargate-and-defensive-positions) |
 | AssortedTweaks | `thelonetec.assortedtweaks` | 🟠 Fix awaiting retest | Enabled | The multiplayer guard for the spawn-time ingredient rewrite covers Desync-18. Repeat the food-loot scenario. [Findings](PROGRESS.md#latest-desync-evidence) |
 | Misc. Robots | `haplo.miscellaneous.robots` | 🟠 Fix awaiting retest | Enabled | Battery and missing-robot visual effects now use isolated RNG. Verify the robot lifecycle in co-op. [Audit notes](README.md#audit-random-calls-in-mod-dlls) |
 | Pick Up And Haul | `mehni.pickupandhaul` | 🟠 Fix awaiting retest | Enabled | The unload job now gets an ID only when needed. Repeat ordered jobs from each peer. [Findings](PROGRESS.md#latest-desync-evidence) |

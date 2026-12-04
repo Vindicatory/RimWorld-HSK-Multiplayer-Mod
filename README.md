@@ -28,9 +28,9 @@ The [full compatibility table](MOD-COMPATIBILITY.md) covers **181 packages**, in
 
 | Status | Packages | Meaning |
 | --- | ---: | --- |
-| 🔴 **Unstable** | 3 | Known compatibility issue or documented simulation risk. |
+| 🔴 **Unstable** | 1 | Known compatibility issue or documented simulation risk. |
 | ⚪ **Unknown** | 171 | Feature-level co-op verification pending. |
-| 🟠 **Fix awaiting retest** | 5 | Targeted fix available. Repeat the affected scenario with both peers. |
+| 🟠 **Fix awaiting retest** | 7 | Targeted fix available. Repeat the affected scenario with both peers. |
 | 🟡 **Partially verified** | 2 | A specific two-peer scenario passed. |
 | 🟢 **Stable** | 0 | Relevant scenarios passed in repeated sessions, including save and reconnect where applicable. |
 
@@ -154,11 +154,14 @@ From the repository root, run the audit against the prepared Quicktest profile o
 .\lab\Audit-Rng.cmd
 .\lab\Audit-Rng.cmd ".lab\r\HSK-menu"
 .\lab\Audit-Rng.cmd ".lab\r\HSK-quicktest" --all
+.\lab\Audit-Rng.cmd ".lab\r\HSK-quicktest" --catalog
 .\lab\Audit-CoreSK-Rng.cmd > .lab\core-sk-rng-audit.tsv
 .\lab\Audit-Rng.cmd "C:\path\to\AnotherMod.dll" --all
 ```
 
 A profile audit saves `rng-audit.tsv` and `determinism-audit.tsv` in the prepared run directory. It reads the host's active package IDs and follows the selected version and conditional folders in `LoadFolders.xml`. It scans deployed managed IL and follows statically resolved calls across the included assemblies. A single-DLL audit prints RNG results to standard output. The RNG report defaults to visual and audio candidates. Add `--all` to include gameplay RNG. The profile's determinism report checks all active mod assemblies with either flag.
+
+Use `--catalog` to scan the optional and excluded packages in the HSK checkout recorded in the run manifest. This mode also checks supplemental DLLs under `Plugins` and `AssembliesCompat`, including RocketMan's Soyuz and the bundled CE bridge. It writes `catalog-audit.tsv`, `catalog-rng-audit.tsv`, and `catalog-determinism-audit.tsv` beside the active profile reports. Catalog packages are analyzed separately and remain inactive. A package with zero DLLs remains visible in the inventory.
 
 The profile report puts paths with local conditions, short call chains, and no visible RNG scope first. Use the package, assembly, and call chain to locate the code. The `Push/Pop on path` column reports the presence of both calls in a method along the path. Verify the scope on all exits before relying on it. The scanner follows declared call targets. Harmony patches applied at runtime, reflective dispatch, and virtual overrides can require separate inspection. Review each candidate for changes to simulation state.
 

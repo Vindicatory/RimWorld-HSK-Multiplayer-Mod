@@ -5,9 +5,10 @@ bool profile = args.Length > 0 && args[0] == "--profile";
 int pathIndex = profile ? 1 : 0;
 bool includeOtherMethods = args.Length == pathIndex + 2 && args[^1] == "--all";
 bool preflight = profile && args.Length == pathIndex + 2 && args[^1] == "--preflight";
-if (args.Length != pathIndex + 1 && !includeOtherMethods && !preflight)
+bool catalog = profile && args.Length == pathIndex + 2 && args[^1] == "--catalog";
+if (args.Length != pathIndex + 1 && !includeOtherMethods && !preflight && !catalog)
 {
-    Console.Error.WriteLine("Usage: RngAudit <assembly.dll> [--all] or RngAudit --profile <run-path> [--all | --preflight]");
+    Console.Error.WriteLine("Usage: RngAudit <assembly.dll> [--all] or RngAudit --profile <run-path> [--all | --preflight | --catalog]");
     return 2;
 }
 
@@ -17,7 +18,10 @@ try
     {
         if (preflight)
             return ProfileAudit.WritePreflight(args[pathIndex], Console.Error) ? 0 : 1;
-        ProfileAudit.WriteReport(args[pathIndex], includeOtherMethods, Console.Error);
+        if (catalog)
+            ProfileAudit.WriteCatalog(args[pathIndex], Console.Error);
+        else
+            ProfileAudit.WriteReport(args[pathIndex], includeOtherMethods, Console.Error);
         return 0;
     }
 
