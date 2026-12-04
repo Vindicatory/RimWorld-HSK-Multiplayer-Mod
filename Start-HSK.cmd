@@ -36,7 +36,14 @@ if exist "%log%" (
     if errorlevel 1 exit /b 1
 )
 
+if /i "%~3"=="--quicktest-host" goto quicktest
+if /i "%~3"=="--quicktest-client" goto quicktest
+
 start "" /D "%game%" "%game%\RimWorldWin64.exe" "-savedatafolder=%data:\=/%" "-username=Lab%role%" -logFile "%log%" -screen-fullscreen 0 -screen-width 1120 -screen-height 720 %launchArgs%
+exit /b %errorlevel%
+
+:quicktest
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "%~dp0lab\Start-QuicktestGame.ps1" -GameDirectory "%game%" -DataDirectory "%data%" -Role "%role%"
 exit /b %errorlevel%
 
 :missing

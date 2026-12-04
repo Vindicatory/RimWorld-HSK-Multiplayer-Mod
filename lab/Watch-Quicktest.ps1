@@ -29,12 +29,44 @@ function Invoke-QuicktestCommand([string]$Command) {
     }
 }
 
+function Update-QuicktestWindows([string]$Run, [string]$Token, [hashtable]$Layout) {
+    try {
+        if (-not ('HskLab.QuicktestWindows' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'QuicktestWindows.cs') -ErrorAction Stop
+        }
+
+        foreach ($role in 'Host', 'Client') {
+            if ($Layout.Placed.ContainsKey($role)) { continue }
+            if (-not $Layout.Processes.ContainsKey($role)) {
+                $record = Get-Content -LiteralPath (Join-Path $Run "$role/Quicktest-Window.pid") -Raw -ErrorAction SilentlyContinue
+                $identity = [HskLab.QuicktestWindows]::ReadIdentity($record, $Token)
+                if (-not $identity) { continue }
+                $Layout.Processes[$role] = $identity
+            }
+
+            $identity = $Layout.Processes[$role]
+            $game = Get-Process -Id $identity.Id -ErrorAction SilentlyContinue
+            if ($game -and $game.ProcessName -eq 'RimWorldWin64') {
+                try { $started = $game.StartTime.ToUniversalTime().Ticks } catch { continue }
+                if ($started -eq $identity.StartTicks -and [HskLab.QuicktestWindows]::Position($game.Id, ($role -eq 'Host'))) {
+                    $Layout.Placed[$role] = $true
+                }
+            }
+        }
+    } catch {
+        Write-Warning "Could not arrange the Quicktest windows. $($_.Exception.Message)"
+        $Layout.Disabled = $true
+    }
+}
+
 function Watch-Quicktest {
     $run = $env:HSK_LAB_QUICKTEST_RUN
     $token = $env:HSK_LAB_TEST_TOKEN
     $readyPath = Join-Path $run 'Quicktest-Ready.txt'
     $logPath = Join-Path $run 'Host/Player.log'
+    $clientLogPath = Join-Path $run 'Client/Player.log'
     $hostTokenPattern = [regex]::Escape("-hsk-lab-autohost=$token") + '(?:\s|$)'
+    $clientTokenPattern = [regex]::Escape("-hsk-lab-autojoin=$token") + '(?:\s|$)'
     $interactive = -not $NoPause -and -not [Console]::IsInputRedirected
     if ($interactive) {
         Write-Host 'Type kill and press Enter to stop all RimWorld processes and close this console.'
@@ -47,6 +79,10 @@ function Watch-Quicktest {
     $reportedTimeout = $false
     $lastCheck = -1000
     $clock = [Diagnostics.Stopwatch]::StartNew()
+    $layout = @{ Processes = @{}; Placed = @{}; Disabled = [bool]$LaunchFailed }
+    $lastWindowCheck = -1000
+    $layoutDeadline = 240000
+    $clientLoaded = $false
 
     while ($true) {
         if ($interactive) {
@@ -85,14 +121,37 @@ function Watch-Quicktest {
 
         if ($status -ne 'waiting' -and $status -ne $printedStatus) {
             switch ($status) {
-                'ready' { Write-Host 'Host is ready. The client will join when its menu loads.' }
+                'ready' {
+                    Write-Host 'Host is ready. The client will join when its menu loads.'
+                    $layout.Placed.Clear()
+                    $readyLayoutDeadline = $clock.ElapsedMilliseconds + 30000
+                    $layoutDeadline = if ($interactive) { [Math]::Max($layoutDeadline, $readyLayoutDeadline) } else { $readyLayoutDeadline }
+                    $lastWindowCheck = -1000
+                }
                 'failed' { Write-Host "Quicktest startup failed. Host log: $logPath" }
             }
             $printedStatus = $status
-            if (-not $interactive) {
-                if ($status -eq 'ready') { return 0 }
-                return 1
+        }
+
+        if ($status -ne 'failed' -and -not $layout.Disabled -and -not ($clientLoaded -and $layout.Placed.Count -eq 2) -and
+            $clock.ElapsedMilliseconds -lt $layoutDeadline -and $clock.ElapsedMilliseconds - $lastWindowCheck -ge 1000) {
+            $lastWindowCheck = $clock.ElapsedMilliseconds
+            if ($status -eq 'ready' -and -not $clientLoaded -and $layout.Processes.ContainsKey('Client')) {
+                $clientLog = Get-Content -LiteralPath $clientLogPath -Raw -ErrorAction SilentlyContinue
+                if ($clientLog -and $clientLog -match $clientTokenPattern -and $clientLog -match '(?m)^Game loaded\r?$') {
+                    # RimWorld can reapply its display preferences when entering the colony.
+                    $clientLoaded = $true
+                    $layout.Placed.Remove('Client')
+                }
             }
+            Update-QuicktestWindows $run $token $layout
+        }
+
+        if (-not $interactive -and $status -eq 'failed') { return 1 }
+        if (-not $interactive -and $status -eq 'ready' -and
+            ($layout.Disabled -or $layout.Processes.Count -eq 0 -or
+             ($clientLoaded -and $layout.Placed.Count -eq 2) -or $clock.ElapsedMilliseconds -ge $layoutDeadline)) {
+            return 0
         }
 
         Start-Sleep -Milliseconds 150

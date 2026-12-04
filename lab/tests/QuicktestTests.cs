@@ -24,6 +24,7 @@ public class QuicktestTests
         Directory.CreateDirectory(Path.Combine(sandbox, "lab"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-HSK-Host+Client.cmd"), Path.Combine(sandbox, "Start-HSK-Host+Client.cmd"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "lab", "Watch-Quicktest.ps1"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "QuicktestWindows.cs"), Path.Combine(sandbox, "lab", "QuicktestWindows.cs"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "lab", "Test-HSK.cmd"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Compare-QuicktestSmoke.ps1"), Path.Combine(sandbox, "lab", "Compare-QuicktestSmoke.ps1"));
     }
@@ -61,6 +62,39 @@ public class QuicktestTests
 
         var hostPrefs = XElement.Load(Path.Combine(run, "Host", "Config", "Prefs.xml"));
         Assert.That((string?)hostPrefs.Element("devMode"), Is.EqualTo("True"));
+    }
+
+    [TestCase("Host", "-hsk-lab-autohost=123-45-6")]
+    [TestCase("Client", "-hsk-lab-autojoin=123-45-6")]
+    public async Task QuicktestStartRecordsTheProcessItLaunchedForTheRequestedRole(string role, string tokenArgument)
+    {
+        PrepareProfile("Server started.");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-QuicktestGame.ps1"), Path.Combine(sandbox, "lab", "Start-QuicktestGame.ps1"));
+        WriteFixture("start-fixture.ps1", @"
+param([string]$Role)
+$env:HSK_LAB_TEST_TOKEN = '123-45-6'
+function Start-Process {
+    param([string]$FilePath, [string]$WorkingDirectory, [string[]]$ArgumentList, [switch]$PassThru)
+    if (-not $PassThru -or (Split-Path $FilePath -Leaf) -ne 'RimWorldWin64.exe') { throw 'Unexpected process launch' }
+    Set-Content -LiteralPath (Join-Path $PSScriptRoot 'args.txt') -Value $ArgumentList
+    [pscustomobject]@{ Id = 4824; StartTime = [datetime]::new(638996823234599224, [DateTimeKind]::Utc) }
+}
+$run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
+& (Join-Path $PSScriptRoot 'lab/Start-QuicktestGame.ps1') -GameDirectory (Join-Path $run 'game') -DataDirectory (Join-Path $run $Role) -Role $Role
+");
+
+        var result = await RunBatch($"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File start-fixture.ps1 -Role {role}");
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+        var identity = HskLab.QuicktestWindows.ReadIdentity(File.ReadAllText(Path.Combine(run, role, "Quicktest-Window.pid")), "123-45-6");
+        Assert.That(identity, Is.Not.Null);
+        Assert.That(identity!.Id, Is.EqualTo(4824));
+        Assert.That(identity.StartTicks, Is.EqualTo(638996823234599224));
+        var arguments = File.ReadAllLines(Path.Combine(sandbox, "args.txt"));
+        Assert.That(arguments, Does.Contain(tokenArgument).And.Contain($"-username=Lab{role}"));
+        Assert.That(arguments, Does.Contain($"\"-savedatafolder={Path.Combine(run, role).Replace('\\', '/')}\""));
+        Assert.That(arguments, Does.Contain($"\"{Path.Combine(run, role, "Player.log")}\""));
+        Assert.That(arguments.Contains("-quicktest"), Is.EqualTo(role == "Host"));
     }
 
     [Test]
