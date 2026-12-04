@@ -191,6 +191,8 @@ public class QuicktestTests
     [TestCase(Connected, 2, "no completed world load")]
     [TestCase(Connected + "\n" + Loaded, 0, "no recorded desyncs")]
     [TestCase(Connected + "\n" + Loaded + "\n" + Desynced, 1, Desynced)]
+    [TestCase(Connected + "\n" + Loaded + "\nMultiplayer: Mod mismatch window open (Configs match: False)", 1, "join mismatch")]
+    [TestCase(Connected + "\n" + Loaded + "\nFAIL: Multiplayer.Client.Patches.HskWreckSalvagePatch", 1, "startup patch failed")]
     public async Task ChecksQuicktestClientLog(string? logContents, int expectedCode, string expectedOutput)
     {
         if (logContents is not null)
@@ -203,6 +205,20 @@ public class QuicktestTests
 
         Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
         Assert.That(result.Output, Does.Contain(expectedOutput));
+    }
+
+    [Test]
+    public async Task ChecksHostPatchFailuresEvenWhenTheClientLoadedTheGame()
+    {
+        foreach (var role in new[] { "Host", "Client" })
+            Directory.CreateDirectory(Path.Combine(run, role));
+        File.WriteAllLines(Path.Combine(run, "Host", "Player.log"), new[] { "FAIL: Multiplayer.Client.Patches.HskWreckSalvagePatch" });
+        File.WriteAllLines(Path.Combine(run, "Client", "Player.log"), new[] { Connected, Loaded });
+
+        var result = await RunBatch(@"lab\Test-HSK.cmd quicktest");
+
+        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
+        Assert.That(result.Output, Does.Contain("startup patch failed").And.Contain(@"Host\Player.log"));
     }
 
     private void PrepareProfile(string hostOutcome)

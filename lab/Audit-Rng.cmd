@@ -6,11 +6,13 @@ if not defined source set "source=%~dp0..\.lab\r\HSK-quicktest"
 for %%I in ("%source%") do set "source=%%~fI"
 set "scope="
 if /i "%~2"=="--all" set "scope=--all"
+if /i "%~2"=="--preflight" set "scope=--preflight"
 if not "%~2"=="" if not defined scope goto usage
 if not "%~3"=="" goto usage
 
 set "mode="
 if exist "%source%\Host\Config\ModsConfig.xml" set "mode=--profile"
+if not defined mode if "%scope%"=="--preflight" goto usage
 if not defined mode if /i not "%source:~-4%"==".dll" (
     >&2 echo Profile not found: "%source%". Prepare Quicktest or pass a prepared run directory.
     exit /b 2
@@ -26,5 +28,5 @@ dotnet "%~dp0tools\RngAudit\bin\Release\net6.0\RngAudit.dll" %mode% "%source%" %
 exit /b %errorlevel%
 
 :usage
->&2 echo Usage: Audit-Rng.cmd [prepared run directory ^| assembly.dll] [--all]
+>&2 echo Usage: Audit-Rng.cmd [prepared run directory ^| assembly.dll] [--all ^| --preflight]
 exit /b 2

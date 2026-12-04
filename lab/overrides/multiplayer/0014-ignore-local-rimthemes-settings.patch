@@ -1,0 +1,36 @@
+diff --git a/Source/Client/Networking/JoinData.cs b/Source/Client/Networking/JoinData.cs
+index 5f3ddce..c07f407 100644
+--- a/Source/Client/Networking/JoinData.cs
++++ b/Source/Client/Networking/JoinData.cs
+@@ -111,7 +111,8 @@ namespace Multiplayer.Client
+                     var fileName = data.ReadString();
+                     var contents = data.ReadString(MaxConfigContentLen);
+ 
+-                    remoteInfo.remoteModConfigs.Add(new ModConfig(modId, fileName, contents));
++                    if (!Patches.HskJoinConfigPolicy.IsLocalAppearance(modId))
++                        remoteInfo.remoteModConfigs.Add(new ModConfig(modId, fileName, contents));
+                     //remoteInfo.remoteModConfigs[trimmedPath] = remoteInfo.remoteModConfigs[trimmedPath].Insert(0, "a"); // for testing
+                 }
+             }
+@@ -157,7 +158,7 @@ namespace Multiplayer.Client
+ 
+             foreach (var modId in modIds)
+             {
+-                if (ignoredConfigsModIds.Contains(modId)) continue;
++                if (ignoredConfigsModIds.Contains(modId) || Patches.HskJoinConfigPolicy.IsLocalAppearance(modId)) continue;
+ 
+                 var mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageIdPlayerFacing.ToLowerInvariant() == modId);
+                 if (mod == null) continue;
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index e16e4ed..e9dda7c 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -36,6 +36,8 @@
+       <Compile Include="../Client/Patches/HskPickUpAndHaulJobAllocationPatch.cs" Link="HskPickUpAndHaulJobAllocationPatch.cs" />
+       <Compile Include="../Client/Patches/HskCeCommandRegistration.cs" Link="HskCeCommandRegistration.cs" />
+       <Compile Include="../Client/Patches/HskRecordedDesyncFixes.cs" Link="HskRecordedDesyncFixes.cs" />
++      <Compile Include="../Client/Patches/HskWreckSalvagePatch.cs" Link="HskWreckSalvagePatch.cs" />
++      <Compile Include="../Client/Patches/HskJoinConfigPolicy.cs" Link="HskJoinConfigPolicy.cs" />
+     </ItemGroup>
+ 
+ </Project>

@@ -30,12 +30,15 @@ The profile audit now follows dialog draw callbacks to saved-field writes and di
 
 The updated Quicktest build passed 49 focused Multiplayer tests and six determinism audit tests without launching RimWorld. The new profile scan reported 161 rows with evidence of saved-state writes or clears across 148 active packages. Verify the registered CE commands and the client-side loadout actions in the next manual session.
 
+The next manual run registered 51 CE commands and five workers on both peers. The player switched the turret fire mode without a desync.
+
 ## Latest desync evidence
 
 Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
 
 | Report | First differing tick | Observation |
 | --- | ---: | --- |
+| Desync-23 | 1101 | Both peers replayed `Deconstruct#113` on `ShipWreckLanded#16129`. The host had faction 36 for the wreck and the client had no faction, with god mode off on both peers. The client failed the first deconstruction condition and looked for a different job before any loot spawned. The old salvage patch failed to install on both peers because the pinned `Building.DeconstructibleBy` returns `bool`. The patch now binds that signature, and its regression test installs the production Harmony patch. |
 | Desync-21 | 2369 | Pawn 482 received `Deconstruct` for `ShipWreckLanded#23844` on both peers. The first job condition, `Building.DeconstructibleBy`, passed on the host and failed on the client. The archive lacks faction and god-mode values. Multiplayer now allows the two unclaimable HSK wreck defs to be salvaged when their def permits deconstruction. New traces record faction and god mode on building job orders. |
 | Desync-22 | 5057 | Both peers fired the same KPV shot with matching RNG and turret state. On tick 5058 the host had 21 cooldown ticks and the client had zero. The client fired again six ticks after the shared shot. The player confirmed changing fire mode on the client. With the command bridge failing at startup on both peers, that action could change the client's burst length alone. The archive lacks the verb's shot counter. |
 | Desync-17 | 2192 | Both peers entered the ordered job with the same RNG state. The client ended the new job in `CheckCurrentToilEndOrFail` and ran a new job search. Pick Up And Haul spent an ID before checking whether unloading was needed. The archive lacks the job definition and the end condition that fired. |
@@ -47,7 +50,9 @@ The CE build tags its turret controls with a CE-specific attribute. Multiplayer 
 
 The default profile audit omitted the Assorted Tweaks branch because it is gameplay code. A focused `--all` scan reports the Unity RNG call. The profile audit also contained CE target-search paths, but the missing command registration was visible only after comparing forced target state on both peers.
 
-The client log still reports a config mismatch with matching game version, mod list, and files. Earlier comparison found a client-only RimThemesLite config with menu particle and video settings. Dubs Mint Minimap and Multiplayer's own settings are excluded from the join comparison. No link to the reported simulation failures has been confirmed.
+The December 4 join warning showed matching game version, mod list, and file hashes. The remaining config difference was a client-only RimThemesLite settings file. Its saved settings cover presentation. Multiplayer now excludes that package from join config export and comparison, including when an older host sends the file. Other configs stay subject to the existing checks. The Quicktest log check reports both join mismatches and Multiplayer Harmony startup failures.
+
+The join and salvage fixes are deployed to Quicktest. The production build passed, along with 55 focused Multiplayer tests and eight Quicktest log checks. The archive establishes the faction difference at command replay. To trace its origin, compare building factions and container contents at world snapshot creation, immediately after loading, and before designation. Review landed and airborne HSK wrecks together. `ShipWreckFlying.SpawnSetup` rerolls its landing timer and recreates its landing object even when reloading, which warrants a separate save-and-reconnect regression.
 
 The ordered-job compatibility fixes bypass Performance Optimizer's `IsForbidden` cache in multiplayer and defer Pick Up And Haul's unload job allocation until the job is needed for a reservation or queue action. The cache can disagree between peers, and it was active on the recorded job-check path. The original archive cannot establish whether a stale forbidden result caused that specific job to end. Future Quicktest archives include the ordered job, its targets, and each evaluated end condition with its result.
 
@@ -66,6 +71,17 @@ The ordered-job compatibility fixes bypass Performance Optimizer's `IsForbidden`
 | Desync-10 | 19225 | Both peers accepted the same ordered job. The client then searched for a new job and Pick Up And Haul created an unload job. Find the first difference in job termination. |
 | Desync-11 | 22866 | The client searched for a target for `Turret_KPV39120`. The host trace showed the turret-top update at that point. |
 | Desync-12 | 24406 | The same turret fired a projectile on the client while the host trace showed the turret-top update. Both turret reports started with matching RNG state at the first differing traced call. |
+
+## Multiplayer network model review
+
+The pinned Multiplayer build sequences commands on the server while every peer runs the game simulation. Direct connections deliver commands in reliable order, and a server tick boundary carries a cumulative command count. Preserve this model for co-op. The recorded turret, loot, and wreck reports point to different simulation outcomes on peers that received the same commands or to gameplay changes that bypassed command registration.
+
+- The join handshake now compares the ordered runtime command registry, serialization workers and hooks, and indexed types used by serialization. It also rejects startup patch failures and missing required CE commands or workers, even when both peers lack the same registration. This uses protocol `4901` and requires the same lab build on each peer.
+- The regression reproduced different command order with the same packet order and different frame batching. On the old dispatcher, two of three tests failed. The shared dispatcher now waits until `Timer < tickUntil` before executing a batch and preserves world-before-map order and FIFO order within each queue. It still yields and resumes a sealed batch for long events. The recorded HSK desyncs have no established link to this bug.
+- `Audit-Rng.cmd <run> --preflight` checks host and client load order, duplicate and missing packages, manifest hashes, selected Harmony and CE binding signatures, duplicate managed assembly identities, unresolved assembly references, and config parity. It complements the existing RNG, cache, shared ID, and command audits. The metadata pass cannot determine which dynamically registered workers actually ran, which the handshake checks at runtime.
+- Deployed the new build to the existing Quicktest profile. The production build, 64 focused Multiplayer tests, and 13 lab audit tests passed. Preflight found zero errors and 39 review rows across 148 packages and 209 DLLs. The full scan reported 969 determinism findings, including registration evidence. The upstream localhost socket fixture timed out at the connection stage with both the old and new builds. In-game handshake and rejoin verification remain pending.
+- Compare read-only simulation fingerprints at join points, after load, and during play. Start with object ownership, container contents, active jobs, turret state, and shared ID counters. Compare the full RNG state. The current opinion primarily compares RNG draw counters and optional stack trace hashes, so differences can stay hidden until they alter gameplay. Include the command identity and per-peer outcome when a synchronized command throws. Run the same command trace twice from one save with different presentation conditions and with a save-and-reconnect boundary.
+- Use host-resolved outcomes for features that depend on local files or other non-shared inputs, such as Stargate transfers. Keep checkpoint recovery separate from prevention. A rejoin reloads a checkpoint and replays the command history, so the same simulation difference can repeat. Test a recovery policy only after state comparisons can validate the checkpoint and replay.
 
 ## Next work
 

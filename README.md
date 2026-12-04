@@ -22,6 +22,18 @@ Quicktest launches both clients, joins, and has stayed in sync long enough for m
 
 Percentages mark verified milestones. Move the highlight forward when the next milestone passes on the [pinned versions](#prepare-a-fresh-workspace).
 
+## Mod compatibility
+
+The [full compatibility table](MOD-COMPATIBILITY.md) covers **181 packages**, including **148** enabled in Quicktest, RocketMan, which the profile excludes, and **32** optional HSK packages. Each recorded issue or fix has a short note with the evidence or the scenario to retest.
+
+| Status | Packages | Meaning |
+| --- | ---: | --- |
+| 🔴 **Unstable** | 3 | Known compatibility issue or documented simulation risk. |
+| ⚪ **Unknown** | 171 | Feature-level co-op verification pending. |
+| 🟠 **Fix awaiting retest** | 5 | Targeted fix available. Repeat the affected scenario with both peers. |
+| 🟡 **Partially verified** | 2 | A specific two-peer scenario passed. |
+| 🟢 **Stable** | 0 | Relevant scenarios passed in repeated sessions, including save and reconnect where applicable. |
+
 ## Quick start
 
 If the `HSK-menu` run is already prepared, double-click `Start-HSK.cmd` or run these commands from the repository root.
@@ -122,7 +134,17 @@ Double-click `lab/Test-HSK.cmd` or run `.\lab\Test-HSK.cmd --no-pause` from a te
 
 Add an automated regression test with every fix. Make it fail on the old behavior and pass with the fix. Put lab tests in `lab/tests/`. Put Multiplayer test files under `lab/overrides/multiplayer/files/Source/Tests/` and run them with `.\lab\Test-HSK.cmd multiplayer` after building. This command requires PowerShell 7 on PATH. When a desync depends on game simulation, capture the smallest reproducible scenario and document the in-game steps alongside the automated assertions.
 
-After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quicktest`. It checks the latest client `Player.log`. The command returns `0` if the client connected and loaded the game with no recorded desync, `1` if it finds a desync, or `2` if it cannot verify the connection and load. Run it before another launch replaces the log. The log check covers actions performed during the manual session.
+After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quicktest`. It returns `0` after the client connects and loads the game, `1` for a recorded desync, a join mismatch, or a Multiplayer startup patch failure on either peer, and `2` if it cannot verify the connection and load. Run it before another launch replaces the logs.
+
+The lab build uses protocol `4901` for its registry handshake. Use the same build on every peer. A registration mismatch stops the join before the world transfer. Each peer's `Player.log` records the command and serializer hashes and whether required compatibility registrations succeeded.
+
+## Check a prepared profile before launching
+
+```cmd
+.\lab\Audit-Rng.cmd ".lab\r\HSK-quicktest" --preflight
+```
+
+Preflight reads XML and managed assembly metadata without starting RimWorld. It records `preflight.tsv` beside the run manifest. An error returns exit code `1` and covers mismatched load order, missing or duplicate packages, changed prepared binaries, and known Harmony or CE method signatures. Review rows identify differences in mod configs, duplicate assembly identities, and references that were absent from the profile scan. Some assemblies are loaded by Unity or by mods at runtime. Run the RNG and determinism audit below to find gameplay paths involving RNG, caches, IDs, and unsynchronized UI writes.
 
 ## Audit random calls in mod DLLs
 

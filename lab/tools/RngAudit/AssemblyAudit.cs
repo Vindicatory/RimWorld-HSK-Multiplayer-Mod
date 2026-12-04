@@ -258,6 +258,30 @@ public static partial class AssemblyAudit
         new(assembly, TypeName(metadata, method.GetDeclaringType()), metadata.GetString(method.Name),
             FormatSignature(method.DecodeSignature(SignatureNames.Unscoped, null)));
 
+    internal static bool HasMethod(string path, string typeName, string name, string returnType, params string[] parameters)
+    {
+        using var stream = File.OpenRead(path);
+        using var pe = new PEReader(stream);
+        if (!pe.HasMetadata)
+            return false;
+        var metadata = pe.GetMetadataReader();
+        foreach (var handle in metadata.TypeDefinitions)
+        {
+            if (TypeName(metadata, handle) != typeName)
+                continue;
+            foreach (var methodHandle in metadata.GetTypeDefinition(handle).GetMethods())
+            {
+                var method = metadata.GetMethodDefinition(methodHandle);
+                if (metadata.GetString(method.Name) != name)
+                    continue;
+                var signature = method.DecodeSignature(SignatureNames.Unscoped, null);
+                if (signature.ReturnType == returnType && signature.ParameterTypes.SequenceEqual(parameters))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     private static string FormatSignature(MethodSignature<string> signature) =>
         $"{signature.Header.RawValue}:{signature.GenericParameterCount}:{signature.ReturnType}({string.Join(",", signature.ParameterTypes)})";
 

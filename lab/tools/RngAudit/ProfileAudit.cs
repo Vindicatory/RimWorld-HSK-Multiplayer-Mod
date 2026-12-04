@@ -3,7 +3,7 @@ using static HskLab.RngAudit.AssemblyAudit;
 
 namespace HskLab.RngAudit;
 
-public static class ProfileAudit
+public static partial class ProfileAudit
 {
     public static void WriteReport(string runPath, bool includeOtherMethods, TextWriter log)
     {
