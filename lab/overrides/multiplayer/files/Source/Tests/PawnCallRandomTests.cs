@@ -148,6 +148,17 @@ namespace Verse
         public ThingDef def = new();
         public Map? Map { get; set; }
         public Map? MapHeld { get; set; }
+        public int SpawnCount { get; private set; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public virtual void SpawnSetup(Map map, bool respawningAfterLoad)
+        {
+            Map = map;
+            SpawnCount++;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public virtual void ExposeData() { }
     }
 
     internal class ThingWithComps : Thing
@@ -186,6 +197,8 @@ namespace Verse
 
         public static int Next() => ++State;
         public static int Int => Next();
+        public static float Value => Next() % 101 / 100f;
+        public static int Range(int min, int max) => min == max ? min : min + Next() % (max - min);
 
         public static void PushState(int seed)
         {

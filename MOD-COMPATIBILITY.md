@@ -4,7 +4,7 @@ This inventory covers the pinned HSK snapshot at `5012010` and the lab's Quickte
 
 **181 packages** · **148 enabled in Quicktest** · **1 excluded from Quicktest** · **32 optional HSK packages**
 
-Status snapshot dated 2026-12-04. [Packages with evidence](#packages-with-compatibility-evidence) · [Other Quicktest packages](#other-quicktest-packages) · [Optional HSK packages](#optional-packages-shipped-with-hsk)
+Status snapshot dated 2026-12-05. [Packages with evidence](#packages-with-compatibility-evidence) · [Other Quicktest packages](#other-quicktest-packages) · [Optional HSK packages](#optional-packages-shipped-with-hsk)
 
 | Status | Evidence needed |
 | --- | --- |
@@ -21,7 +21,8 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Package | Package ID | Status | Quicktest | Evidence |
 | --- | --- | --- | --- | --- |
 | RocketMan - Performance Mod | `krkr.rocketman` | 🔴 Unstable | Excluded | Soyuz bases pawn tick frequency on the local camera. Cosmodrome also caches mutable stats and reachability. The catalog audit includes its plugin DLLs. [Profile notes](README.md#diagnose-and-verify-a-run) |
-| Core SK | `skyarkhangel.hsk` | 🟠 Fix awaiting retest | Enabled | Stargate controls now use synced commands and save-backed transit within the session. Verify a transfer after reconnecting and repeat the Desync-23 wreck scenario. [Findings](PROGRESS.md#stargate-and-defensive-positions) |
+| Core SK | `skyarkhangel.hsk` | 🟠 Fix awaiting retest | Enabled | Stargate uses synced commands and save-backed transit. Fishing, earthquakes, strikes, and storm waves use shared RNG and preserve progress after reload. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
+| Common Sense | `avilmask.commonsense` | 🟠 Fix awaiting retest | Enabled | Wander jobs use shared RNG for their delay. Verify pawn wandering on both peers after reconnect. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
 | Defensive Positions | `unlimitedhugs.defensivepositions` | 🟠 Fix awaiting retest | Enabled | The lab replaces the legacy API version gate and registers the position and squad commands. Test saving, recalling, and clearing positions from both peers. [Findings](PROGRESS.md#stargate-and-defensive-positions) |
 | AssortedTweaks | `thelonetec.assortedtweaks` | 🟠 Fix awaiting retest | Enabled | The multiplayer guard for the spawn-time ingredient rewrite covers Desync-18. Repeat the food-loot scenario. [Findings](PROGRESS.md#latest-desync-evidence) |
 | Misc. Robots | `haplo.miscellaneous.robots` | 🟠 Fix awaiting retest | Enabled | Battery and missing-robot visual effects now use isolated RNG. Verify the robot lifecycle in co-op. [Audit notes](README.md#audit-random-calls-in-mod-dlls) |
@@ -30,7 +31,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
 | Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
 | RimThemesLite | `skyarkhangel.rimthemeslite` | 🟠 Fix awaiting retest | Enabled | The lab patched menu order and filtered appearance settings from the join comparison. Verify a fresh join. [Findings](PROGRESS.md#latest-desync-evidence) |
-| Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Both peers registered 51 commands and five serializers. Switching fire mode worked in a manual run. Full combat, equipment changes, and reconnect still need coverage. [CE audit](PROGRESS.md#combat-extended-audit) |
+| Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Both peers registered 51 commands and five serializers. Switching fire mode worked in a manual run. The latest fixes cover shared artillery spread and smoke diffusion after reconnect. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
 | Multiplayer | `rwmt.multiplayer` | 🟡 Partially verified | Enabled | Two-peer join and play worked in earlier runs. Registry and tick-boundary regressions pass. The new handshake still needs an in-game run. [Network review](PROGRESS.md#multiplayer-network-model-review) |
 
 ## Other Quicktest packages
@@ -66,7 +67,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | CM Color Coded Mood Bar [1.1+] | `crashm.colorcodedmoodbar.11` | ⚪ Unknown |
 | Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | ⚪ Unknown |
 | Combat Extended Aimbot | `bustedbunny.combatextendedaimbot` | ⚪ Unknown |
-| Common Sense | `avilmask.commonsense` | ⚪ Unknown |
 | Coordinate Readout | `noquiem.coordread` | ⚪ Unknown |
 | Core SK - Deep Storage | `lwm.deepstorage` | ⚪ Unknown |
 | Core SK - Expanded Roofing | `wit.expandedroofing` | ⚪ Unknown |

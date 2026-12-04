@@ -117,6 +117,22 @@ The static evidence confirms these failure mechanisms. The recorded archives do 
 
 The build is deployed to Quicktest. All 122 focused Multiplayer tests and 49 lab tests passed. The deployed audit scanned 209 DLLs from 148 packages, reported 40 pawn-generation evidence rows for Core_SK, and verified that the restore code covers all 11 fields written by the pinned starter prefix. Profile preflight reported zero errors. Gameplay verification uses a fresh two-peer session.
 
+### Gameplay RNG and reconnect audit
+
+The full RNG scan covered 148 active packages and 209 mod DLLs and produced 544,586 candidate paths. Reviewing direct gameplay calls into Unity and .NET RNG exposed three paths that can diverge with the same command history. The installed assemblies establish these risks independently of the existing desync reports.
+
+| Package | Earliest divergence | Fix and regression coverage |
+| --- | --- | --- |
+| Core SK | Independent RNG sets the fish trap's catch delay, earthquake timing and damage, strike countdowns, and the timing and size of meteor and razor waves. Several spawn methods also overwrite loaded counters, and earthquake incidents target the locally viewed map. | Route gameplay rolls through Verse's synchronized RNG. Restore saved countdowns, including a fish trap that is ready to catch, and keep the remaining wave count and nuclear aftermath across reload. Legacy storm saves without a count start with the original minimum count. The earthquake uses its own map. |
+| Combat Extended | Each peer can choose different mortar aim error and shell impact positions from Unity RNG. CE smoke draws a new diffusion offset during every spawn, including snapshot reload. | Use the simulation RNG for mortar spread and the Gaussian shelling helper. Derive the smoke diffusion phase from the smoke thing's ID so the same cloud spreads on the same ticks after rejoin. |
+| Common Sense | Wander jobs can receive different delays from Unity RNG in the mod's job postfix. | Roll the delay from the simulation RNG and test it in multiplayer play and reload with different local Unity states. |
+
+The release build is deployed to Quicktest. All 199 Multiplayer tests passed, including 12 new regressions. Profile preflight found zero errors across 148 active packages and 209 mod DLLs, with 40 review items. Two-peer gameplay verification is pending.
+
+Compare a save taken mid-event with a fresh two-peer join. Check the first strike or catch tick, the remaining meteor or razor waves, and a smoke cloud crossing the next diffusion boundary. Use different viewed maps for the earthquake and compare shell impacts after firing across maps.
+
+Prioritize direct foreign RNG calls that assign gameplay fields, including methods installed as Harmony patches. Add audit evidence for random writes in `SpawnSetup` that overwrite serialized fields or initialize state later used by `Tick` or `TickRare`. The next review targets fish trap debug order registration, in-flight wreck initialization, and the direct gameplay RNG paths in Fertile Fields, Quarry, and Core SK incidents. The spawn review also found visual draws for Core SK pod and ship-part smoke cells, CE dropped-weapon rotation, and Dubs Bad Hygiene fan rotation and hot-tub caustics. Those call sites need targeted isolation that preserves base spawn behavior. Rimatomics' popped-core RNG builds an unused visual vector.
+
 ### Full colony test and short reloads
 
 The full setup produced Desync-26 through Desync-35. The server's default desync handler requests a join point, which runs `SaveAndReload` on the host as part of a long event. The repeated asset unloads are consistent with that recovery path. Quicktest pauses at the desync and waits until an explicit rejoin to create a recovery point when needed.

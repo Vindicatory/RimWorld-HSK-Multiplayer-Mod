@@ -129,9 +129,8 @@ namespace Verse
         public ThingDef? blueprintDef;
     }
 
-    internal class Building
+    internal class Building : Thing
     {
-        public readonly ThingDef def = new();
         public Faction? Owner;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -148,7 +147,7 @@ namespace SK
         public int Deployments;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void SpawnSetup(Map map, bool respawningAfterLoad) { }
+        public override void SpawnSetup(Map map, bool respawningAfterLoad) { }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void Deploy(Map? map)
