@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Verse;
 
 namespace Multiplayer.Client.Patches;
 
@@ -16,6 +17,8 @@ internal static class HskSkyAiWarmup
 
     static bool Prepare() => usedFlag != null && TargetMethod() != null;
     static MethodBase TargetMethod() => stancePatch == null ? null : AccessTools.DeclaredMethod(stancePatch, "Postfix");
+
+    static bool Prefix(ref Stance_Warmup __0) => __0 != null;
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

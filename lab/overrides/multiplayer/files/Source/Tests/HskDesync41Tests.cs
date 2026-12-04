@@ -121,9 +121,10 @@ namespace Multiplayer.Tests
             var second = new SkyMind.Patch_Stance_Warmup_StanceTick.Target();
             SkyMind.Patch_Stance_Warmup_StanceTick.used = true;
 
-            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(first, 300, ticksLeft: 4);
-            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(second, 300, ticksLeft: 4);
-            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(first, 301, ticksLeft: 3);
+            Stance_Warmup? stance = new();
+            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, first, 300, ticksLeft: 4);
+            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, second, 300, ticksLeft: 4);
+            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, first, 301, ticksLeft: 3);
 
             Assert.That(first.Reactions, Is.EqualTo(1));
             Assert.That(second.Reactions, Is.EqualTo(1));
@@ -134,7 +135,19 @@ namespace Multiplayer.Tests
         {
             var target = new SkyMind.Patch_Stance_Warmup_StanceTick.Target();
             SkyMind.Patch_Stance_Warmup_StanceTick.used = true;
-            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(target, 300, ticksLeft: 4);
+            Stance_Warmup? stance = new();
+            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, target, 300, ticksLeft: 4);
+            Assert.That(target.Reactions, Is.Zero);
+        }
+
+        [Test]
+        public void AnEndedWarmupDoesNotRunTheReactionOrAdvanceTheCooldown()
+        {
+            Client.Multiplayer.Client = new object();
+            Stance_Warmup? stance = null;
+            var target = new SkyMind.Patch_Stance_Warmup_StanceTick.Target();
+            Assert.DoesNotThrow(() => SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, target, 300, 0));
+            Assert.That(target.LastHarmTick, Is.Zero);
             Assert.That(target.Reactions, Is.Zero);
         }
 
@@ -239,6 +252,9 @@ namespace Verse.AI
 namespace Verse
 {
     internal sealed class CreepJoinerFormKindDef : PawnKindDef { }
+    internal sealed class Verb { }
+    internal class Stance_Busy { public Verb? verb = new(); }
+    internal sealed class Stance_Warmup : Stance_Busy { }
 }
 
 namespace RimWorld
@@ -281,11 +297,11 @@ namespace SkyMind
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Postfix(Target target, int ticksGame, int ticksLeft)
+        internal static void Postfix(ref Stance_Warmup? stance, Target target, int ticksGame, int ticksLeft)
         {
             if (!used)
             {
-                if (ticksGame - target.LastHarmTick > 170)
+                if (ticksGame - target.LastHarmTick > 170 && stance!.verb != null)
                 {
                     target.LastHarmTick = ticksGame;
                     target.Reactions++;

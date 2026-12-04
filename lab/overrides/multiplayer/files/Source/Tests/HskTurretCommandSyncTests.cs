@@ -102,10 +102,10 @@ namespace Verse
 {
     internal readonly struct LocalTargetInfo
     {
-        public readonly Pawn Pawn;
-        public Thing? Thing => Pawn;
+        public Pawn? Pawn => Thing as Pawn;
+        public Thing? Thing { get; }
 
-        private LocalTargetInfo(Pawn pawn) => Pawn = pawn;
+        public LocalTargetInfo(Thing thing) => Thing = thing;
 
         public static implicit operator LocalTargetInfo(Pawn pawn) => new(pawn);
     }

@@ -126,6 +126,8 @@ namespace Verse
         public BuildingProperties building = new();
         public bool Claimable => false;
         public bool IsRangedWeapon { get; init; }
+        public bool MadeFromStuff { get; init; }
+        public bool IsStuff { get; init; }
         public ThingDef? blueprintDef;
     }
 

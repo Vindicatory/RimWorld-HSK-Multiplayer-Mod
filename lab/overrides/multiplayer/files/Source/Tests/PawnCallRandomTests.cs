@@ -107,6 +107,7 @@ namespace Verse
     internal sealed class Pawn : ThingWithComps
     {
         public bool Hostile { get; init; }
+        public readonly Verse.AI.Pawn_JobTracker jobs = new();
         public readonly Pawn_InventoryTracker inventory = new();
     }
 
@@ -145,6 +146,8 @@ namespace Verse
     {
         public static bool allowDestroyNonDestroyable;
         public int thingIDNumber = 42;
+        public int stackCount = 1;
+        public bool Destroyed { get; init; }
         public ThingDef def = new();
         public Map? Map { get; set; }
         public Map? MapHeld { get; set; }

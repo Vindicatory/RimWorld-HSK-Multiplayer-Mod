@@ -157,6 +157,9 @@ namespace Verse.AI
     {
         public LocalTargetInfo targetB;
         public ThingDef? plantDefToSow;
+        public RecipeDef? RecipeDef { get; init; }
+        public List<ThingCountClass>? placedThings;
+        public LocalTargetInfo GetTarget(TargetIndex target) => target == TargetIndex.B ? targetB : Target;
     }
 }
 

@@ -1,0 +1,117 @@
+diff --git a/Source/Common/Networking/State/ServerJoiningState.cs b/Source/Common/Networking/State/ServerJoiningState.cs
+index 38f602c..5f90d74 100644
+--- a/Source/Common/Networking/State/ServerJoiningState.cs
++++ b/Source/Common/Networking/State/ServerJoiningState.cs
+@@ -26,7 +26,7 @@ public class ServerJoiningState : AsyncConnectionState
+             Server.commands.PauseAll();
+ 
+         if (Server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Join))
+-            Server.worldData.TryStartJoinPointCreation();
++            Server.worldData.TryStartJoinPointCreation(cause: JoinPointCause.PlayerJoin);
+ 
+         Server.playerManager.OnJoin(Player);
+         Server.playerManager.SendInitDataCommand(Player);
+diff --git a/Source/Common/Networking/State/ServerPlayingState.cs b/Source/Common/Networking/State/ServerPlayingState.cs
+index 647c730..04ed08e 100644
+--- a/Source/Common/Networking/State/ServerPlayingState.cs
++++ b/Source/Common/Networking/State/ServerPlayingState.cs
+@@ -239,7 +239,7 @@ namespace Multiplayer.Common
+         {
+             // Host policy
+             if (Player.IsHost && Server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Autosave))
+-                Server.worldData.TryStartJoinPointCreation();
++                Server.worldData.TryStartJoinPointCreation(cause: JoinPointCause.Autosave);
+         }
+ 
+         [PacketHandler(Packets.Client_Debug)]
+diff --git a/Source/Common/PlayerManager.cs b/Source/Common/PlayerManager.cs
+index 0ca7fb2..a5ca7e9 100644
+--- a/Source/Common/PlayerManager.cs
++++ b/Source/Common/PlayerManager.cs
+@@ -113,7 +113,7 @@ namespace Multiplayer.Common
+                 server.commands.PauseAll();
+ 
+             if (server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Desync))
+-                server.worldData.TryStartJoinPointCreation(true);
++                server.worldData.TryStartJoinPointCreation(force: true, cause: JoinPointCause.Desync);
+         }
+ 
+         public static ColorRGB[] PlayerColors =
+diff --git a/Source/Common/WorldData.cs b/Source/Common/WorldData.cs
+index b028f61..4534498 100644
+--- a/Source/Common/WorldData.cs
++++ b/Source/Common/WorldData.cs
+@@ -4,6 +4,15 @@ using System.Threading.Tasks;
+ 
+ namespace Multiplayer.Common;
+ 
++public enum JoinPointCause
++{
++    Manual,
++    PlayerJoin,
++    Desync,
++    DesyncRejoin,
++    Autosave,
++}
++
+ public class WorldData
+ {
+     public int hostFactionId;
+@@ -22,6 +31,7 @@ public class WorldData
+ 
+     public bool CreatingJoinPoint => tmpMapCmds != null;
+     public int JoinPointRevision { get; private set; }
++    public JoinPointCause? PendingJoinPointCause { get; private set; }
+ 
+     public MultiplayerServer Server { get; }
+ 
+@@ -30,7 +40,7 @@ public class WorldData
+         Server = server;
+     }
+ 
+-    public bool TryStartJoinPointCreation(bool force = false)
++    public bool TryStartJoinPointCreation(bool force = false, JoinPointCause cause = JoinPointCause.Manual)
+     {
+         if (!force && Server.workTicks - lastJoinPointAtWorkTicks < 30)
+             return false;
+@@ -43,6 +53,8 @@ public class WorldData
+         Server.commands.Send(CommandType.CreateJoinPoint, ScheduledCommand.NoFaction, ScheduledCommand.Global, Array.Empty<byte>());
+         tmpMapCmds = new Dictionary<int, List<byte[]>>();
+         dataSource = new TaskCompletionSource<WorldData>();
++        PendingJoinPointCause = cause;
++        ServerLog.Log($"HSK_JOIN_POINT queued cause={cause} tick={Server.gameTimer} revision={JoinPointRevision + 1}");
+ 
+         return true;
+     }
+@@ -53,13 +65,15 @@ public class WorldData
+         tmpMapCmds = null;
+         lastJoinPointAtWorkTicks = Server.workTicks;
+         JoinPointRevision++;
++        ServerLog.Log($"HSK_JOIN_POINT ready cause={PendingJoinPointCause} tick={Server.gameTimer} revision={JoinPointRevision}");
++        PendingJoinPointCause = null;
+         dataSource!.SetResult(this);
+     }
+ 
+     public void PrepareDesyncRejoin(int? revisionAtDesync, bool isHost)
+     {
+         if (!isHost && revisionAtDesync == JoinPointRevision && Server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Join))
+-            TryStartJoinPointCreation(force: true);
++            TryStartJoinPointCreation(force: true, cause: JoinPointCause.DesyncRejoin);
+     }
+ 
+     public Task<WorldData> WaitJoinPoint()
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 987acb0..4010a33 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -54,6 +54,10 @@
+       <Compile Include="../Client/Patches/HskCoreSimulationRandom.cs" Link="HskCoreSimulationRandom.cs" />
+       <Compile Include="../Client/Patches/HskCeSmokeClock.cs" Link="HskCeSmokeClock.cs" />
+       <Compile Include="../Client/Patches/HskCombatAndWanderRandom.cs" Link="HskCombatAndWanderRandom.cs" />
++      <Compile Include="../Client/Patches/HskClearAreaOrder.cs" Link="HskClearAreaOrder.cs" />
++      <Compile Include="../Client/Patches/HskBillWorkSafety.cs" Link="HskBillWorkSafety.cs" />
++      <Compile Include="../Client/Patches/HskCeShieldOwner.cs" Link="HskCeShieldOwner.cs" />
++      <Compile Include="../Client/Patches/HskMoodCacheIsolation.cs" Link="HskMoodCacheIsolation.cs" />
+       <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
+       <Compile Include="../Client/Debug/HskBattleLayout.cs" Link="HskBattleLayout.cs" />
+       <Compile Include="../Client/Debug/HskBattleXenotypes.cs" Link="HskBattleXenotypes.cs" />

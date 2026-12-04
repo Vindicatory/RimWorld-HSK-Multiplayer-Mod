@@ -35,6 +35,29 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void ColonyAndOtherAreaClearsDestroyTheSameThingsInTheSameOrder()
+        {
+            var harmony = new Harmony("hsk-lab.tests.area-clear");
+            harmony.CreateClassProcessor(typeof(HskClearAreaOrder)).Patch();
+            var first = new[] { new Thing { thingIDNumber = 48 }, new Thing { thingIDNumber = 10 } };
+            var second = first.Reverse();
+            try
+            {
+                Client.Multiplayer.Client = new object();
+                Assert.That(GenDebug.ClearArea(first), Is.EqualTo(new[] { 10, 48 }));
+                Assert.That(GenDebug.ClearArea(second), Is.EqualTo(new[] { 10, 48 }));
+                Assert.That(first.Select(thing => thing.thingIDNumber), Is.EqualTo(new[] { 48, 10 }));
+                Client.Multiplayer.Client = null;
+                Assert.That(GenDebug.ClearArea(first), Is.EqualTo(new[] { 48, 10 }));
+            }
+            finally
+            {
+                Client.Multiplayer.Client = null;
+                harmony.UnpatchAll(harmony.Id);
+            }
+        }
+
+        [Test]
         public void SuspendingAnAlreadyEndedJobDoesNotRunCleanupButAnActiveJobDoes()
         {
             var harmony = new Harmony("hsk-lab.tests.suspend-current-job");
@@ -44,7 +67,7 @@ namespace Multiplayer.Tests
                 var tracker = new Pawn_JobTracker();
                 Assert.DoesNotThrow(tracker.SuspendCurrentJob);
                 Assert.That(tracker.Suspended, Is.False);
-                tracker.curJob = new object();
+                tracker.curJob = new Job(1, default);
                 tracker.SuspendCurrentJob();
                 Assert.That(tracker.Suspended, Is.True);
             }
@@ -125,6 +148,18 @@ namespace RimWorld.Planet
 
 namespace Verse
 {
+    internal static class GenDebug
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int[] ClearArea(IEnumerable<Thing> things)
+        {
+            var destroyed = new List<int>();
+            foreach (var thing in things.ToList())
+                destroyed.Add(thing.thingIDNumber);
+            return destroyed.ToArray();
+        }
+    }
+
     internal class Zone { }
     internal readonly struct AcceptanceReport(bool accepted) { public bool Accepted => accepted; }
     internal sealed class Designator
@@ -182,8 +217,15 @@ namespace Verse.AI
 {
     internal sealed class Pawn_JobTracker
     {
-        internal object? curJob;
+        internal Job? curJob;
         internal bool Suspended;
+        internal JobCondition? Ended;
+
+        public void EndCurrentJob(JobCondition condition)
+        {
+            Ended = condition;
+            curJob = null;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void SuspendCurrentJob()

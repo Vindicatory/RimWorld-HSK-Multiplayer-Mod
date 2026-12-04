@@ -12,7 +12,11 @@ namespace Multiplayer.Tests
         private readonly Harmony harmony = new("hsk-lab.tests.presentation-random");
 
         [OneTimeSetUp]
-        public void InstallPatch() => harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch)).Patch();
+        public void InstallPatch()
+        {
+            harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.SnowMeshRefresh)).Patch();
+        }
 
         [OneTimeTearDown]
         public void RemovePatch() => harmony.UnpatchAll(harmony.Id);
@@ -31,7 +35,31 @@ namespace Multiplayer.Tests
         }
 
         [TearDown]
-        public void ResetClient() => Client.Multiplayer.Client = null;
+        public void ResetClient()
+        {
+            Client.Multiplayer.Client = null;
+            Client.Multiplayer.reloading = false;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SnowMeshRefreshKeepsPathCostsAndDoesNotSpendInspirationRandomness(bool playing)
+        {
+            Client.Multiplayer.Client = playing ? new object() : null;
+            Client.Multiplayer.reloading = !playing;
+            var grid = new SnowGrid();
+            grid.SetDepth(0.5f, 0.51f);
+            grid.SetDepth(0.48f, 0.52f);
+            grid.SetDepth(0.2f, 0.8f);
+            Assert.That(grid.MeshUpdates, Is.GreaterThanOrEqualTo(1));
+            Assert.That(grid.PathUpdates, Is.EqualTo(2));
+            Assert.That(Rand.Next(), Is.EqualTo(101));
+
+            Client.Multiplayer.Client = null;
+            Client.Multiplayer.reloading = false;
+            grid.SetDepth(0.5f, 0.51f);
+            Assert.That(Rand.Next(), Is.EqualTo(103));
+        }
 
         [Test]
         public void DrawingSmokeAndSkippingSmokeLeaveTheSameNextGameplayDraw()
@@ -55,6 +83,18 @@ namespace Multiplayer.Tests
             Assert.Throws<InvalidOperationException>(() => shield.AbsorbedDamage());
 
             Assert.That(shield.PlayedSound, Is.True);
+            Assert.That(Rand.State, Is.EqualTo(100));
+            Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+        }
+
+        [Test]
+        public void ShieldFeedbackPreservesGameplayRandomnessAndStillBreaksTheShield()
+        {
+            var shield = new CompShield();
+            shield.AbsorbedDamage();
+            shield.Break();
+
+            Assert.That(shield.Energy, Is.Zero);
             Assert.That(Rand.State, Is.EqualTo(100));
             Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
         }
@@ -123,6 +163,26 @@ namespace Multiplayer.Tests
             Assert.That(portalRoll, Is.EqualTo(102));
             Assert.That(Rand.State, Is.EqualTo(102));
             Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+        }
+    }
+}
+
+namespace Verse
+{
+    internal sealed class SnowGrid
+    {
+        public int MeshUpdates { get; private set; }
+        public int PathUpdates { get; private set; }
+
+        public void SetDepth(float oldDepth, float newDepth) => CheckVisualOrPathCostChange(oldDepth, newDepth);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CheckVisualOrPathCostChange(float oldDepth, float newDepth)
+        {
+            if (Math.Abs(newDepth - oldDepth) > 0.15f || Rand.Value < 0.0125f)
+                MeshUpdates++;
+            if ((oldDepth < 0.5f) != (newDepth < 0.5f))
+                PathUpdates++;
         }
     }
 }

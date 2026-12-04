@@ -12,14 +12,17 @@ internal static class HskCandidateDiagnostics
         Multiplayer.game?.sync is { ShouldCollect: true, currentOpinion: not null } &&
         (Multiplayer.Ticking || Multiplayer.ExecutingCmds);
 
-    internal static void Record(string decision, IEnumerable<string> input, IEnumerable<string> ordered)
+    internal static void Record(string decision, IEnumerable<string> input, IEnumerable<string> ordered) =>
+        Observe($"{decision} raw={LoadTickReport.Hash(input)} ordered={LoadTickReport.Hash(ordered)} " +
+            $"first=[{string.Join(",", ordered.Take(10))}]");
+
+    internal static void Observe(string observation)
     {
         var opinion = Multiplayer.game.sync.currentOpinion;
         var trace = opinion.candidateChecks ??= new List<string>();
         if (trace.Count == Limit)
             trace.RemoveAt(0);
-        trace.Add($"tick={TickPatch.Timer} {decision} rng={Rand.StateCompressed:X16} raw={LoadTickReport.Hash(input)} " +
-            $"ordered={LoadTickReport.Hash(ordered)} first=[{string.Join(",", ordered.Take(10))}]");
+        trace.Add($"tick={TickPatch.Timer} rng={Rand.StateCompressed:X16} {observation}");
     }
 
     internal static string Format(List<string> trace) => trace is { Count: > 0 }

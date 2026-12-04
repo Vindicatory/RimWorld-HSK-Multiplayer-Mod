@@ -37,10 +37,16 @@ internal static class HskPresentationRandomPatch
     [ThreadStatic]
     private static Random presentationRandom;
 
+    private static Random PresentationRandom => presentationRandom ??= new Random();
+    private static bool SharedGame => Multiplayer.Client != null || Multiplayer.reloading;
+
     static bool Prepare() => TargetMethods().Any();
 
     static IEnumerable<MethodBase> TargetMethods()
     {
+        yield return AccessTools.DeclaredMethod(typeof(CompShield), "Break");
+        yield return AccessTools.DeclaredMethod(typeof(CompShield), "AbsorbedDamage");
+
         var core = AccessTools.TypeByName("SK.SK_Motes")?.Assembly;
         if (core != null)
         {
@@ -69,11 +75,11 @@ internal static class HskPresentationRandomPatch
     static void Prefix(out bool __state)
     {
         __state = false;
-        if (Multiplayer.Client == null)
+        if (!SharedGame)
             return;
 
         // Use a separate seed so successive effects vary even when the simulation RNG is idle.
-        Rand.PushState((presentationRandom ??= new Random()).Next());
+        Rand.PushState(PresentationRandom.Next());
         DeferredStackTracing.ignoreTraces++;
         __state = true;
     }
@@ -87,4 +93,22 @@ internal static class HskPresentationRandomPatch
         Rand.PopState();
     }
 
+    [HarmonyPatch(typeof(SnowGrid), "CheckVisualOrPathCostChange")]
+    internal static class SnowMeshRefresh
+    {
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var sharedRoll = AccessTools.PropertyGetter(typeof(Rand), nameof(Rand.Value));
+            var renderRoll = AccessTools.DeclaredMethod(typeof(SnowMeshRefresh), nameof(RenderRoll));
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(sharedRoll))
+                    instruction.operand = renderRoll;
+                yield return instruction;
+            }
+        }
+
+        // The roll only decides when to refresh the snow and thing meshes.
+        private static float RenderRoll() => SharedGame ? (float)PresentationRandom.NextDouble() : Rand.Value;
+    }
 }
