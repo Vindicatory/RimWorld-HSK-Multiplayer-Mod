@@ -38,6 +38,8 @@ Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/M
 
 | Report | First differing tick | Observation |
 | --- | ---: | --- |
+| Desync-25 | 25345 | At map tick 9654, both peers reached trace 172 with identical RNG before `Human872` evaluated drug hauling. The host made four RNG draws inside `IsTeetotaler`. The client went straight to the next drug policy check. Performance Optimizer's installed prefix can return a locally cached answer and skip that evaluation. |
+| Desync-24 | 19426 | At map tick 4931, both peers matched through trace 184. While `Alien_Orassan870` resolved a social interaction, the client reached four RNG draws through `IsTeetotaler`, a chance-based ideology precept, and the situational thought path. The host proceeded to the shared log allocation. The same cache can change whether this check runs. Hospitality appears on both peers' stacks. |
 | Desync-23 | 1101 | Both peers replayed `Deconstruct#113` on `ShipWreckLanded#16129`. The host had faction 36 for the wreck and the client had no faction, with god mode off on both peers. The client failed the first deconstruction condition and looked for a different job before any loot spawned. The old salvage patch failed to install on both peers because the pinned `Building.DeconstructibleBy` returns `bool`. The patch now binds that signature, and its regression test installs the production Harmony patch. |
 | Desync-21 | 2369 | Pawn 482 received `Deconstruct` for `ShipWreckLanded#23844` on both peers. The first job condition, `Building.DeconstructibleBy`, passed on the host and failed on the client. The archive lacks faction and god-mode values. Multiplayer now allows the two unclaimable HSK wreck defs to be salvaged when their def permits deconstruction. New traces record faction and god mode on building job orders. |
 | Desync-22 | 5057 | Both peers fired the same KPV shot with matching RNG and turret state. On tick 5058 the host had 21 cooldown ticks and the client had zero. The client fired again six ticks after the shared shot. The player confirmed changing fire mode on the client. With the command bridge failing at startup on both peers, that action could change the client's burst length alone. The archive lacks the verb's shot counter. |
@@ -71,6 +73,18 @@ The ordered-job compatibility fixes bypass Performance Optimizer's `IsForbidden`
 | Desync-10 | 19225 | Both peers accepted the same ordered job. The client then searched for a new job and Pick Up And Haul created an unload job. Find the first difference in job termination. |
 | Desync-11 | 22866 | The client searched for a target for `Turret_KPV39120`. The host trace showed the turret-top update at that point. |
 | Desync-12 | 24406 | The same turret fired a projectile on the client while the host trace showed the turret-top update. Both turret reports started with matching RNG state at the first differing traced call. |
+
+### Drug policy cache and in-game regression coverage
+
+Multiplayer bypasses Performance Optimizer's `IsTeetotaler` cache reads and writes during play and reload. AI drug hauling and social checks now evaluate the same underlying query regardless of local cache history. The regression installs both production Harmony hooks and exercises opposite cache histories. Keep the original RNG draws in the simulation so the policy result still drives the game normally.
+
+The **HSK Multiplayer Lab** debug action replays the smoke suite on both peers at the same sync tick. The report compares pawn jobs and targets, construction state, wreck eligibility, CE fire mode, repeatable drug-policy RNG queries, and map state after 60 ticks. The next audit rule should flag Harmony prefixes that can skip a gameplay query calling RNG based on local cache state. Extend the game suite with saved fixtures that drive client-issued haul, turret, and container commands and check the same state after reconnecting.
+
+The production build is deployed to Quicktest. All 70 focused Multiplayer tests and six smoke log comparisons passed. Profile preflight found zero errors across 148 active packages and 209 mod DLLs. The playtest that produced Desync-24 and Desync-25 also recorded the same command and serializer registry hashes on both peers.
+
+The **Run all desync tests** button runs every registered lab check and reports the test plan, per-check results, and final totals in both `Player.log` files under a shared run ID. Quicktest can advance a paused map for the live check using Multiplayer's normal time controls. Disconnecting or desyncing before the final sample records the interruption under the same run ID. The log comparator reads the plan emitted by the game, so future checks are picked up automatically.
+
+The updated build is deployed to Quicktest. All 11 tests for smoke log comparison passed, and profile preflight reported zero errors.
 
 ## Multiplayer network model review
 

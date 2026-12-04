@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 3f315ae..8a56d17 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -40,6 +40,7 @@
+       <Compile Include="../Client/Patches/HskJoinConfigPolicy.cs" Link="HskJoinConfigPolicy.cs" />
+       <Compile Include="../Client/Patches/HskModCommandResolver.cs" Link="HskModCommandResolver.cs" />
+       <Compile Include="../Client/Patches/HskStargateTransfer.cs" Link="HskStargateTransfer.cs" />
++      <Compile Include="../Client/Patches/HskDrugPolicyCachePatch.cs" Link="HskDrugPolicyCachePatch.cs" />
+     </ItemGroup>
+ 
+ </Project>

@@ -136,6 +136,16 @@ Add an automated regression test with every fix. Make it fail on the old behavio
 
 After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quicktest`. It returns `0` after the client connects and loads the game, `1` for a recorded desync, a join mismatch, or a Multiplayer startup patch failure on either peer, and `2` if it cannot verify the connection and load. Run it before another launch replaces the logs.
 
+### In-game desync smoke suite
+
+Start Quicktest and wait for the client to join. While viewing a map in the host window, select **Debug actions → HSK Multiplayer Lab → Run all desync tests** once. Multiplayer runs the full lab suite on both peers. If Quicktest starts paused, the button requests normal speed for the live 60-tick check and restores the pause when that check finishes at normal speed.
+
+Each peer writes `HSK_SMOKE` lines to its `Player.log` under `.lab/r/HSK-quicktest/Host/` or `.lab/r/HSK-quicktest/Client/`. The lines share a run ID and contain the test plan, each result, and the final pass, fail, and skip counts. A check reports `SKIP` if its fixture is absent, such as a chance-based drug precept, an HSK wreck, or a Combat Extended turret.
+
+For an optional combined comparison, run `.\lab\Test-HSK.cmd smoke` before starting another session. Exit code `0` means the completed checks agree, `1` means a failed check or a peer mismatch, and `2` means the run is incomplete.
+
+The suite compares pawn jobs and targets, building and wreck state, and CE turret fire mode. It also repeats the drug policy query with fixed seeds to check for cache-history differences. The final sample compares map RNG, thing and job ID counters, and map state after live simulation ticks. Use a saved test map with the required fixtures to exercise those checks on every run.
+
 The lab build uses protocol `4901` for its registry handshake. Use the same build on every peer. A registration mismatch stops the join before the world transfer. Each peer's `Player.log` records the command and serializer hashes and whether required compatibility registrations succeeded.
 
 ## Check a prepared profile before launching

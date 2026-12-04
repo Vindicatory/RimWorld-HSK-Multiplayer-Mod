@@ -21,5 +21,6 @@
         <None Include="../../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Watch-Quicktest.ps1" Link="Watch-Quicktest.ps1" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Test-HSK.cmd" Link="Test-HSK.cmd" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../Compare-QuicktestSmoke.ps1" Link="Compare-QuicktestSmoke.ps1" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

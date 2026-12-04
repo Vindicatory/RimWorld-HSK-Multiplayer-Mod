@@ -25,6 +25,7 @@ public class QuicktestTests
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-HSK-Host+Client.cmd"), Path.Combine(sandbox, "Start-HSK-Host+Client.cmd"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Watch-Quicktest.ps1"), Path.Combine(sandbox, "lab", "Watch-Quicktest.ps1"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Test-HSK.cmd"), Path.Combine(sandbox, "lab", "Test-HSK.cmd"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Compare-QuicktestSmoke.ps1"), Path.Combine(sandbox, "lab", "Compare-QuicktestSmoke.ps1"));
     }
 
     [TearDown]
@@ -219,6 +220,75 @@ public class QuicktestTests
 
         Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
         Assert.That(result.Output, Does.Contain("startup patch failed").And.Contain(@"Host\Player.log"));
+    }
+
+    [TestCase("40/3", "PASS aa", 0, "PASS after-ticks aa")]
+    [TestCase("40/3", "PASS bb", 1, "FAIL after-ticks")]
+    [TestCase("40/3", "FAIL bad-state", 1, "FAIL after-ticks")]
+    [TestCase("40/3", "SKIP map-paused", 1, "FAIL after-ticks")]
+    [TestCase("40/3", null, 2, "PENDING after-ticks")]
+    [TestCase("41/3", "PASS aa", 2, "Waiting for the same smoke run")]
+    public async Task ChecksSmokeLogs(string clientId, string? clientFinal, int expectedCode, string expectedOutput)
+    {
+        WriteSmokeLog("Host", "40/3", "PASS aa");
+        WriteSmokeLog("Client", clientId, clientFinal);
+        using var liveLog = File.Open(Path.Combine(run, "Client", "Player.log"), FileMode.Append, FileAccess.Write, FileShare.Read);
+
+        var result = await RunBatch(@"lab\Test-HSK.cmd smoke");
+
+        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
+        Assert.That(result.Output, Does.Contain(expectedOutput));
+        if (expectedCode == 0)
+            Assert.That(result.Output, Does.Contain("SKIP turret-mode"));
+    }
+
+    [TestCase("other-check", "PASS bb", "PASS", 0, "summary host=PASS")]
+    [TestCase("other-check", "PASS cc", "PASS", 1, "FAIL other-check")]
+    [TestCase("after-ticks", "PASS bb", "PASS", 1, "FAIL test plan")]
+    [TestCase("other-check", "FAIL multiplayer-desynced", "FAIL", 1, "FAIL other-check")]
+    [TestCase("other-check", "PASS bb", null, 2, "summary host=PASS")]
+    public async Task ComparesTheDeclaredSmokeRunAndItsFinalSummary(
+        string clientCheck, string clientEvidence, string? clientSummary, int expectedCode, string expectedOutput)
+    {
+        WritePlannedSmokeLog("Host", "other-check", "PASS bb", "PASS");
+        WritePlannedSmokeLog("Client", clientCheck, clientEvidence, clientSummary);
+
+        var result = await RunBatch(@"lab\Test-HSK.cmd smoke");
+
+        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
+        Assert.That(result.Output, Does.Contain(expectedOutput));
+    }
+
+    private void WritePlannedSmokeLog(string role, string check, string evidence, string? summary)
+    {
+        Directory.CreateDirectory(Path.Combine(run, role));
+        var rows = new List<string>
+        {
+            "HSK_SMOKE 40/3 other-check FAIL stale-result",
+            "HSK_SMOKE 40/3 summary FAIL passed=0,failed=1,skipped=0",
+            $"HSK_SMOKE 40/3 begin RUNNING {check}",
+            $"HSK_SMOKE 40/3 {check} {evidence}",
+        };
+        if (summary is not null)
+            rows.Add($"HSK_SMOKE 40/3 summary {summary} finished");
+        File.WriteAllLines(Path.Combine(run, role, "Player.log"), rows);
+    }
+
+    private void WriteSmokeLog(string role, string id, string? final)
+    {
+        Directory.CreateDirectory(Path.Combine(run, role));
+        var rows = new List<string>
+        {
+            "HSK_SMOKE 20/3 after-ticks FAIL stale-result",
+            $"HSK_SMOKE {id} pawns PASS aa",
+            $"HSK_SMOKE {id} buildings PASS aa",
+            $"HSK_SMOKE {id} drug-policy PASS aa",
+            $"HSK_SMOKE {id} wreck-eligibility PASS aa",
+            $"HSK_SMOKE {id} turret-mode SKIP no-ce-turret",
+        };
+        if (final is not null)
+            rows.Add($"HSK_SMOKE {id} after-ticks {final}");
+        File.WriteAllLines(Path.Combine(run, role, "Player.log"), rows);
     }
 
     private void PrepareProfile(string hostOutcome)
