@@ -72,10 +72,11 @@ public static partial class ProfileAudit
         string determinismReport = Path.Combine(runPath, "determinism-audit.tsv");
         using (var writer = File.CreateText(determinismReport))
         {
-            writer.WriteLine("Category\tStatus\tPackage ID\tAssembly\tMethod\tMethod token\tIL offset\tEvidence");
+            var moduleIds = new CommandInventory.ModuleIds();
+            writer.WriteLine("Category\tStatus\tPackage ID\tAssembly\tMethod\tMethod token\tIL offset\tEvidence\tModule MVID");
             foreach (var finding in determinism)
                 writer.WriteLine($"{finding.Category}\t{finding.Status}\t{finding.PackageId}\t{Path.GetRelativePath(runPath, finding.AssemblyPath)}"
-                    + $"\t{finding.Method}\t0x{finding.MethodToken:X8}\tIL_{finding.IlOffset:X4}\t{finding.Evidence}");
+                    + $"\t{finding.Method}\t0x{finding.MethodToken:X8}\tIL_{finding.IlOffset:X4}\t{finding.Evidence}\t{moduleIds.For(finding.AssemblyPath)}");
         }
         log.WriteLine($"{determinism.Count} determinism findings. Report: {determinismReport}");
     }

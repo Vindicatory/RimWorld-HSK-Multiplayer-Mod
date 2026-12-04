@@ -29,7 +29,8 @@ public static partial class ProfileAudit
         using var determinism = File.CreateText(determinismPath);
         catalog.WriteLine("Package ID\tProfile status\tDLLs scanned\tRNG paths\tDeterminism findings");
         rng.WriteLine("Package ID\tProfile status\tAssembly\t" + AuditReport.Columns);
-        determinism.WriteLine("Package ID\tProfile status\tAssembly\tCategory\tStatus\tMethod\tMethod token\tIL offset\tEvidence");
+        var moduleIds = new CommandInventory.ModuleIds();
+        determinism.WriteLine("Package ID\tProfile status\tAssembly\tCategory\tStatus\tMethod\tMethod token\tIL offset\tEvidence\tModule MVID");
 
         int packages = 0;
         int assemblies = 0;
@@ -60,7 +61,7 @@ public static partial class ProfileAudit
             foreach (var row in findings.Rng)
                 rng.WriteLine($"{id}\t{status}\t{Path.GetRelativePath(mods, row.AssemblyPath)}\t{AuditReport.Row(row)}");
             foreach (var row in findings.Determinism)
-                determinism.WriteLine($"{id}\t{status}\t{Path.GetRelativePath(mods, row.AssemblyPath)}\t{row.Category}\t{row.Status}\t{row.Method}\t0x{row.MethodToken:X8}\tIL_{row.IlOffset:X4}\t{row.Evidence}");
+                determinism.WriteLine($"{id}\t{status}\t{Path.GetRelativePath(mods, row.AssemblyPath)}\t{row.Category}\t{row.Status}\t{row.Method}\t0x{row.MethodToken:X8}\tIL_{row.IlOffset:X4}\t{row.Evidence}\t{moduleIds.For(row.AssemblyPath)}");
             packages++;
             assemblies += selected.Length;
         }

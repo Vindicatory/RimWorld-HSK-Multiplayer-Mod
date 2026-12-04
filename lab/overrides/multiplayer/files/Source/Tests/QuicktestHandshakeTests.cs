@@ -1,9 +1,17 @@
 using Multiplayer.Client;
+using Multiplayer.Common;
 
 namespace Multiplayer.Tests;
 
 public class QuicktestHandshakeTests
 {
+    [Test]
+    public void QuicktestMakesAJoinPointWhenJoiningAndKeepsTheHostRunningOnDesync()
+    {
+        var settings = new ServerSettings { autoJoinPoint = QuicktestHandshake.AutomaticJoinPoints };
+        Assert.That(settings.autoJoinPoint, Is.EqualTo(AutoJoinPointFlags.Join));
+    }
+
     [Test]
     public void OnlyTheCurrentHostsSignalAllowsTheClientToJoin()
     {

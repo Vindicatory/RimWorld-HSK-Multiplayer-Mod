@@ -77,6 +77,16 @@ public class SyncRegistryFingerprintTests
         Assert.That(reader.ReadInt32(), Is.EqualTo(17));
     }
 
+    [Test]
+    public void ServerInitDataPreservesTheFullGameVersionAndRevision()
+    {
+        const string gameVersion = "1.5.4409 rev1120";
+        var original = new ServerInitData(new byte[] { 1, 2 }, gameVersion, new(), new(), default, new(),
+            Fingerprint(Array.Empty<string>()));
+        Assert.That(ServerInitData.Deserialize(new ByteReader(ServerInitData.Serialize(original))).RwVersion,
+            Is.EqualTo(gameVersion));
+    }
+
     private static SyncRegistryFingerprint Fingerprint(string[] commands, bool ready = true) =>
         SyncRegistryFingerprint.Create(commands, Array.Empty<string>(), ready);
 

@@ -1,0 +1,65 @@
+diff --git a/Source/Client/Networking/JoinData.cs b/Source/Client/Networking/JoinData.cs
+index 5f26df3..ec072c6 100644
+--- a/Source/Client/Networking/JoinData.cs
++++ b/Source/Client/Networking/JoinData.cs
+@@ -216,7 +216,7 @@ namespace Multiplayer.Client
+         {
+             var modIds = remote.RemoteModIds.ToList();
+             return new JoinCompatibility(
+-                remote.remoteRwVersion == VersionControl.CurrentVersionString,
++                remote.remoteRwVersion == VersionControl.CurrentVersionStringWithRev,
+                 remote.remoteMpVersion == MpVersion.Version,
+                 remote.CompareMods(activeModsSnapshot),
+                 remote.remoteFiles.MatchesForMods(modFilesSnapshot, modIds),
+diff --git a/Source/Client/Networking/State/ClientJoiningState.cs b/Source/Client/Networking/State/ClientJoiningState.cs
+index 71783c2..5cf0c2e 100644
+--- a/Source/Client/Networking/State/ClientJoiningState.cs
++++ b/Source/Client/Networking/State/ClientJoiningState.cs
+@@ -50,7 +50,7 @@ namespace Multiplayer.Client
+         {
+             return ServerInitData.Serialize(new ServerInitData(
+                 JoinData.WriteServerData(includeConfigs),
+-                VersionControl.CurrentVersionString,
++                VersionControl.CurrentVersionStringWithRev,
+                 Sync.handlers.Where(h => h.debugOnly).Select(h => h.syncId).ToHashSet(),
+                 Sync.handlers.Where(h => h.hostOnly).Select(h => h.syncId).ToHashSet(),
+                 (MultiplayerData.modCtorRoundMode, MultiplayerData.staticCtorRoundMode),
+diff --git a/Source/Client/Windows/JoinDataWindow.cs b/Source/Client/Windows/JoinDataWindow.cs
+index afd869e..cc410a2 100644
+--- a/Source/Client/Windows/JoinDataWindow.cs
++++ b/Source/Client/Windows/JoinDataWindow.cs
+@@ -274,7 +274,8 @@ namespace Multiplayer.Client
+         private string DiffString()
+         {
+             var comparison = initialCompatibility ?? JoinData.Compare(remote);
+-            return $"RW version match: {comparison.RimWorldMatches}, MP version match: {comparison.MultiplayerMatches}, " +
++            return $"RW version match: {comparison.RimWorldMatches} (host '{remote.remoteRwVersion}', client '{VersionControl.CurrentVersionStringWithRev}'), " +
++                $"MP version match: {comparison.MultiplayerMatches}, " +
+                 $"Mod list diff: {comparison.Mods}, Files match: {comparison.FilesMatch}, " +
+                 $"Config sync enabled: {remote.hasConfigs}, Configs match: {comparison.ConfigsMatch}, " +
+                 $"Defs match: {connectAnywayDisabled == null}";
+@@ -341,9 +342,9 @@ namespace Multiplayer.Client
+                 Widgets.DrawAltRect(headerRect.Down(rowHeight));
+                 Widgets.Label(rwVersionRect, "MpMismatchRwVersion".Translate());
+                 Widgets.Label(serverColumn.Down(rowHeight), remote.remoteRwVersion);
+-                Widgets.Label(clientColumn.Down(rowHeight), VersionControl.CurrentVersionString);
++                Widgets.Label(clientColumn.Down(rowHeight), VersionControl.CurrentVersionStringWithRev);
+ 
+-                bool rwVersionCheck = remote.remoteRwVersion == VersionControl.CurrentVersionString;
++                bool rwVersionCheck = remote.remoteRwVersion == VersionControl.CurrentVersionStringWithRev;
+                 Widgets.Checkbox(new Rect(0, 0, 24, 24).CenterOn(checkboxColumn.Down(rowHeight)).min, ref rwVersionCheck);
+ 
+                 var mpVersionRect = rwVersionRect.Down(rowHeight).Width(rowLabelWidth);
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 6338c26..08081ed 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -43,6 +43,8 @@
+       <Compile Include="../Client/Patches/HskDrugPolicyCachePatch.cs" Link="HskDrugPolicyCachePatch.cs" />
+       <Compile Include="../Client/Networking/ModFileDict.cs" Link="ModFileDict.cs" />
+       <Compile Include="../Client/Debug/HskScenarioReplay.cs" Link="HskScenarioReplay.cs" />
++      <Compile Include="../Client/Patches/HskDiseaseRandom.cs" Link="HskDiseaseRandom.cs" />
++      <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
+     </ItemGroup>
+ 
+ </Project>

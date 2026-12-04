@@ -1,0 +1,238 @@
+diff --git a/Source/Client/Networking/JoinData.cs b/Source/Client/Networking/JoinData.cs
+index c07f407..5f26df3 100644
+--- a/Source/Client/Networking/JoinData.cs
++++ b/Source/Client/Networking/JoinData.cs
+@@ -88,7 +88,7 @@ namespace Multiplayer.Client
+ 
+                 for (int j = 0; j < fileCount; j++)
+                 {
+-                    var relPath = data.ReadString();
++                    var relPath = ModFile.RelativePath(data.ReadString());
+                     var hash = data.ReadInt32();
+                     string absPath = null;
+ 
+@@ -111,7 +111,7 @@ namespace Multiplayer.Client
+                     var fileName = data.ReadString();
+                     var contents = data.ReadString(MaxConfigContentLen);
+ 
+-                    if (!Patches.HskJoinConfigPolicy.IsLocalAppearance(modId))
++                    if (!IsLocalConfig(modId))
+                         remoteInfo.remoteModConfigs.Add(new ModConfig(modId, fileName, contents));
+                     //remoteInfo.remoteModConfigs[trimmedPath] = remoteInfo.remoteModConfigs[trimmedPath].Insert(0, "a"); // for testing
+                 }
+@@ -158,7 +158,7 @@ namespace Multiplayer.Client
+ 
+             foreach (var modId in modIds)
+             {
+-                if (ignoredConfigsModIds.Contains(modId) || Patches.HskJoinConfigPolicy.IsLocalAppearance(modId)) continue;
++                if (IsLocalConfig(modId)) continue;
+ 
+                 var mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageIdPlayerFacing.ToLowerInvariant() == modId);
+                 if (mod == null) continue;
+@@ -206,13 +206,21 @@ namespace Multiplayer.Client
+             }
+         }
+ 
+-        public static bool CompareToLocal(RemoteData remote)
++        private static bool IsLocalConfig(string modId) =>
++            ignoredConfigsModIds.Contains(modId, StringComparer.OrdinalIgnoreCase) ||
++            Patches.HskJoinConfigPolicy.IsLocalAppearance(modId);
++
++        public static bool CompareToLocal(RemoteData remote) => Compare(remote).Matches;
++
++        internal static JoinCompatibility Compare(RemoteData remote)
+         {
+-            return
+-                remote.remoteRwVersion == VersionControl.CurrentVersionString &&
+-                remote.CompareMods(activeModsSnapshot) == ModListDiff.None &&
+-                remote.remoteFiles.DictsEqual(modFilesSnapshot) &&
+-                (!remote.hasConfigs || remote.remoteModConfigs.EqualAsSets(GetSyncableConfigContents(remote.RemoteModIds.ToList())));
++            var modIds = remote.RemoteModIds.ToList();
++            return new JoinCompatibility(
++                remote.remoteRwVersion == VersionControl.CurrentVersionString,
++                remote.remoteMpVersion == MpVersion.Version,
++                remote.CompareMods(activeModsSnapshot),
++                remote.remoteFiles.MatchesForMods(modFilesSnapshot, modIds),
++                !remote.hasConfigs || remote.remoteModConfigs.EqualAsSets(GetSyncableConfigContents(modIds)));
+         }
+ 
+         internal static void TakeModDataSnapshot()
+@@ -316,47 +324,10 @@ namespace Multiplayer.Client
+ 
+     public record ModConfig(string ModId, string FileName, string Contents);
+ 
+-    public class ModFileDict : IEnumerable<KeyValuePair<string, Dictionary<string, ModFile>>>
++    internal readonly record struct JoinCompatibility(bool RimWorldMatches, bool MultiplayerMatches,
++        ModListDiff Mods, bool FilesMatch, bool ConfigsMatch)
+     {
+-        // Mod id => (path => file)
+-        private Dictionary<string, Dictionary<string, ModFile>> files = new();
+-
+-        public void Add(string mod, ModFile file){
+-            files.GetOrAddNew(mod)[file.relPath] = file;
+-        }
+-
+-        public ModFile? GetOrDefault(string mod, string relPath){
+-            if (files.TryGetValue(mod, out var modFiles) && modFiles.TryGetValue(relPath, out var file))
+-                return file;
+-            return null;
+-        }
+-
+-        public bool DictsEqual(ModFileDict other)
+-        {
+-            return files.Keys.EqualAsSets(other.files.Keys) &&
+-                   files.All(kv => kv.Value.Values.EqualAsSets(other.files[kv.Key].Values));
+-        }
+-
+-        public IEnumerator<KeyValuePair<string, Dictionary<string, ModFile>>> GetEnumerator()
+-        {
+-            return files.GetEnumerator();
+-        }
+-
+-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+-        {
+-            return files.GetEnumerator();
+-        }
+-
+-        public ModFileDict CopyWithMods(IEnumerable<string> modIds)
+-        {
+-            var dict = new ModFileDict();
+-
+-            foreach (var modId in modIds)
+-                if (files.TryGetValue(modId, out var ofMod))
+-                    dict.files[modId] = ofMod;
+-
+-            return dict;
+-        }
++        public bool Matches => RimWorldMatches && MultiplayerMatches && Mods == ModListDiff.None && FilesMatch && ConfigsMatch;
+     }
+ 
+     public struct ModInfo
+@@ -371,35 +342,6 @@ namespace Multiplayer.Client
+         public bool CanSubscribe => steamId != 0;
+     }
+ 
+-    public struct ModFile
+-    {
+-        public string absPath; // Can be null on the remote side
+-        public string relPath;
+-        public int hash;
+-
+-        public ModFile(string absPath, string relPath, int hash)
+-        {
+-            this.absPath = absPath?.NormalizePath();
+-            this.relPath = relPath.NormalizePath();
+-            this.hash = hash;
+-        }
+-
+-        public bool Equals(ModFile other)
+-        {
+-            return relPath == other.relPath && hash == other.hash;
+-        }
+-
+-        public override bool Equals(object obj)
+-        {
+-            return obj is ModFile other && Equals(other);
+-        }
+-
+-        public override int GetHashCode()
+-        {
+-            return Gen.HashCombineInt(relPath.GetHashCode(), hash);
+-        }
+-    }
+-
+     [HarmonyPatch(typeof(ModLister), nameof(ModLister.RebuildModList))]
+     static class ClearCacheRebuildModList
+     {
+diff --git a/Source/Client/Networking/State/ClientJoiningState.cs b/Source/Client/Networking/State/ClientJoiningState.cs
+index 3bef9d0..71783c2 100644
+--- a/Source/Client/Networking/State/ClientJoiningState.cs
++++ b/Source/Client/Networking/State/ClientJoiningState.cs
+@@ -113,7 +113,8 @@ namespace Multiplayer.Client
+ 
+             void Complete()
+             {
+-                if (JoinData.CompareToLocal(remoteInfo) && !defDiff)
++                var compatibility = JoinData.Compare(remoteInfo);
++                if (compatibility.Matches && !defDiff)
+                 {
+                     StartDownloading();
+                     return;
+@@ -127,7 +128,7 @@ namespace Multiplayer.Client
+                     .Take(10)
+                     .Join(kv => $"{kv.Key}: {kv.Value.status}", "\n");
+ 
+-                Find.WindowStack.Add(new JoinDataWindow(remoteInfo){
++                Find.WindowStack.Add(new JoinDataWindow(remoteInfo, compatibility){
+                     connectAnywayDisabled = defDiff ? "MpMismatchDefsDiff".Translate() + defDiffStr : null,
+                     connectAnywayCallback = StartDownloading
+                 });
+diff --git a/Source/Client/Windows/JoinDataWindow.cs b/Source/Client/Windows/JoinDataWindow.cs
+index ffd2aff..afd869e 100644
+--- a/Source/Client/Windows/JoinDataWindow.cs
++++ b/Source/Client/Windows/JoinDataWindow.cs
+@@ -50,6 +50,7 @@ namespace Multiplayer.Client
+         private RemoteData remote;
+         private Node filesRoot;
+         private Node configsRoot;
++        private JoinCompatibility? initialCompatibility;
+         public string connectAnywayDisabled;
+         public Action connectAnywayCallback;
+         private ModFileDict filesForUI;
+@@ -63,6 +64,11 @@ namespace Multiplayer.Client
+             closeOnCancel = false;
+         }
+ 
++        internal JoinDataWindow(RemoteData remote, JoinCompatibility compatibility) : this(remote)
++        {
++            initialCompatibility = compatibility;
++        }
++
+         public override void PostOpen()
+         {
+             base.PostOpen();
+@@ -267,13 +273,11 @@ namespace Multiplayer.Client
+ 
+         private string DiffString()
+         {
+-            var str = "";
+-            str += $"RW version match: {remote.remoteMpVersion == MpVersion.Version}, ";
+-            str += $"Mod list diff: {modListDiff}, ";
+-            str += $"Files match: {!filesRoot.children.Any()}, ";
+-            str += $"Config sync enabled: {remote.hasConfigs}, ";
+-            str += $"Configs match: {!configsRoot.children.Any()}";
+-            return str;
++            var comparison = initialCompatibility ?? JoinData.Compare(remote);
++            return $"RW version match: {comparison.RimWorldMatches}, MP version match: {comparison.MultiplayerMatches}, " +
++                $"Mod list diff: {comparison.Mods}, Files match: {comparison.FilesMatch}, " +
++                $"Config sync enabled: {remote.hasConfigs}, Configs match: {comparison.ConfigsMatch}, " +
++                $"Defs match: {connectAnywayDisabled == null}";
+         }
+ 
+         private void DrawGeneralTab(Rect inRect)
+@@ -294,11 +298,11 @@ namespace Multiplayer.Client
+                 Widgets.CheckboxLabeled(modData, "MpMismatchModList".Translate(), ref modListsMatch);
+                 modData = modData.Down(modDataHeight);
+ 
+-                var modFilesMatch = !filesRoot.children.Any();
++                var modFilesMatch = initialCompatibility?.FilesMatch ?? !filesRoot.children.Any();
+                 Widgets.CheckboxLabeled(modData, "MpMismatchFiles".Translate(), ref modFilesMatch);
+                 modData = modData.Down(modDataHeight);
+ 
+-                var modConfigsMatch = !remote.hasConfigs || !configsRoot.children.Any();
++                var modConfigsMatch = initialCompatibility?.ConfigsMatch ?? (!remote.hasConfigs || !configsRoot.children.Any());
+                 Widgets.DrawAltRect(modData);
+                 Widgets.CheckboxLabeled(modData, "MpMismatchConfigs".Translate(), ref modConfigsMatch);
+                 modData = modData.Down(modDataHeight);
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 8a56d17..0e047d4 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -41,6 +41,7 @@
+       <Compile Include="../Client/Patches/HskModCommandResolver.cs" Link="HskModCommandResolver.cs" />
+       <Compile Include="../Client/Patches/HskStargateTransfer.cs" Link="HskStargateTransfer.cs" />
+       <Compile Include="../Client/Patches/HskDrugPolicyCachePatch.cs" Link="HskDrugPolicyCachePatch.cs" />
++      <Compile Include="../Client/Networking/ModFileDict.cs" Link="ModFileDict.cs" />
+     </ItemGroup>
+ 
+ </Project>

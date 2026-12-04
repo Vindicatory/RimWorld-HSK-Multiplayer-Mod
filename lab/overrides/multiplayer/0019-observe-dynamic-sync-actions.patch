@@ -1,0 +1,12 @@
+diff --git a/Source/Client/Syncing/Handler/SyncAction.cs b/Source/Client/Syncing/Handler/SyncAction.cs
+index bc36de1..8f2c05a 100644
+--- a/Source/Client/Syncing/Handler/SyncAction.cs
++++ b/Source/Client/Syncing/Handler/SyncAction.cs
+@@ -88,6 +88,7 @@ namespace Multiplayer.Client
+             Multiplayer.WriterLog.AddCurrentNode(writer);
+ 
+             SendSyncCommand(mapId, writer);
++            HskCommandInventory.ObserveSyncAction(original.Method, syncId);
+         }
+ 
+         public override void Handle(ByteReader data)

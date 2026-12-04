@@ -1,0 +1,34 @@
+namespace Multiplayer.Client;
+
+internal sealed class HskScenarioReplay(int startedAt, int expectedPlayer)
+{
+    private const int Timeout = 180;
+    private const int ObserveFor = 6;
+    private int count;
+    private bool wrongPlayer;
+    private bool wrongTarget;
+
+    public int Tick { get; private set; } = -1;
+
+    public void Observe(int player, int tick, bool matchesTarget = true)
+    {
+        if (count++ == 0)
+            Tick = tick;
+        wrongPlayer |= player != expectedPlayer;
+        wrongTarget |= !matchesTarget;
+    }
+
+    // Null means the command is still in flight or within the duplicate observation window.
+    public string Result(int tick)
+    {
+        if (count == 0)
+            return tick - startedAt >= Timeout ? "missing-command" : null;
+        if (wrongPlayer)
+            return "wrong-player";
+        if (wrongTarget)
+            return "wrong-target";
+        if (count > 1)
+            return "duplicate-command";
+        return tick - Tick >= ObserveFor ? "replayed" : null;
+    }
+}

@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using Multiplayer.Common;
 
 namespace Multiplayer.Client;
 
 internal static class QuicktestHandshake
 {
     internal const string FileName = "Quicktest-Ready.txt";
+    internal const AutoJoinPointFlags AutomaticJoinPoints = AutoJoinPointFlags.Join;
 
     internal static void Publish(string path, string token) => File.WriteAllText(path, token + "\n");
 

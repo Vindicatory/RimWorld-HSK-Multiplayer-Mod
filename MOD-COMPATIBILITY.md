@@ -27,6 +27,8 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Misc. Robots | `haplo.miscellaneous.robots` | 🟠 Fix awaiting retest | Enabled | Battery and missing-robot visual effects now use isolated RNG. Verify the robot lifecycle in co-op. [Audit notes](README.md#audit-random-calls-in-mod-dlls) |
 | Pick Up And Haul | `mehni.pickupandhaul` | 🟠 Fix awaiting retest | Enabled | The unload job now gets an ID only when needed. Repeat ordered jobs from each peer. [Findings](PROGRESS.md#latest-desync-evidence) |
 | Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | Multiplayer bypasses the forbidden-state and drug-policy caches. The in-game suite checks the latter with repeatable RNG probes. The door reachability cache remains an audit candidate. [Findings](PROGRESS.md#drug-policy-cache-and-in-game-regression-coverage) |
+| Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
+| Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
 | RimThemesLite | `skyarkhangel.rimthemeslite` | 🟠 Fix awaiting retest | Enabled | The lab patched menu order and filtered appearance settings from the join comparison. Verify a fresh join. [Findings](PROGRESS.md#latest-desync-evidence) |
 | Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Both peers registered 51 commands and five serializers. Switching fire mode worked in a manual run. Full combat, equipment changes, and reconnect still need coverage. [CE audit](PROGRESS.md#combat-extended-audit) |
 | Multiplayer | `rwmt.multiplayer` | 🟡 Partially verified | Enabled | Two-peer join and play worked in earlier runs. Registry and tick-boundary regressions pass. The new handshake still needs an in-game run. [Network review](PROGRESS.md#multiplayer-network-model-review) |
@@ -152,9 +154,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | SeedsPlease | `notfood.seedsplease` | ⚪ Unknown |
 | Sensible Bed Ownership | `sensiblebedownership.1trickpwnyta` | ⚪ Unknown |
 | Set Up Camp | `syrchalis.setupcamp` | ⚪ Unknown |
-| Simple FX: Smoke | `owlchemist.simplefx.smoke2` | ⚪ Unknown |
 | Simple sidearms | `petetimessix.simplesidearms` | ⚪ Unknown |
-| Skynet | `skyarkhangel.skynet` | ⚪ Unknown |
 | Snap Out! | `weilbyte.snapout` | ⚪ Unknown |
 | Social Interface | `dimonsever000.socialinterface.specific` | ⚪ Unknown |
 | Survival Tools Lite | `skyarkhangel.survivaltoolslite` | ⚪ Unknown |

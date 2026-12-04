@@ -15,6 +15,7 @@ internal static class HskSyncRegistry
         var fingerprint = SyncRegistryFingerprint.Create(Sync.handlers.Select(handler => handler.DescribeRegistration()),
             Multiplayer.serialization.DescribeRegisteredSerializers().Concat(DescribeIndexedTypes()), ready);
         Log.Message($"HSK Lab sync registry: commands={fingerprint.Commands}, serializers={fingerprint.Serializers}, ready={ready}");
+        HskCommandInventory.Export(fingerprint.Commands);
         return fingerprint;
     }
 

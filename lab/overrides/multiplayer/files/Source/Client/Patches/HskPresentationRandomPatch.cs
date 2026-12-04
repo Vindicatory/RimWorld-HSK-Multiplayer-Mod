@@ -30,6 +30,7 @@ internal static class HskPresentationRandomPatch
         ("AIRobot.MoteThrowHelper", "AIRobot.MoteThrowHelper", "ThrowBatteryXYZ"),
         ("AIRobot.MoteThrowHelper", "AIRobot.MoteThrowHelper", "ThrowNoRobotSign"),
         ("SK.ProjectileCE_Bullet_RL", "SK.Util", "ThrowSmokeForRocketsandMortars"),
+        ("Flecker.CompFlecker", "Flecker.CompFlecker", "ThrowFleck"),
     };
 
     [ThreadStatic]
@@ -78,4 +79,5 @@ internal static class HskPresentationRandomPatch
         DeferredStackTracing.ignoreTraces--;
         Rand.PopState();
     }
+
 }

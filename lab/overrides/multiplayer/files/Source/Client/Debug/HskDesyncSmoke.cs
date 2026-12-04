@@ -31,10 +31,12 @@ internal static class HskDesyncSmoke
         ("turret-mode", Turrets),
     };
 
-    private sealed record Run(Game Game, Map Map, int Start, int MapTick)
+    private sealed record Run(Game Game, Map Map, int Start, TimeSpeed OriginalSpeed)
     {
         public List<Outcome> Results { get; } = new();
-        public ITickable ClockToRestore { get; set; }
+        public bool CommandsStarted { get; set; }
+        public int LiveStart { get; set; } = -1;
+        public int MapTick { get; set; }
     }
 
     private readonly record struct Outcome(string Status, string Evidence);
@@ -48,28 +50,26 @@ internal static class HskDesyncSmoke
             return;
         }
 
-        if (pending != null)
+        if (pending != null || TickPatch.Simulating || Multiplayer.IsReplay)
             return;
 
         var mapTime = map.AsyncTime();
-        var run = new Run(Current.Game, map, TickPatch.Timer, mapTime.mapTicks);
+        var clock = Clock(mapTime);
+        var run = new Run(Current.Game, map, TickPatch.Timer, clock.DesiredTimeSpeed);
         pending = run;
-        Write(run, "begin", "RUNNING", string.Join(",", checks.Select(check => check.Name).Append(AfterTicks)));
+        Write(run, "begin", "RUNNING", string.Join(",", checks.Select(check => check.Name).Concat(HskCommandScenarios.Names).Append(AfterTicks)));
         foreach (var check in checks)
             Sample(run, check.Name, () => check.Read(map));
 
-        if (TickPatch.currentExecutingCmdIssuedBySelf && Multiplayer.LocalServer != null && !TickPatch.Simulating &&
-            !Multiplayer.GameComp.IsLowestWins && mapTime.DesiredTimeSpeed == TimeSpeed.Paused &&
-            mapTime.ActualRateMultiplier(TimeSpeed.Normal) > 0f)
-        {
-            ITickable clock = Multiplayer.GameComp.asyncTime ? mapTime : Multiplayer.AsyncWorldTime;
-            if (clock.DesiredTimeSpeed == TimeSpeed.Paused)
-            {
-                MpTimeControls.SendTimeChange(clock, TimeSpeed.Normal);
-                run.ClockToRestore = clock;
-            }
-        }
+        HskCommandScenarios.Begin(map, (name, status, evidence) => Sample(run, name, () => new Outcome(status, evidence)));
+        if (CanControlTime && clock.DesiredTimeSpeed != TimeSpeed.Paused)
+            MpTimeControls.SendTimeChange(clock, TimeSpeed.Paused);
     }
+
+    private static ITickable Clock(AsyncTimeComp mapTime) =>
+        Multiplayer.GameComp.asyncTime ? mapTime : Multiplayer.AsyncWorldTime;
+
+    private static bool CanControlTime => Multiplayer.LocalServer != null && !Multiplayer.GameComp.IsLowestWins;
 
     [HarmonyPatch(typeof(ConstantTicker), nameof(ConstantTicker.Tick))]
     private static class FinishOnTick
@@ -85,12 +85,34 @@ internal static class HskDesyncSmoke
             }
 
             var mapTime = run.Map.AsyncTime();
+            var clock = Clock(mapTime);
+            if (run.LiveStart < 0)
+            {
+                if (!run.CommandsStarted && clock.DesiredTimeSpeed != TimeSpeed.Paused && TickPatch.Timer - run.Start < 180)
+                    return;
+                run.CommandsStarted = true;
+                if (!HskCommandScenarios.Advance())
+                    return;
+                if (run.Results.Skip(checks.Length).Any(result => result.Status == "FAIL"))
+                {
+                    Finish(() => Skip("command-phase-failed"));
+                    return;
+                }
+
+                run.LiveStart = TickPatch.Timer;
+                run.MapTick = mapTime.mapTicks;
+                if (CanControlTime && clock.DesiredTimeSpeed == TimeSpeed.Paused &&
+                    mapTime.ActualRateMultiplier(TimeSpeed.Normal) > 0f)
+                    MpTimeControls.SendTimeChange(clock, run.OriginalSpeed == TimeSpeed.Paused ? TimeSpeed.Normal : run.OriginalSpeed);
+                return;
+            }
+
             int elapsed = mapTime.mapTicks - run.MapTick;
-            if (elapsed < 60 && TickPatch.Timer - run.Start < 900)
+            if (elapsed < 60 && TickPatch.Timer - run.LiveStart < 900)
                 return;
             Finish(() => elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
                 FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}")));
-            if (run.ClockToRestore is { DesiredTimeSpeed: TimeSpeed.Normal } clock)
+            if (CanControlTime && run.OriginalSpeed == TimeSpeed.Paused && clock.DesiredTimeSpeed == TimeSpeed.Normal)
                 MpTimeControls.SendTimeChange(clock, TimeSpeed.Paused);
         }
     }
@@ -112,6 +134,7 @@ internal static class HskDesyncSmoke
         if (pending is not { } run)
             return;
         pending = null;
+        HskCommandScenarios.End("run-ended");
         var final = Sample(run, AfterTicks, read);
         int passed = run.Results.Count(outcome => outcome.Status == "PASS");
         int failed = run.Results.Count(outcome => outcome.Status == "FAIL");

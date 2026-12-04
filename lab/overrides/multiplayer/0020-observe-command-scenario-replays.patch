@@ -1,0 +1,36 @@
+diff --git a/Source/Client/AsyncTime/AsyncTimeComp.cs b/Source/Client/AsyncTime/AsyncTimeComp.cs
+index 6cc5350..e6bba5a 100644
+--- a/Source/Client/AsyncTime/AsyncTimeComp.cs
++++ b/Source/Client/AsyncTime/AsyncTimeComp.cs
+@@ -416,6 +416,7 @@ namespace Multiplayer.Client
+ 
+                     designator.DesignateThing(thing);
+                     designator.Finalize(true);
++                    HskCommandScenarios.ObserveDesignator(designator, thing);
+                 }
+ 
+                 SyncMethods.TryDirtyCurrentPawnTable(designator);
+diff --git a/Source/Client/Syncing/Handler/SyncMethod.cs b/Source/Client/Syncing/Handler/SyncMethod.cs
+index 80526a5..0f3dc5f 100644
+--- a/Source/Client/Syncing/Handler/SyncMethod.cs
++++ b/Source/Client/Syncing/Handler/SyncMethod.cs
+@@ -180,6 +180,7 @@ namespace Multiplayer.Client
+             methodDelegate.Invoke(target, args);
+ 
+             afterCall?.Invoke(target, args);
++            HskCommandScenarios.ObserveMethod(this, target);
+         }
+ 
+         protected virtual object ReadTarget(ByteReader data)
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 0e047d4..6338c26 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -42,6 +42,7 @@
+       <Compile Include="../Client/Patches/HskStargateTransfer.cs" Link="HskStargateTransfer.cs" />
+       <Compile Include="../Client/Patches/HskDrugPolicyCachePatch.cs" Link="HskDrugPolicyCachePatch.cs" />
+       <Compile Include="../Client/Networking/ModFileDict.cs" Link="ModFileDict.cs" />
++      <Compile Include="../Client/Debug/HskScenarioReplay.cs" Link="HskScenarioReplay.cs" />
+     </ItemGroup>
+ 
+ </Project>

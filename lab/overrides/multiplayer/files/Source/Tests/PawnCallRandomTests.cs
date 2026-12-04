@@ -121,6 +121,19 @@ namespace Verse
     internal static class Find
     {
         public static TickManager TickManager { get; } = new();
+        public static Map? CurrentMap { get; set; }
+    }
+
+    internal sealed class Map { }
+
+    internal sealed class Thing
+    {
+        public Map? MapHeld { get; set; }
+    }
+
+    internal class ThingComp
+    {
+        public Thing? parent;
     }
 
     internal static class Rand
@@ -129,6 +142,7 @@ namespace Verse
         public static int State { get; set; }
 
         public static int Next() => ++State;
+        public static int Int => Next();
 
         public static void PushState(int seed)
         {

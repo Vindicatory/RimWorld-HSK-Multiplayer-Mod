@@ -1,0 +1,68 @@
+# In-game command regression plan
+
+The target is one repeatable two-peer regression per distinct gameplay action in the pinned HSK profile. Each regression should exercise the normal player entry point and check the resulting shared state on the host and client. The existing **Run all desync tests** action is the entry point for the growing suite.
+
+The current static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The current 51 Combat Extended and six Defensive Positions registrations are immediate starting points.
+
+## Build the command inventory
+
+Quicktest records each peer's actual Multiplayer registrations in `HSK-CommandInventory.log` when it connects. A marker in `Player.log` identifies the matching capture for the current session. The capture also records the first use of supported gizmos, toggles, float-menu options, designators, and mod dialogs. Dynamic Multiplayer actions record their actual callback and command ID. A replay entry records that the handler returned on that peer. Gameplay assertions belong to the regression cases.
+
+To collect in another multiplayer debug session, use **Debug actions → HSK Multiplayer Lab → Start command inventory capture**. Exercise the controls on the host and client, then regenerate the report while the logs are available.
+
+```powershell
+.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest
+.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest --catalog
+.\lab\Audit-Rng.cmd .lab\r\HSK-quicktest --commands
+```
+
+The first two commands refresh the static evidence after a profile or build change. The third joins the existing evidence and logs into `command-inventory.tsv` and `command-inventory-packages.tsv` in the selected run directory. Static and runtime methods are joined by assembly module ID and metadata token, so overloads and same-name DLLs keep their own records. The inventory also displays signatures and each peer's wire IDs. A partial or missing registry remains pending. Packages with no evidence still appear in the package report.
+
+The initial combined report covers all 181 packages. It contains 516 static entries across 51 packages, including 488 from active packages and 28 from optional packages. The first join with the capture build adds the two real runtime registries to this baseline.
+
+Normal input coverage expands with the controls exercised in-game. A callback can dispatch through another method, and a dialog open is evidence of the entry point only. Follow unresolved entries through their caller, packet, and saved-state change. Also review XML-generated controls and context-specific actions that appear only with certain equipment, DLC content, maps, factions, or permissions. Optional and excluded packages get their own prepared profiles when their fixtures are ready.
+
+## Implementation order
+
+| Milestone | Deliverable | Completion check |
+| --- | --- | --- |
+| 1. Inventory | Export the runtime registry with stable signatures and declaring assemblies. Merge it with the static command audit and an in-game inventory of gizmos, float menus, hotkeys, dialogs, and designators. Record the package, entry point, expected command, fixture, and state assertion for each action. | Every candidate in the pinned profile has an inventory entry or a documented reason it can stay local. A new registration or an unresolved gameplay control appears as a coverage gap. |
+| 2. Test runner and fixtures | Extend the one-click runner with resettable test saves, host and client action dispatch, and a command observation hook. Start with a map containing HSK salvage, CE turrets and ammo, and hauling targets. Add a second map when a scenario requires it. | Replaying a case from the same fixture reports the command signature and replay tick, expected effect, and comparable state on both peers. Missing fixtures and absent or duplicate commands have explicit results. |
+| 3. Regressions for observed failures | Cover turret assignment, fire mode, forced attack, bursts and reloads, HSK wreck deconstruction and container opening, Pick Up And Haul ordered jobs, and drug-policy RNG. Follow with Defensive Positions, CE loadouts and attachments, and Stargates. | Commands issued from the client replay on the host. The affected entities and RNG or ID state match after execution. The high-risk cases also pass after save and reconnect. |
+| 4. Remaining active mods | Reuse fixtures by system for storage, medicine, scheduling, construction, logistics, and cross-map travel. Parameterize similar actions and use representative and boundary inputs for each action. | Every gameplay action in the pinned inventory has a passing scenario or an open issue with a reproducible case. The one-click suite reports coverage against that inventory. |
+| 5. Optional profile coverage | Prepare separate profiles for controls requiring optional or excluded packages and their supported combinations. Keep the inventory for any package whose prerequisite may be missing. | Each eligible action has a recorded fixture and result in its own profile. The main Quicktest inventory continues to represent the pinned active load order. |
+
+### First fixture backlog
+
+| Package or feature | Player entry point | Fixture | Expected effect on both peers |
+| --- | --- | --- | --- |
+| Combat Extended | Change fire mode or order a forced attack from a turret gizmo | Crewed CE turret, ammunition, and a target | The expected command replays once and the fire mode or forced target agrees. The subsequent shot agrees on ammo, remaining burst, and map RNG. |
+| Core SK wreck | Order deconstruction or salvage | Landed HSK wreck that permits salvage | The same job starts, the wreck is removed, and the same loot appears with matching thing IDs. |
+| Container loot | Open a container through the available command | Unopened container with deterministic loot that includes food | The container opens once and loot, ingredients, thing IDs, and RNG agree. |
+| Pick Up And Haul | Give a pawn a haul order from the float menu | Carrier with space for items and a valid destination | The job and reservations agree, including when the unload branch is unnecessary. |
+| Performance Optimizer and Ideology | Evaluate drug policy from a gameplay job | Pawn with a chance-based drug precept and drug hauling available | Different local query histories yield the same decision and consume the same RNG. |
+| Defensive Positions | Save, recall, and clear a formation | Draftable squad with several distinct cells | Slot and squad membership agree, including after reconnect. |
+| Core SK Stargate | Stage and recall a transfer | Two charged gates with a staged occupant | Both peers agree on the pawn's location, charge spent, and pending transit across reconnect. |
+
+### Implemented command scenarios
+
+| Scenario | Player control | Assertions |
+| --- | --- | --- |
+| CE fire, aim, and targeting area | The turret's three mode gizmos | Each accepted command replays once on the correct comp and advances to the expected mode. A full cycle restores the starting value. |
+| CE hold fire | The turret's hold-fire toggle | An idle turret toggles to the opposite state and back. |
+| HSK wreck designation | The Deconstruct and Cancel designators | An unmarked wreck acquires the deconstruction designation, then the second peer cancels it while the map is paused. |
+| Forbid item | The stock forbid toggle on a map item | The synchronized `CompForbiddable` setter applies once per action. The second peer restores the original flag. |
+
+Use **Place command test fixtures** on a disposable map to prepare the KPV and wreck. Save the prepared map as a checkpoint for repeat runs. The command suite reports each step under the existing smoke run ID. An absent, duplicate, wrong-player, wrong-target, or wrong-state replay fails the scenario.
+
+The next fixture work adds a pawn and job target for forced orders, an unopened loot container with a known food drop, and a loaded turret with a target. Those fixtures support active job start and completion, container opening, and live firing checks. Follow with a saved Defensive Positions squad and a two-gate Stargate checkpoint. Use the existing command inventory to track each candidate through fixture setup, command execution, and a confirmed two-peer result.
+
+## Case contract
+
+1. Load a known save and select the acting peer, map, target, and initial game state. Use an isolated copy for commands that destroy or move entities.
+2. Trigger the normal control and observe the resulting network command. For local presentation actions, verify that shared state stays the same.
+3. Assert the expected gameplay effect on each peer. Check command count and replay order, target identity, affected state, RNG, and shared ID counters where relevant.
+4. Repeat with the other peer for ownership-sensitive commands. For serialization-sensitive cases, repeat after reconnect. Use different local selection or camera state for paths tied to UI history.
+5. Log package, action, acting peer, command signature, tick, and per-peer results under one run ID. A skip leaves a coverage gap and identifies the missing fixture.
+
+Budget roughly one to two weeks for the inventory, runner, and first high-risk fixtures once the test saves are available. Treat the remaining pinned-profile coverage as several more weeks to a few months, depending on the inventory and the number of confirmed sync bugs. Track coverage by tested actions as the HSK snapshot changes.

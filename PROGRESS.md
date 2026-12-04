@@ -36,6 +36,25 @@ The next manual run registered 51 CE commands and five workers on both peers. Th
 
 Reports are from the December 4 Quicktest runs in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
 
+### Full colony test and short reloads
+
+The full setup produced Desync-26 through Desync-35. The server's default desync handler requests a join point, which runs `SaveAndReload` on the host as part of a long event. The repeated asset unloads are consistent with that recovery path. Quicktest now creates automatic join points on connection only. It can still pause on desync and create a recovery point on demand.
+
+The command registry dump reached Unity's message limit on both peers. The client recorded early smoke passes, including a `PASS` for the chance-based drug policy, then lost the final result block. Registry rows now go to `HSK-CommandInventory.log`, linked by a session marker in `Player.log`. The client startup log also isolated the remaining false warning to the RimWorld version field despite both engines logging `1.5.4409 rev1120`. The handshake and dialog now use the revision-qualified version string.
+
+| Report | First evidenced divergence | Action |
+| --- | --- | --- |
+| Desync-26 | At sync tick 10093, **Make colony (full)** generated pawns and their relations. The RNG was still equal when the pawn tech-hediff branch began to differ. | Capture pawn generation inputs and tech-hediff choices on both peers. Use a saved fixture for later regression runs. |
+| Desync-27 through Desync-30 | At ticks 16079, 17036, 18192, and 23619, the host created germ filth and allocated a thing ID while the client continued ticking pawns. Both the germ-drop and infection paths in Communicable Diseases construct unseeded `System.Random` instances. | Seed both decisions from the shared simulation RNG in multiplayer and during reload. Prioritize unseeded constructors on gameplay paths in the audit. |
+| Desync-31 | At tick 26067, the host began Skynet corpse reanimation and allocated a letter ID while the client continued with turret targeting. The corpse tick and reanimation incident choose the locally viewed map. | Use the corpse's owning map in the tick and the explicit incident map in reanimation. Review the related explosion fallback and record map context when reanimation branches. |
+| Desync-32 | At tick 31610, the host created raid loot while the client split a stack to distribute raid loot. Both traces still had the same RNG at the first differing allocation. | Compare the generated loot, recipients, and allocation order for the same debug raid setup. |
+| Desync-33 | At tick 34494, the peers entered RNG calls for different pawns in the same map tick. | Compare pawn tick order and carried contents around the preceding recovery point. |
+| Desync-34 and Desync-35 | At ticks 42407 and 44386, one peer created a viewport-dependent Flecker effect while the other continued simulation with the same RNG state. | Isolate the confirmed smoke leaf from gameplay RNG. Keep the surrounding tick and its room or reachability queries on their existing path. Retest with different maps or views on each peer. |
+
+This build is deployed to Quicktest. All 88 focused Multiplayer tests and three inventory tests passed. Profile preflight reported zero errors. The capture from this playtest contains 878 client registrations. The game's log cap cut off the host's registry before its closing record.
+
+### Reports through Desync-23
+
 | Report | First differing tick | Observation |
 | --- | ---: | --- |
 | Desync-25 | 25345 | At map tick 9654, both peers reached trace 172 with identical RNG before `Human872` evaluated drug hauling. The host made four RNG draws inside `IsTeetotaler`. The client went straight to the next drug policy check. Performance Optimizer's installed prefix can return a locally cached answer and skip that evaluation. |
@@ -85,6 +104,26 @@ The production build is deployed to Quicktest. All 70 focused Multiplayer tests 
 The **Run all desync tests** button runs every registered lab check and reports the test plan, per-check results, and final totals in both `Player.log` files under a shared run ID. Quicktest can advance a paused map for the live check using Multiplayer's normal time controls. Disconnecting or desyncing before the final sample records the interruption under the same run ID. The log comparator reads the plan emitted by the game, so future checks are picked up automatically.
 
 The updated build is deployed to Quicktest. All 11 tests for smoke log comparison passed, and profile preflight reported zero errors.
+
+The December 4 in-game run `2759/0` completed on both peers with five matching passes and one skip. Pawn jobs and targets, buildings, HSK wreck eligibility, and CE turret fire mode matched. At map tick 1201 the RNG state, thing and job ID counters, and map fingerprints also matched. The drug policy check reported `no-chance-precept`, so this run provides no gameplay evidence for the Desync-24 and Desync-25 fix. The session logged no desync, and the latest archive still predates the run. The client showed the join warning despite matching versions, mod files, configs, and runtime registry fingerprints, then loaded the map successfully.
+
+The join gate and warning now use the same comparison. The gate checks normalized relative paths and hashes within the agreed mod list and applies the local-config exclusions on both sides of the comparison. The log reports the RimWorld and Multiplayer version results separately, along with definitions, files, and configs. The build is deployed to Quicktest. All 75 focused Multiplayer tests passed, including five join file comparisons, and profile preflight reported zero errors. Repeat a fresh Quicktest join to confirm the warning is gone.
+
+The [command regression plan](COMMAND-TEST-PLAN.md) starts with 488 static command rows across 44 packages and defines how to turn them into a measured inventory and two-peer gameplay coverage.
+
+The first command inventory is generated under `.lab/r/HSK-quicktest/`. The package report lists all 181 packages, and the combined report has 516 static candidate entries across 51 packages. The deployed capture build records actual registrations, supported player controls, dynamic sync callbacks, and observed command replay. The report links methods by module ID and metadata token and keeps profile and gameplay verification gaps visible. Seven audit and inventory tests passed, and profile preflight reported zero errors. The next Quicktest join is the first runtime capture for this inventory. The plan records the initial fixture backlog and separate work for optional profiles.
+
+### Two-peer command scenarios
+
+The Quicktest build includes six command scenarios under **Run all desync tests**. CE fire mode, aim mode, target area, and hold fire use the turret's existing controls. The wreck case uses Deconstruct and Cancel while paused. The item case uses the stock forbid toggle. The two players alternate, each replay must match the expected source and target, and the report compares the resulting state, command tick, RNG and ID counters. The command phase keeps a failed run paused for inspection. The fixture debug tool places a KPV and an HSK wreck on clear ground for a repeatable test save.
+
+The production build and all 80 focused Multiplayer tests passed, including five checks for replay tracking. The build is deployed to Quicktest and profile preflight reported zero errors. Run the suite on a shared test map to record gameplay results. The next fixtures cover forced pawn jobs, container opening with food loot, and a live turret burst before expanding to Defensive Positions and Stargate.
+
+### Combat test fixture
+
+**Spawn test battle (5 vs 5)** places two armed squads on the current map through Multiplayer's synchronized debug tool. It uses ordinary pawn and weapon generation, avoids generating relatives for this fixture, and prepares Combat Extended magazines and matching spare ammunition. The action requires open space on both sides of the cursor. Compare `HSK_BATTLE` lines from both peers to verify the pawn IDs, kinds, weapons, factions, and spawn cells before starting combat. RimWorld's built-in **Battle Royale** is a benchmark that queues arenas on separate maps and requires about 30 percent planet coverage.
+
+The build is deployed to Quicktest. All 91 focused Multiplayer tests passed, including three formation-layout regressions, and profile preflight reported zero errors.
 
 ## Multiplayer network model review
 

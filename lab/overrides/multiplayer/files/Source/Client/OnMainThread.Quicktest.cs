@@ -66,6 +66,7 @@ namespace Multiplayer.Client
                 directAddress = $"127.0.0.1:{MultiplayerServer.DefaultPort}",
                 lan = false,
                 debugMode = true,
+                autoJoinPoint = QuicktestHandshake.AutomaticJoinPoints,
             };
             if (HostWindow.TryStartLocalServer(settings))
             {
