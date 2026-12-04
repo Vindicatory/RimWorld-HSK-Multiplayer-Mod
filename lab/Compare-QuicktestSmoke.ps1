@@ -1,5 +1,9 @@
 #requires -Version 7.0
-param([string]$RunPath = (Join-Path (Split-Path -Parent $PSScriptRoot) '.lab/r/HSK-quicktest'))
+param(
+    [string]$RunPath = (Join-Path (Split-Path -Parent $PSScriptRoot) '.lab/r/HSK-quicktest'),
+    [string]$RunId,
+    [switch]$RequireAll
+)
 
 $ErrorActionPreference = 'Stop'
 $required = @('pawns', 'buildings', 'drug-policy', 'wreck-eligibility', 'turret-mode', 'after-ticks')
@@ -13,6 +17,7 @@ function Read-LatestSmoke($Role) {
     try {
         while ($null -ne ($line = $reader.ReadLine())) {
             if ($line -notmatch '^HSK_SMOKE (\d+/-?\d+) ([a-z-]+) (RUNNING|PASS|FAIL|SKIP|INCOMPLETE) (\S+)$') { continue }
+            if ($RunId -and $Matches[1] -cne $RunId) { continue }
             if ($null -eq $last -or $last.Id -ne $Matches[1] -or $Matches[2] -eq 'begin') {
                 $last = [pscustomobject]@{ Id = $Matches[1]; Plan = $null; Summary = $null; Checks = @{} }
             }
@@ -43,6 +48,9 @@ if ($hostSmoke.Plan -cne $clientSmoke.Plan) {
 }
 if ($null -ne $hostSmoke.Plan) {
     $required = $hostSmoke.Plan.Split(',')
+} elseif ($RequireAll) {
+    Write-Output 'PENDING no declared full-suite test plan'
+    exit 2
 }
 foreach ($name in $required) {
     $left = $hostSmoke.Checks[$name]
@@ -63,7 +71,9 @@ foreach ($name in $required) {
         continue
     }
     Write-Output "$($left[0]) $name $($left[1])"
-    if ($name -eq 'after-ticks' -and $left[0] -eq 'SKIP') { $pending = $true }
+    if (($RequireAll -and $left[0] -ne 'PASS') -or ($name -eq 'after-ticks' -and $left[0] -eq 'SKIP')) {
+        $pending = $true
+    }
 }
 
 if ($null -ne $hostSmoke.Plan) {

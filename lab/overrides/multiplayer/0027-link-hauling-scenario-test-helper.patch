@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index cc07302..f9b1aa0 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -43,6 +43,7 @@
+       <Compile Include="../Client/Patches/HskDrugPolicyCachePatch.cs" Link="HskDrugPolicyCachePatch.cs" />
+       <Compile Include="../Client/Networking/ModFileDict.cs" Link="ModFileDict.cs" />
+       <Compile Include="../Client/Debug/HskScenarioReplay.cs" Link="HskScenarioReplay.cs" />
++      <Compile Include="../Client/Debug/HskHaulProgress.cs" Link="HskHaulProgress.cs" />
+       <Compile Include="../Client/Patches/HskDiseaseRandom.cs" Link="HskDiseaseRandom.cs" />
+       <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
+       <Compile Include="../Client/Debug/HskBattleLayout.cs" Link="HskBattleLayout.cs" />

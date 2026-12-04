@@ -28,6 +28,7 @@ namespace Multiplayer.Client
                 TryHostQuickTest();
             if (!string.IsNullOrEmpty(quickTestJoinToken))
                 TryJoinQuickTest();
+            HskFullQuicktest.Update();
         }
 
         private void TryHostQuickTest()

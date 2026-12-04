@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using Multiplayer.Client.AsyncTime;
+using Multiplayer.Common;
+using Multiplayer.Client.AsyncTime;
+using Multiplayer.Client.Desyncs;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace Multiplayer.Client;
+
+internal sealed class HskFullGameplay
+{
+    internal static readonly string[] LiveNames =
+        { "container-open-loot", "wreck-food-loot", "ce-turret-burst", "ce-turret-reload" };
+    private const string Burst = "ce-turret-burst";
+    private const string Reload = "ce-turret-reload";
+    private static readonly MethodInfo unloadCheck = AccessTools.TypeByName("PickUpAndHaul.PawnUnloadChecker") is { } type
+        ? AccessTools.DeclaredMethod(type, "CheckIfPawnShouldUnloadInventory", new[] { typeof(Pawn), typeof(bool) })
+        : null;
+
+    private readonly Map map;
+    private readonly Thing meal;
+    private readonly Thing haulItem;
+    private readonly IntVec3 stockpileCell;
+    private readonly IntVec3 wreckCell;
+    private readonly Pawn hauler;
+    private readonly HashSet<int> previousMeals;
+    private readonly HashSet<string> reported = new();
+    private readonly ThingComp ammo;
+    private readonly MethodInfo attack;
+    private readonly MethodInfo reload;
+    private readonly FieldInfo forcedTarget;
+    private readonly PropertyInfo magazine;
+    private readonly int originalRounds;
+    private readonly int magazineSize;
+    private HskScenarioReplay replay;
+    private MethodInfo expected;
+    private object commandTarget;
+    private IntVec3 shotCell;
+    private int roundsBeforeReload = -1;
+
+    internal Building Turret { get; }
+    internal Building Wreck { get; }
+    internal Building_Casket Crate { get; }
+    internal Pawn Operator { get; }
+    internal Pawn Opener { get; }
+    internal Pawn Salvager { get; }
+    internal HskHaulScenario Haul { get; }
+
+    internal HskFullGameplay(Map map, Building turret, Building wreck, Building_Casket crate, Thing meal,
+        Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager)
+    {
+        this.map = map;
+        this.meal = meal;
+        this.hauler = hauler;
+        haulItem = item;
+        stockpileCell = storage;
+        Turret = turret;
+        Wreck = wreck;
+        wreckCell = wreck.Position;
+        Crate = crate;
+        Operator = operatorPawn;
+        Opener = opener;
+        Salvager = salvager;
+        Haul = HskHaulScenario.For(map, hauler, item, storage);
+        previousMeals = map.listerThings.ThingsOfDef(meal.def).Select(thing => thing.thingIDNumber).ToHashSet();
+
+        var type = turret.GetType();
+        attack = AccessTools.DeclaredMethod(type, "OrderAttack", new[] { typeof(LocalTargetInfo) });
+        forcedTarget = AccessTools.Field(type, "forcedTarget");
+        ammo = (ThingComp)AccessTools.Property(type, "CompAmmo").GetValue(turret);
+        var ammoClass = ammo.GetType();
+        magazine = AccessTools.Property(ammoClass, "CurMagCount");
+        magazineSize = (int)AccessTools.Property(ammoClass, "MagSize").GetValue(ammo);
+        var definition = DefDatabase<ThingDef>.GetNamed("Ammo_145x114mm_FMJ");
+        AccessTools.DeclaredMethod(ammoClass, "ResetAmmoCount", new[] { definition.GetType() }).Invoke(ammo, new object[] { definition });
+        reload = AccessTools.DeclaredMethod(ammoClass, "SyncedTryForceReload", Type.EmptyTypes);
+        originalRounds = Rounds;
+        var spare = ThingMaker.MakeThing(definition);
+        spare.stackCount = Math.Min(definition.stackLimit, magazineSize);
+        if (!Operator.inventory.innerContainer.TryAdd(spare))
+            throw new InvalidOperationException("Failed to stock the test gunner's ammunition.");
+        var inventoryType = type.Assembly.GetType("CombatExtended.CompInventory");
+        var inventory = Operator.AllComps.Find(inventoryType.IsInstanceOfType);
+        AccessTools.Method(inventoryType, "UpdateInventory", Type.EmptyTypes)?.Invoke(inventory, null);
+    }
+
+    private int Rounds => (int)magazine.GetValue(ammo);
+
+    internal void ClearForRepeat(Map loadedMap)
+    {
+        // A join point reload replaces the objects, so resolve the fixture by its saved IDs.
+        var ids = new HashSet<int>
+        {
+            hauler.thingIDNumber, Operator.thingIDNumber, Opener.thingIDNumber, Salvager.thingIDNumber,
+            Turret.thingIDNumber, Wreck.thingIDNumber, Crate.thingIDNumber, meal.thingIDNumber, haulItem.thingIDNumber,
+        };
+        foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
+            .OrderBy(thing => thing.thingIDNumber).ToArray())
+            thing.Destroy(DestroyMode.Vanish);
+        if (loadedMap.zoneManager.ZoneAt(stockpileCell) is Zone_Stockpile { label: HskHaulScenario.StockpileLabel } stockpile)
+            stockpile.Delete();
+    }
+
+    internal (string Status, string Evidence) CheckEmptyInventory()
+    {
+        if (unloadCheck == null)
+            return ("SKIP", "pick-up-and-haul-unavailable");
+        int before = Find.UniqueIDsManager.nextJobID;
+        unloadCheck.Invoke(null, new object[] { hauler, false });
+        int after = Find.UniqueIDsManager.nextJobID;
+        return (before == after ? "PASS" : "FAIL", FormattableString.Invariant($"pawn={hauler.thingIDNumber}|ids={before},{after}"));
+    }
+
+    internal void Observe(ScheduledCommand command, MemberInfo entry, object target)
+    {
+        if (replay != null && expected.Equals(entry))
+            replay.Observe(command.playerId, command.ticks, ReferenceEquals(commandTarget, target));
+    }
+
+    internal bool Advance(int actor, bool timedOut, Action<string, string, string> report)
+    {
+        if (!Crate.HasAnyContents && meal.Spawned && meal.Map == map)
+            Report("container-open-loot", "PASS", LootEvidence(new[] { meal }), report);
+
+        if (Wreck.Destroyed && !reported.Contains("wreck-food-loot"))
+        {
+            var loot = map.listerThings.ThingsOfDef(meal.def).Where(thing => thing != meal &&
+                !previousMeals.Contains(thing.thingIDNumber) && thing.Position.DistanceToSquared(wreckCell) <= 100).ToArray();
+            Report("wreck-food-loot", loot.Length == 0 ? "FAIL" : "PASS", LootEvidence(loot), report);
+        }
+
+        if (!timedOut && actor >= 0)
+            AdvanceTurret(actor, report);
+        if (timedOut)
+            End("live-test-timeout", "FAIL", report);
+        return reported.Count == LiveNames.Length;
+    }
+
+    private void AdvanceTurret(int actor, Action<string, string, string> report)
+    {
+        if (reported.Contains(Reload) || Turret.GetComp<CompMannable>()?.ManningPawn != Operator)
+            return;
+
+        if (!reported.Contains(Burst))
+        {
+            if (replay == null)
+            {
+                var gun = AccessTools.Property(Turret.GetType(), "AttackVerb")?.GetValue(Turret) as Verb;
+                shotCell = GenRadial.RadialCellsAround(Turret.Position, 18f, false)
+                    .FirstOrFallback(cell => cell.InBounds(map) && cell.DistanceToSquared(Turret.Position) >= 100 &&
+                        cell.GetThingList(map).Count == 0 && gun?.CanHitTarget(cell) == true &&
+                        !GenSight.PointsOnLineOfSight(Turret.Position, cell).Any(point =>
+                            point.GetThingList(map).Any(thing => thing is Pawn pawn && pawn != Operator)), IntVec3.Invalid);
+                if (!shotCell.IsValid)
+                {
+                    Report(Burst, "FAIL", "no-clear-turret-target", report);
+                    Report(Reload, "SKIP", "burst-failed", report);
+                    return;
+                }
+                Start(actor, Turret, attack, () => attack.Invoke(Turret, new object[] { new LocalTargetInfo(shotCell) }));
+                return;
+            }
+
+            string result = replay.Result(TickPatch.Timer);
+            if (result == null)
+                return;
+            if (result != "replayed" || forcedTarget.GetValue(Turret) is not LocalTargetInfo target || target.Cell != shotCell)
+            {
+                Report(Burst, "FAIL", result == "replayed" ? "wrong-turret-target" : result, report);
+                Report(Reload, "SKIP", "burst-failed", report);
+                return;
+            }
+            if (originalRounds - Rounds < 2)
+                return;
+
+            Report(Burst, "PASS", TurretEvidence(replay.Tick), report);
+            replay = null;
+            return;
+        }
+
+        if (replay == null)
+        {
+            roundsBeforeReload = Rounds;
+            Start(actor, ammo, reload, () => ammo.CompGetGizmosExtra().OfType<Command_Action>()
+                .FirstOrDefault(gizmo => !gizmo.Disabled && gizmo.action?.Method.Equals(reload) == true)?.action?.Invoke());
+            return;
+        }
+        string outcome = replay.Result(TickPatch.Timer);
+        if (outcome != null && outcome != "replayed")
+            Report(Reload, "FAIL", outcome, report);
+        else if (outcome == "replayed" && Rounds > roundsBeforeReload)
+            Report(Reload, "PASS", TurretEvidence(replay.Tick), report);
+    }
+
+    private void Start(int actor, object target, MethodInfo entry, Action dispatch)
+    {
+        if (entry == null || !Sync.handlers.OfType<SyncMethod>().Any(handler => handler.method.Equals(entry)))
+            throw new InvalidOperationException($"Missing synchronized turret control {entry?.Name}.");
+        expected = entry;
+        commandTarget = target;
+        replay = new HskScenarioReplay(TickPatch.Timer, actor);
+        if (Multiplayer.session.playerId == actor)
+            OnMainThread.Enqueue(() =>
+            {
+                if (Multiplayer.ShouldSync && Multiplayer.session?.desynced == false && Find.CurrentMap == map)
+                    dispatch();
+            });
+    }
+
+    internal void End(string reason, string status, Action<string, string, string> report)
+    {
+        foreach (var name in LiveNames)
+            Report(name, status, reason, report);
+    }
+
+    private void Report(string name, string status, string evidence, Action<string, string, string> report)
+    {
+        if (reported.Add(name))
+            report(name, status, evidence);
+    }
+
+    private string LootEvidence(IEnumerable<Thing> things) => LoadTickReport.Hash(things.OrderBy(thing => thing.thingIDNumber)
+        .Select(thing => FormattableString.Invariant($"{thing.thingIDNumber}|{thing.def.defName}|{thing.stackCount}|{string.Join(",",
+            thing.TryGetComp<CompIngredients>()?.ingredients.Select(def => def.defName) ?? Enumerable.Empty<string>())}|{map.AsyncTime().randState:X16}")));
+
+    private string TurretEvidence(int replayTick) => FormattableString.Invariant(
+        $"turret={Turret.thingIDNumber}|replay={replayTick}|map-tick={map.AsyncTime().mapTicks}|rounds={Rounds}|target={shotCell.x},{shotCell.z}|rng={map.AsyncTime().randState:X16}|ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}");
+}

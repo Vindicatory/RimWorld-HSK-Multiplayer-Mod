@@ -64,15 +64,72 @@ public class QuicktestTests
         Assert.That((string?)hostPrefs.Element("devMode"), Is.EqualTo("True"));
     }
 
-    [TestCase("Host", "-hsk-lab-autohost=123-45-6")]
-    [TestCase("Client", "-hsk-lab-autojoin=123-45-6")]
-    public async Task QuicktestStartRecordsTheProcessItLaunchedForTheRequestedRole(string role, string tokenArgument)
+    [TestCase("PASS", "PASS", "PASS", 0)]
+    [TestCase("PASS", "SKIP", "PASS", 2)]
+    [TestCase("PASS", "PASS", "FAIL", 1)]
+    [TestCase("FAIL", "PASS", "PASS", 1)]
+    public async Task FullQuicktestRunsOfflineChecksAndRequiresBothCompleteGamePhases(
+        string offlineResult, string initialResult, string rejoinResult, int expectedCode)
+    {
+        PrepareProfile("Server started.");
+        WriteFixture("lab/Prepare-QuicktestChecks.ps1", $@"
+$ErrorActionPreference = 'Stop'
+Set-Content -LiteralPath (Join-Path $env:HSK_LAB_QUICKTEST_RUN ""TestAll-$env:HSK_LAB_TEST_TOKEN.txt"") -Value 'Offline result: {offlineResult}'
+");
+        WriteFixture("Start-HSK.cmd", $@"
+@echo off
+if not ""%HSK_LAB_FULL_TEST%""==""1"" exit /b 42
+set ""pathBase=%HSK_LAB_QUICKTEST_RUN%""
+if /i ""%~1""==""host"" (set ""role=Host"") else set ""role=Client""
+set ""log=%pathBase%\%role%\Player.log""
+>""%log%"" echo HSK_FULL stale summary FAIL stale-run
+>>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% initial 40/3
+>>""%log%"" echo HSK_SMOKE 40/3 begin RUNNING initial-check
+>>""%log%"" echo HSK_SMOKE 40/3 initial-check {initialResult} initial-evidence
+>>""%log%"" echo HSK_SMOKE 40/3 summary PASS finished
+>>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% rejoin 80/3
+>>""%log%"" echo HSK_SMOKE 80/3 begin RUNNING rejoin-check
+>>""%log%"" echo HSK_SMOKE 80/3 rejoin-check {rejoinResult} rejoin-evidence
+>>""%log%"" echo HSK_SMOKE 80/3 summary PASS finished
+>>""%log%"" echo HSK_FULL %HSK_LAB_TEST_TOKEN% summary PASS completed
+if /i ""%role%""==""Client"" >""%pathBase%\Quicktest-Ready.txt"" echo %HSK_LAB_TEST_TOKEN%
+exit /b 0
+");
+
+        var result = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
+
+        Assert.That(result.ExitCode, Is.EqualTo(expectedCode), result.Output);
+        var report = File.ReadAllText(Directory.GetFiles(run, "TestAll-*.txt").Single());
+        Assert.That(report, Does.Contain($"Offline result: {offlineResult}").And.Contain("initial-check").And.Contain("rejoin-check"));
+        Assert.That(report, Does.Not.Contain("stale-run"));
+    }
+
+    [Test]
+    public async Task FullQuicktestStopsAtFailedOfflinePreparation()
+    {
+        PrepareProfile("Server started.");
+        WriteFixture("lab/Prepare-QuicktestChecks.ps1", "Write-Output 'Offline check failed'; exit 1");
+        WriteFixture("Start-HSK.cmd", "@echo off\r\n>started-game.txt echo Started");
+
+        var result = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
+
+        Assert.That(result.ExitCode, Is.EqualTo(1), result.Output);
+        Assert.That(result.Output, Does.Contain("Offline check failed"));
+        Assert.That(File.Exists(Path.Combine(sandbox, "started-game.txt")), Is.False);
+    }
+
+    [TestCase("Host", "-hsk-lab-autohost=123-45-6", false)]
+    [TestCase("Client", "-hsk-lab-autojoin=123-45-6", false)]
+    [TestCase("Host", "-hsk-lab-autohost=123-45-6", true)]
+    [TestCase("Client", "-hsk-lab-autojoin=123-45-6", true)]
+    public async Task QuicktestStartRecordsTheProcessItLaunchedForTheRequestedRole(string role, string tokenArgument, bool full)
     {
         PrepareProfile("Server started.");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Start-QuicktestGame.ps1"), Path.Combine(sandbox, "lab", "Start-QuicktestGame.ps1"));
         WriteFixture("start-fixture.ps1", @"
-param([string]$Role)
+param([string]$Role, [string]$Mode)
 $env:HSK_LAB_TEST_TOKEN = '123-45-6'
+$env:HSK_LAB_FULL_TEST = $Mode
 function Start-Process {
     param([string]$FilePath, [string]$WorkingDirectory, [string[]]$ArgumentList, [switch]$PassThru)
     if (-not $PassThru -or (Split-Path $FilePath -Leaf) -ne 'RimWorldWin64.exe') { throw 'Unexpected process launch' }
@@ -83,7 +140,7 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
 & (Join-Path $PSScriptRoot 'lab/Start-QuicktestGame.ps1') -GameDirectory (Join-Path $run 'game') -DataDirectory (Join-Path $run $Role) -Role $Role
 ");
 
-        var result = await RunBatch($"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File start-fixture.ps1 -Role {role}");
+        var result = await RunBatch($"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File start-fixture.ps1 -Role {role} -Mode {(full ? 1 : 0)}");
 
         Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
         var identity = HskLab.QuicktestWindows.ReadIdentity(File.ReadAllText(Path.Combine(run, role, "Quicktest-Window.pid")), "123-45-6");
@@ -95,6 +152,7 @@ $run = Join-Path $PSScriptRoot '.lab/r/HSK-quicktest'
         Assert.That(arguments, Does.Contain($"\"-savedatafolder={Path.Combine(run, role).Replace('\\', '/')}\""));
         Assert.That(arguments, Does.Contain($"\"{Path.Combine(run, role, "Player.log")}\""));
         Assert.That(arguments.Contains("-quicktest"), Is.EqualTo(role == "Host"));
+        Assert.That(arguments.Contains("-hsk-lab-test-all=123-45-6"), Is.EqualTo(full));
     }
 
     [Test]

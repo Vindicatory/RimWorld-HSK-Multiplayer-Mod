@@ -2,6 +2,8 @@
 
 The target is one repeatable two-peer regression per distinct gameplay action in the pinned HSK profile. Each regression should exercise the normal player entry point and check the resulting shared state on the host and client. The existing **Run all desync tests** action is the entry point for the growing suite.
 
+The `Start-HSK-Host+Client.cmd --test-all` launcher runs the offline checks and audit, starts the prepared profile, and runs the full two-peer suite automatically. The full suite repeats after a Multiplayer join point and client reload. Add new gameplay scenarios to the default full suite so each launch exercises the entire current inventory of implemented checks.
+
 The current static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The current 51 Combat Extended and six Defensive Positions registrations are immediate starting points.
 
 ## Build the command inventory
@@ -39,7 +41,7 @@ Normal input coverage expands with the controls exercised in-game. A callback ca
 | Combat Extended | Change fire mode or order a forced attack from a turret gizmo | Crewed CE turret, ammunition, and a target | The expected command replays once and the fire mode or forced target agrees. The subsequent shot agrees on ammo, remaining burst, and map RNG. |
 | Core SK wreck | Order deconstruction or salvage | Landed HSK wreck that permits salvage | The same job starts, the wreck is removed, and the same loot appears with matching thing IDs. |
 | Container loot | Open a container through the available command | Unopened container with deterministic loot that includes food | The container opens once and loot, ingredients, thing IDs, and RNG agree. |
-| Pick Up And Haul | Give a pawn a haul order from the float menu | Carrier with space for items and a valid destination | The job and reservations agree, including when the unload branch is unnecessary. |
+| Pick Up And Haul | Give a pawn prioritized hauling work | Carrier with space for items and a valid destination | The job and reservations agree. Cover an inventory pickup and unload, followed by a separate check for the branch where unloading is unnecessary. |
 | Performance Optimizer and Ideology | Evaluate drug policy from a gameplay job | Pawn with a chance-based drug precept and drug hauling available | Different local query histories yield the same decision and consume the same RNG. |
 | Defensive Positions | Save, recall, and clear a formation | Draftable squad with several distinct cells | Slot and squad membership agree, including after reconnect. |
 | Core SK Stargate | Stage and recall a transfer | Two charged gates with a staged occupant | Both peers agree on the pawn's location, charge spent, and pending transit across reconnect. |
@@ -52,10 +54,16 @@ Normal input coverage expands with the controls exercised in-game. A callback ca
 | CE hold fire | The turret's hold-fire toggle | An idle turret toggles to the opposite state and back. |
 | HSK wreck designation | The Deconstruct and Cancel designators | An unmarked wreck acquires the deconstruction designation, then the second peer cancels it while the map is paused. |
 | Forbid item | The stock forbid toggle on a map item | The synchronized `CompForbiddable` setter applies once per action. The second peer restores the original flag. |
+| Pick Up And Haul | The mod's work scanner and the game's prioritized order entry | The second player's command replays once for the fixture pawn. The forced job reserves the item and storage cell, then the pawn carries the same item in inventory and unloads it into the stockpile. The logs compare replay tick, job and thing IDs, and RNG. |
+| Pick Up And Haul empty inventory | The mod's unload decision | The check consumes no job ID when the fixture pawn has nothing to unload. |
+| CE live turret | Manning order, forced attack, and reload control | The assigned pawn mans the KPV, a forced target replays, the turret spends ammunition, and a synchronized reload increases the magazine count. |
+| Container and salvage loot | Crate opening, deconstruction designation, and forced salvage order | The crate releases the prepared meal. Deconstruction releases a separate food drop. Both peers compare food IDs, counts, ingredients, and RNG. |
 
 Use **Place command test fixtures** on a disposable map to prepare the KPV and wreck. Save the prepared map as a checkpoint for repeat runs. The command suite reports each step under the existing smoke run ID. An absent, duplicate, wrong-player, wrong-target, or wrong-state replay fails the scenario.
 
-The next fixture work adds a pawn and job target for forced orders, an unopened loot container with a known food drop, and a loaded turret with a target. Those fixtures support active job start and completion, container opening, and live firing checks. Follow with a saved Defensive Positions squad and a two-gate Stargate checkpoint. Use the existing command inventory to track each candidate through fixture setup, command execution, and a confirmed two-peer result.
+Use **Place hauling test fixture** on a paused map with six clear cells. Save before the run and reload before repeating. Repeat the inventory haul after a client reconnect to confirm the network path from a restored checkpoint.
+
+The full launcher places the crate, wreck, stocked KPV, and hauling fixtures itself. The next fixtures cover a saved Defensive Positions squad and a two-gate Stargate checkpoint. Use the command inventory to track each candidate through fixture setup, command execution, and a confirmed two-peer result.
 
 ## Case contract
 

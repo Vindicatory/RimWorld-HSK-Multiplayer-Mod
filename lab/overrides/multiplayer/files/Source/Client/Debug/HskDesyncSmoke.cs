@@ -31,18 +31,21 @@ internal static class HskDesyncSmoke
         ("turret-mode", Turrets),
     };
 
-    private sealed record Run(Game Game, Map Map, int Start, TimeSpeed OriginalSpeed)
+    private sealed record Run(Game Game, Map Map, int Start, TimeSpeed OriginalSpeed, Action<string> Completed)
     {
         public List<Outcome> Results { get; } = new();
         public bool CommandsStarted { get; set; }
         public int LiveStart { get; set; } = -1;
         public int MapTick { get; set; }
+        public Outcome? TickSample { get; set; }
     }
 
     private readonly record struct Outcome(string Status, string Evidence);
 
     [DebugAction(Category, "Run all desync tests", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-    private static void Begin()
+    private static void Begin() => Begin(null, null);
+
+    internal static void Begin(Action<string> completed, HskFullGameplay fixtures)
     {
         if (!Multiplayer.ExecutingCmds || Multiplayer.MapContext is not { } map || Multiplayer.GameComp?.debugMode != true)
         {
@@ -55,13 +58,24 @@ internal static class HskDesyncSmoke
 
         var mapTime = map.AsyncTime();
         var clock = Clock(mapTime);
-        var run = new Run(Current.Game, map, TickPatch.Timer, clock.DesiredTimeSpeed);
+        var run = new Run(Current.Game, map, TickPatch.Timer, clock.DesiredTimeSpeed, completed);
         pending = run;
-        Write(run, "begin", "RUNNING", string.Join(",", checks.Select(check => check.Name).Concat(HskCommandScenarios.Names).Append(AfterTicks)));
+        var names = checks.Select(check => check.Name).Concat(HskCommandScenarios.Names(fixtures != null)).Append(AfterTicks);
+        if (fixtures != null)
+            names = names.Append("inventory-haul-no-unload");
+        Write(run, "begin", "RUNNING", string.Join(",", names));
         foreach (var check in checks)
-            Sample(run, check.Name, () => check.Read(map));
+            Sample(run, check.Name, () => check.Name == "drug-policy" && fixtures != null
+                ? DrugPolicyWithFixture(map, fixtures.Opener) : check.Read(map));
+        if (fixtures != null)
+            Sample(run, "inventory-haul-no-unload", () =>
+            {
+                var (status, evidence) = fixtures.CheckEmptyInventory();
+                return new Outcome(status, evidence);
+            });
 
-        HskCommandScenarios.Begin(map, (name, status, evidence) => Sample(run, name, () => new Outcome(status, evidence)));
+        HskCommandScenarios.Begin(map, (name, status, evidence) => Sample(run, name, () => new Outcome(status, evidence)),
+            fixtures);
         if (CanControlTime && clock.DesiredTimeSpeed != TimeSpeed.Paused)
             MpTimeControls.SendTimeChange(clock, TimeSpeed.Paused);
     }
@@ -93,7 +107,7 @@ internal static class HskDesyncSmoke
                 run.CommandsStarted = true;
                 if (!HskCommandScenarios.Advance())
                     return;
-                if (run.Results.Skip(checks.Length).Any(result => result.Status == "FAIL"))
+                if (run.Completed == null && run.Results.Skip(checks.Length).Any(result => result.Status == "FAIL"))
                 {
                     Finish(() => Skip("command-phase-failed"));
                     return;
@@ -103,24 +117,27 @@ internal static class HskDesyncSmoke
                 run.MapTick = mapTime.mapTicks;
                 if (CanControlTime && clock.DesiredTimeSpeed == TimeSpeed.Paused &&
                     mapTime.ActualRateMultiplier(TimeSpeed.Normal) > 0f)
-                    MpTimeControls.SendTimeChange(clock, run.OriginalSpeed == TimeSpeed.Paused ? TimeSpeed.Normal : run.OriginalSpeed);
+                    MpTimeControls.SendTimeChange(clock, TimeSpeed.Normal);
                 return;
             }
 
             int elapsed = mapTime.mapTicks - run.MapTick;
-            if (elapsed < 60 && TickPatch.Timer - run.LiveStart < 900)
+            bool timedOut = TickPatch.Timer - run.LiveStart >= (run.Completed == null ? 900 : 3000);
+            if (run.TickSample == null && (elapsed >= 60 || timedOut))
+                run.TickSample = elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
+                    FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}"));
+            if (!HskCommandScenarios.AdvanceLive(elapsed, timedOut) || run.TickSample == null)
                 return;
-            Finish(() => elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
-                FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}")));
-            if (CanControlTime && run.OriginalSpeed == TimeSpeed.Paused && clock.DesiredTimeSpeed == TimeSpeed.Normal)
-                MpTimeControls.SendTimeChange(clock, TimeSpeed.Paused);
+            Finish(() => run.TickSample.Value);
+            if (CanControlTime && run.OriginalSpeed != TimeSpeed.Normal && clock.DesiredTimeSpeed == TimeSpeed.Normal)
+                MpTimeControls.SendTimeChange(clock, run.OriginalSpeed);
         }
     }
 
     [HarmonyPatch(typeof(SyncCoordinator), "HandleDesync")]
     private static class FinishOnDesync
     {
-        static void Prefix() => Finish(() => new Outcome("FAIL", "multiplayer-desynced"));
+        static void Prefix() => Finish(() => new Outcome("FAIL", "multiplayer-desynced"), desynced: true);
     }
 
     [HarmonyPatch(typeof(Multiplayer), nameof(Multiplayer.StopMultiplayer))]
@@ -129,18 +146,20 @@ internal static class HskDesyncSmoke
         static void Prefix() => Finish(() => Skip("session-ended"));
     }
 
-    private static void Finish(Func<Outcome> read)
+    private static void Finish(Func<Outcome> read, bool desynced = false)
     {
         if (pending is not { } run)
             return;
         pending = null;
-        HskCommandScenarios.End("run-ended");
+        HskCommandScenarios.End(desynced ? "multiplayer-desynced" : "run-ended", desynced);
         var final = Sample(run, AfterTicks, read);
         int passed = run.Results.Count(outcome => outcome.Status == "PASS");
         int failed = run.Results.Count(outcome => outcome.Status == "FAIL");
         int skipped = run.Results.Count - passed - failed;
-        string status = failed > 0 ? "FAIL" : final.Status == "SKIP" ? "INCOMPLETE" : "PASS";
+        bool stalled = run.Results.Any(outcome => outcome is { Status: "SKIP", Evidence: "haul-live-ticks-stalled" });
+        string status = failed > 0 ? "FAIL" : final.Status == "SKIP" || stalled ? "INCOMPLETE" : "PASS";
         Write(run, "summary", status, FormattableString.Invariant($"passed={passed},failed={failed},skipped={skipped}"));
+        run.Completed?.Invoke(status);
     }
 
     private static Outcome PawnState(Map map) => Digest(map.mapPawns.AllPawnsSpawned.OrderBy(pawn => pawn.thingIDNumber)
@@ -184,6 +203,29 @@ internal static class HskDesyncSmoke
         {
             DeferredStackTracing.ignoreTraces--;
             Rand.PopState();
+        }
+    }
+
+    private static Outcome DrugPolicyWithFixture(Map map, Pawn pawn)
+    {
+        if (pawn.ideo?.Ideo is not { } ideology)
+            return DrugPolicy(map);
+        var def = new PreceptDef { enabledForNPCFactions = true };
+        def.comps = new List<PreceptComp>
+        {
+            new PreceptComp_UnwillingToDo_Chance { eventDef = HistoryEventDefOf.IngestedDrug, chance = 0.5f, preceptDef = def },
+        };
+        // Keep the synthetic precept scoped to this synchronous probe.
+        var precept = new Precept { def = def };
+        var precepts = ideology.PreceptsListForReading;
+        precepts.Insert(0, precept);
+        try
+        {
+            return DrugPolicy(map);
+        }
+        finally
+        {
+            precepts.Remove(precept);
         }
     }
 

@@ -19,6 +19,7 @@ namespace Multiplayer.Tests
         [OneTimeTearDown]
         public void Uninstall() => harmony.UnpatchAll(harmony.Id);
 
+        [SetUp]
         [TearDown]
         public void Reset()
         {

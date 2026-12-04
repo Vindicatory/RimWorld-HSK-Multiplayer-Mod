@@ -1,6 +1,7 @@
 param(
     [switch]$NoPause,
-    [switch]$LaunchFailed
+    [switch]$LaunchFailed,
+    [switch]$TestAll
 )
 
 function Invoke-QuicktestCommand([string]$Command) {
@@ -59,6 +60,49 @@ function Update-QuicktestWindows([string]$Run, [string]$Token, [hashtable]$Layou
     }
 }
 
+function Complete-FullQuicktest([string]$Run, [string]$Token, [string]$HostLog, [string]$ClientLog) {
+    $prefix = [regex]::Escape("HSK_FULL $Token")
+    $hostSummary = [regex]::Match($HostLog, "(?m)^$prefix summary (PASS|FAIL|INCOMPLETE) (\S+)\r?$")
+    $clientSummary = [regex]::Match($ClientLog, "(?m)^$prefix summary (PASS|FAIL|INCOMPLETE) (\S+)\r?$")
+    if (!$hostSummary.Success -or !$clientSummary.Success) { return $null }
+
+    $report = Join-Path $Run "TestAll-$Token.txt"
+    $offline = @(Get-Content -LiteralPath $report -ErrorAction SilentlyContinue)
+    @($hostSummary.Value.Trim(), $clientSummary.Value.Trim()) | Add-Content -LiteralPath $report
+    foreach ($peerLog in $HostLog, $ClientLog) {
+        $desync = [regex]::Match($peerLog, '(?m)^.*Desynced after last valid tick.*$')
+        if ($desync.Success) { $desync.Value.Trim() | Tee-Object -FilePath $report -Append | Out-Host }
+    }
+    $failed = $offline -ccontains 'Offline result: FAIL'
+    $incomplete = !$failed -and $offline -cnotcontains 'Offline result: PASS'
+    foreach ($phase in 'initial', 'rejoin') {
+        $left = [regex]::Match($HostLog, "(?m)^$prefix $phase (\d+/-?\d+)\r?$")
+        $right = [regex]::Match($ClientLog, "(?m)^$prefix $phase (\d+/-?\d+)\r?$")
+        "=== $phase ===" | Add-Content -LiteralPath $report
+        if (!$left.Success -or !$right.Success) {
+            'BLOCKED Missing test phase on one or both peers.' | Tee-Object -FilePath $report -Append | Out-Host
+            $incomplete = $true
+            continue
+        }
+        if ($left.Groups[1].Value -cne $right.Groups[1].Value) {
+            'FAIL The peers started this phase at different ticks or on different maps.' | Tee-Object -FilePath $report -Append | Out-Host
+            $failed = $true
+            continue
+        }
+        & pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File (Join-Path $PSScriptRoot 'Compare-QuicktestSmoke.ps1') -RunPath $Run -RunId $left.Groups[1].Value -RequireAll |
+            Tee-Object -FilePath $report -Append | Out-Host
+        if ($LASTEXITCODE -eq 1) { $failed = $true }
+        elseif ($LASTEXITCODE -ne 0) { $incomplete = $true }
+    }
+    foreach ($line in $hostSummary.Value.Trim(), $clientSummary.Value.Trim()) {
+        $line | Tee-Object -FilePath $report -Append | Out-Host
+    }
+    Write-Host "Full Quicktest report: $report"
+    if ($failed -or $hostSummary.Groups[1].Value -eq 'FAIL' -or $clientSummary.Groups[1].Value -eq 'FAIL') { return 1 }
+    if ($incomplete -or $hostSummary.Groups[1].Value -ne 'PASS' -or $clientSummary.Groups[1].Value -ne 'PASS') { return 2 }
+    return 0
+}
+
 function Watch-Quicktest {
     $run = $env:HSK_LAB_QUICKTEST_RUN
     $token = $env:HSK_LAB_TEST_TOKEN
@@ -83,6 +127,7 @@ function Watch-Quicktest {
     $lastWindowCheck = -1000
     $layoutDeadline = 240000
     $clientLoaded = $false
+    $lastFullCheck = -1000
 
     while ($true) {
         if ($interactive) {
@@ -90,7 +135,14 @@ function Watch-Quicktest {
                 $key = [Console]::ReadKey($true)
                 if ($key.Key -eq [ConsoleKey]::Enter) {
                     Write-Host
-                    if (Invoke-QuicktestCommand $command) { return 0 }
+                    if (Invoke-QuicktestCommand $command) {
+                        if ($TestAll) {
+                            'BLOCKED Full Quicktest ended from the console.' |
+                                Add-Content -LiteralPath (Join-Path $run "TestAll-$token.txt")
+                            return 2
+                        }
+                        return 0
+                    }
                     $command = ''
                 } elseif ($key.Key -eq [ConsoleKey]::Backspace -and $command.Length -gt 0) {
                     $command = $command.Substring(0, $command.Length - 1)
@@ -148,7 +200,20 @@ function Watch-Quicktest {
         }
 
         if (-not $interactive -and $status -eq 'failed') { return 1 }
-        if (-not $interactive -and $status -eq 'ready' -and
+        if ($TestAll -and $status -eq 'failed') { return 1 }
+        if ($TestAll -and $clock.ElapsedMilliseconds - $lastFullCheck -ge 1000) {
+            $lastFullCheck = $clock.ElapsedMilliseconds
+            $hostProgress = Get-Content -LiteralPath $logPath -Raw -ErrorAction SilentlyContinue
+            $clientProgress = Get-Content -LiteralPath $clientLogPath -Raw -ErrorAction SilentlyContinue
+            $result = Complete-FullQuicktest $run $token $hostProgress $clientProgress
+            if ($null -ne $result) { return $result }
+            if ($clock.Elapsed.TotalMinutes -ge 12) {
+                "BLOCKED Full Quicktest timed out. See both Player.log files for the last completed phase." |
+                    Tee-Object -FilePath (Join-Path $run "TestAll-$token.txt") -Append | Out-Host
+                return 2
+            }
+        }
+        if (-not $TestAll -and -not $interactive -and $status -eq 'ready' -and
             ($layout.Disabled -or $layout.Processes.Count -eq 0 -or
              ($clientLoaded -and $layout.Placed.Count -eq 2) -or $clock.ElapsedMilliseconds -ge $layoutDeadline)) {
             return 0

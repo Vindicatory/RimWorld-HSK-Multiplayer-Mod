@@ -61,6 +61,18 @@ Each launch generates a new colony in Development Mode. Before starting the host
 
 The Quicktest console stays open during and after startup. Type `kill` and press Enter to force-stop all RimWorld instances, including any separate RimWorld session, and close the console. Type `exit` to close only the console. Save your game first if you need to keep the session.
 
+### Run the full Quicktest suite
+
+```cmd
+Start-HSK-Host+Client.cmd --test-all
+```
+
+Prepare Quicktest with the current build first. The launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts two clients with a temporary colony. The host places the test fixtures and replays the complete suite after both players have joined. Quicktest requests a fresh Multiplayer join point, reconnects the client, and repeats the suite with fresh fixtures in that colony.
+
+The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed. On a desync, Quicktest uses the same single rejoin attempt to continue with fresh test fixtures and keeps the first phase's failed result.
+
+Use the regular launcher for manual sessions. The **Run all desync tests** debug action and `Test-HSK.cmd smoke` remain available for existing saves and logs.
+
 ## Prepare a fresh workspace
 
 Use Windows with Git for Windows on PATH, PowerShell 7.2 or later, a .NET SDK that supports C# 12, and an installed copy of RimWorld **1.5.4409**. The stock HSK profile includes Royalty, Ideology, Biotech, and Anomaly. The lab and upstream automated tests also need the .NET 6 runtime. The `.cmd` launchers run directly from File Explorer or a terminal. Run `lab/lab.ps1` commands from the repository root in a PowerShell 7 session that permits local scripts.
@@ -140,9 +152,11 @@ After a manual Quicktest, close both instances and run `.\lab\Test-HSK.cmd quick
 
 Start Quicktest and wait for the client to join. Open the same map in both windows. On a disposable test map, use **Debug actions → HSK Multiplayer Lab → Place command test fixtures** and click clear ground to place a KPV turret and an HSK wreck. You can save that map for repeat runs. With developer mode enabled and god mode off on both peers, select **Run all desync tests** once in the host window.
 
-Quicktest pauses the map for the command checks. The two players take turns issuing real game commands and restoring the starting state. The suite checks CE fire mode, aim mode, targeting area and hold fire, HSK wreck designation and cancellation, and the item forbid toggle. A failure during the command phase keeps the paused checkpoint available for inspection. After the command checks, Quicktest advances the map for the live 60-tick sample and restores the original speed.
+For the Pick Up And Haul checks, pause before using **Place hauling test fixture** in the same debug menu. Click open ground with five clear cells to the west. This places a colonist, a steel slag chunk, and a one-cell stockpile. Save the paused map before running the suite and reload that save for each repeat so the chunk starts outside the stockpile.
 
-Each peer writes `HSK_SMOKE` lines to its `Player.log` under `.lab/r/HSK-quicktest/Host/` or `.lab/r/HSK-quicktest/Client/`. The lines share a run ID and contain the test plan, each result, and the final pass, fail, and skip counts. Command results carry the actor, target ID, scheduled tick, resulting state, and RNG and ID counters. A check reports `SKIP` when its fixture is absent.
+Quicktest pauses the map for the command checks. The two players take turns issuing CE mode changes, wreck designations, and the item forbid toggle. The second player orders the hauling fixture pawn to use Pick Up And Haul. The suite checks the command replay, the forced job, and both reservations before resuming. A failure during the command phase keeps the paused checkpoint available for inspection. The live phase samples the map after 60 ticks and allows up to 600 map ticks for the hauling pawn to collect the same chunk in inventory and unload it into the fixture stockpile. Quicktest then restores the original speed.
+
+Each peer writes `HSK_SMOKE` lines to its `Player.log` under `.lab/r/HSK-quicktest/Host/` or `.lab/r/HSK-quicktest/Client/`. The lines share a run ID and contain the test plan, each result, and the final pass, fail, and skip counts. Command results carry the actor, target ID, scheduled tick, resulting state, and RNG and ID counters. Look for `inventory-haul-command` and `inventory-haul-delivery` to check the two hauling stages. A check reports `SKIP` when its fixture is absent.
 
 For an optional combined comparison, run `.\lab\Test-HSK.cmd smoke` before starting another session. Exit code `0` means the completed checks agree, `1` means a failed check or a peer mismatch, and `2` means the run is incomplete.
 

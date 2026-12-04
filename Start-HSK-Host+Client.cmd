@@ -1,10 +1,13 @@
 @echo off
 setlocal DisableDelayedExpansion
 
-if not "%~1"=="" if /i not "%~1"=="--no-pause" (
-    echo Usage: Start-HSK-Host+Client.cmd [--no-pause]
-    exit /b 2
-)
+if /i "%~1"=="--test-all" (
+    set "HSK_LAB_FULL_TEST=1"
+    shift /1
+) else set "HSK_LAB_FULL_TEST="
+
+if not "%~2"=="" goto usage
+if not "%~1"=="" if /i not "%~1"=="--no-pause" goto usage
 
 set "HSK_LAB_QUICKTEST_RUN=%~dp0.lab\r\HSK-quicktest"
 set "HSK_LAB_TEST_TOKEN=%RANDOM%-%RANDOM%-%RANDOM%"
@@ -15,6 +18,11 @@ findstr /L /C:"0007-wire-parallel-quicktest.patch" "%HSK_LAB_QUICKTEST_RUN%\mani
 if errorlevel 1 goto missing
 if not exist "%HSK_LAB_QUICKTEST_RUN%\Host\Config\ModsConfig.xml" goto missing
 if not exist "%HSK_LAB_QUICKTEST_RUN%\Client\Config\ModsConfig.xml" goto missing
+if defined HSK_LAB_FULL_TEST (
+    pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "%~dp0lab\Prepare-QuicktestChecks.ps1"
+    if errorlevel 1 goto error
+    set "monitorArgs=%monitorArgs% -TestAll"
+)
 
 rem RimWorld applies Prefs.xml after reading Unity's display arguments.
 powershell.exe -NoProfile -NonInteractive -Command ^
@@ -67,3 +75,7 @@ exit /b %errorlevel%
 :error
 if /i not "%~1"=="--no-pause" pause
 exit /b 1
+
+:usage
+echo Usage: Start-HSK-Host+Client.cmd [--test-all] [--no-pause]
+exit /b 2

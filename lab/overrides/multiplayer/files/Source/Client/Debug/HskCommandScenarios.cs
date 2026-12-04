@@ -9,12 +9,13 @@ using Multiplayer.Common;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client;
 
 internal static class HskCommandScenarios
 {
-    internal static IEnumerable<string> Names => Run.Names;
+    internal static IEnumerable<string> Names(bool full) => Run.Names(full).Append(HskHaulScenario.LiveName);
 
     private static readonly Type turretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
     private static readonly Type modesType = turretType?.Assembly.GetType("CombatExtended.CompFireModes");
@@ -22,17 +23,19 @@ internal static class HskCommandScenarios
     private static ScheduledCommand replaying;
     private static Run current;
 
-    internal static void Begin(Map map, Action<string, string, string> report) => current = new Run(map, report);
+    internal static void Begin(Map map, Action<string, string, string> report, HskFullGameplay fixtures) =>
+        current = new Run(map, report, fixtures);
     internal static bool Advance() => current == null || current.Advance();
-    internal static void End(string reason)
+    internal static bool AdvanceLive(int elapsed, bool timedOut) => current == null || current.AdvanceLive(elapsed, timedOut);
+    internal static void End(string reason, bool desynced)
     {
         var run = current;
         current = null;
-        run?.End(reason);
+        run?.Close(reason, desynced);
     }
 
     private sealed record Step(int Player, object Target, MemberInfo Entry, Func<Action> ResolveControl,
-        Func<string> Read, string Expected);
+        Func<string> Read, string Expected, Func<string> Details = null);
 
     private sealed record Prepared(Queue<Step> Steps, int ThingId, string Reason = null)
     {
@@ -41,7 +44,7 @@ internal static class HskCommandScenarios
 
     private sealed class Run
     {
-        private static readonly (string Name, Func<Run, Prepared> Prepare)[] cases =
+        private static readonly (string Name, Func<Run, Prepared> Prepare)[] standardCases =
         {
             ("ce-fire-mode-command", run => run.PrepareMode("ToggleFireMode", "currentFireModeInt", "availableFireModes")),
             ("ce-aim-mode-command", run => run.PrepareMode("ToggleAimMode", "currentAimModeInt", "availableAimModes")),
@@ -49,9 +52,22 @@ internal static class HskCommandScenarios
             ("ce-hold-fire-command", run => run.PrepareHoldFire()),
             ("wreck-designation-command", run => run.PrepareWreck()),
             ("forbid-item-command", run => run.PrepareForbid()),
+            (HskHaulScenario.CommandName, run => run.PrepareHaul()),
         };
 
-        public static IEnumerable<string> Names => cases.Select(test => test.Name);
+        private static readonly (string Name, Func<Run, Prepared> Prepare)[] fullCases =
+        {
+            ("ce-assign-command", run => run.PrepareOrderedJob(run.fixtures.Turret, run.fixtures.Operator, JobDefOf.ManTurret)),
+            ("container-open-command", run => run.PrepareOrderedJob(run.fixtures.Crate, run.fixtures.Opener, JobDefOf.Open)),
+            ("wreck-salvage-designation", run => run.PrepareSalvageDesignation()),
+            ("wreck-salvage-command", run => run.PrepareOrderedJob(run.fixtures.Wreck, run.fixtures.Salvager, JobDefOf.Deconstruct)),
+        };
+
+        public static IEnumerable<string> Names(bool full) => full
+            ? standardCases.Concat(fullCases).Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
+            : standardCases.Select(test => test.Name);
+        private readonly (string Name, Func<Run, Prepared> Prepare)[] cases;
+        private readonly HskFullGameplay fixtures;
         private readonly Map map;
         private readonly Action<string, string, string> report;
         private readonly int[] players;
@@ -60,11 +76,15 @@ internal static class HskCommandScenarios
         private Prepared prepared;
         private Step active;
         private HskScenarioReplay probe;
+        private HskHaulScenario haul;
+        private bool liveReported;
 
-        public Run(Map map, Action<string, string, string> report)
+        public Run(Map map, Action<string, string, string> report, HskFullGameplay fixtures)
         {
             this.map = map;
             this.report = report;
+            this.fixtures = fixtures;
+            cases = fixtures == null ? standardCases : standardCases.Concat(fullCases).ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }
@@ -73,7 +93,7 @@ internal static class HskCommandScenarios
         {
             if (caseIndex == cases.Length)
                 return true;
-            if (players.Length != 2 || map.AsyncTime().DesiredTimeSpeed != TimeSpeed.Paused)
+            if (players.Length != 2 || !MapPaused)
             {
                 string reason = players.Length != 2 ? "requires-two-players" : active == null ? "requires-paused-map" : "map-resumed-during-command";
                 if (active != null)
@@ -90,6 +110,8 @@ internal static class HskCommandScenarios
             {
                 Log.Error($"HSK command scenario {cases[caseIndex].Name}: {exception}");
                 FinishCase("FAIL", exception.GetType().Name);
+                if (fixtures != null)
+                    return false;
                 End("previous-command-failed");
                 return true;
             }
@@ -108,11 +130,15 @@ internal static class HskCommandScenarios
                 if (result != "replayed" || actual != active.Expected)
                 {
                     FinishCase("FAIL", result == "replayed" ? $"unexpected-state:{detail}:expected={active.Expected}" : $"{result}:{detail}");
+                    if (fixtures != null)
+                        return false;
                     End("previous-command-failed");
                     return true;
                 }
                 evidence.Add(detail + FormattableString.Invariant(
                     $":rng={map.AsyncTime().randState:X16}:ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}"));
+                if (active.Details != null)
+                    evidence.Add(active.Details());
                 active = null;
             }
 
@@ -139,7 +165,7 @@ internal static class HskCommandScenarios
         {
             if (current != this || active != step || Multiplayer.session?.desynced != false)
                 return;
-            if (!Multiplayer.ShouldSync || Multiplayer.GhostMode || Find.CurrentMap != map || map.AsyncTime().DesiredTimeSpeed != TimeSpeed.Paused)
+            if (!Multiplayer.ShouldSync || Multiplayer.GhostMode || Find.CurrentMap != map || !MapPaused)
             {
                 Log.Warning($"HSK command scenario could not dispatch {cases[caseIndex].Name} in the actor's map context.");
                 return;
@@ -153,10 +179,14 @@ internal static class HskCommandScenarios
             action();
         }
 
+        private bool MapPaused => (Multiplayer.GameComp.asyncTime ? (ITickable)map.AsyncTime() : Multiplayer.AsyncWorldTime)
+            .DesiredTimeSpeed == TimeSpeed.Paused;
+
         public void Observe(ScheduledCommand command, MemberInfo entry, object target)
         {
             if (active != null && active.Entry.Equals(entry))
                 probe.Observe(command.playerId, command.ticks, ReferenceEquals(active.Target, target));
+            fixtures?.Observe(command, entry, target);
         }
 
         public void End(string reason)
@@ -165,12 +195,87 @@ internal static class HskCommandScenarios
                 FinishCase("SKIP", reason);
         }
 
+        public void Close(string reason, bool desynced)
+        {
+            if (desynced && haul != null && !liveReported)
+                ReportLive("FAIL", reason);
+            End(reason);
+            if (!liveReported)
+                ReportLive("SKIP", reason);
+            fixtures?.End(reason, desynced ? "FAIL" : "SKIP", report);
+        }
+
+        public bool AdvanceLive(int elapsed, bool timedOut)
+        {
+            if (haul != null && !liveReported)
+            {
+                var (status, details) = haul.Sample(elapsed, timedOut);
+                if (status != null)
+                    ReportLive(status, details);
+            }
+            bool ready;
+            try
+            {
+                ready = fixtures?.Advance(players.Length == 2 ? players[1] : -1, timedOut, report) ?? true;
+            }
+            catch (Exception exception)
+            {
+                Log.Error($"HSK live command scenarios: {exception}");
+                fixtures?.End(exception.GetType().Name, "FAIL", report);
+                ready = true;
+            }
+            return ready && (haul == null || liveReported);
+        }
+
+        private void ReportLive(string status, string details)
+        {
+            liveReported = true;
+            report(HskHaulScenario.LiveName, status, details);
+        }
+
         private void FinishCase(string status, string details)
         {
-            report(cases[caseIndex++].Name, status, details);
+            var name = cases[caseIndex++].Name;
+            report(name, status, details);
+            if (name == HskHaulScenario.CommandName && status != "PASS" && !liveReported)
+                ReportLive("SKIP", status == "SKIP" ? details : "haul-order-failed");
             active = null;
             prepared = null;
             evidence.Clear();
+        }
+
+        private Prepared PrepareHaul()
+        {
+            string reason = null;
+            haul = fixtures?.Haul ?? HskHaulScenario.FromFixture(map, out reason);
+            if (haul == null)
+                return Prepared.Skip(reason);
+
+            var entry = AccessTools.DeclaredMethod(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJobPrioritizedWork));
+            RequireRegistration(entry);
+            var step = new Step(players[1], haul.Tracker, entry, haul.ResolveOrder, haul.ReadOrder, "started", haul.OrderEvidence);
+            return new Prepared(new Queue<Step>(new[] { step }), haul.ThingId);
+        }
+
+        private Prepared PrepareOrderedJob(Thing target, Pawn pawn, JobDef job)
+        {
+            var entry = AccessTools.DeclaredMethod(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJob));
+            RequireRegistration(entry);
+            Action Control() => () => pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(job, target), JobTag.Misc);
+            string Read() => pawn.CurJob is { } current && current.def == job && current.targetA.Thing == target &&
+                current.playerForced ? "started" : "missing-forced-job";
+            var step = new Step(players[1], pawn.jobs, entry, Control, Read, "started");
+            return new Prepared(new Queue<Step>(new[] { step }), target.thingIDNumber);
+        }
+
+        private Prepared PrepareSalvageDesignation()
+        {
+            var wreck = fixtures.Wreck;
+            var designator = new Designator_Deconstruct();
+            Action Control() => designator.CanDesignateThing(wreck).Accepted ? () => designator.DesignateThing(wreck) : null;
+            string Read() => map.designationManager.DesignationOn(wreck, DesignationDefOf.Deconstruct) == null ? "clear" : "marked";
+            var step = new Step(players[0], wreck, typeof(Designator_Deconstruct), Control, Read, "marked");
+            return new Prepared(new Queue<Step>(new[] { step }), wreck.thingIDNumber);
         }
 
         private Prepared PrepareMode(string commandName, string stateName, string choicesName)
@@ -237,7 +342,7 @@ internal static class HskCommandScenarios
             return PrepareToggle(turret, turret, method, Resolve, () => (bool)hold.GetValue(turret));
         }
 
-        private IEnumerable<Building> PlayerTurrets() => map.listerThings.AllThings.OfType<Building>()
+        private IEnumerable<Building> PlayerTurrets() => fixtures != null ? new[] { fixtures.Turret } : map.listerThings.AllThings.OfType<Building>()
             .Where(turretType.IsInstanceOfType).Where(turret => turret.Faction == Faction.OfPlayer)
             .OrderBy(turret => turret.thingIDNumber);
 
@@ -263,7 +368,7 @@ internal static class HskCommandScenarios
             if (players.Any(player => Multiplayer.GameComp.playerData.GetValueOrDefault(player)?.godMode == true))
                 return Prepared.Skip("disable-god-mode-on-both-peers");
             var manager = map.designationManager;
-            var wreck = map.listerThings.AllThings.OfType<Building>()
+            var wreck = fixtures?.Wreck ?? map.listerThings.AllThings.OfType<Building>()
                 .Where(thing => thing.def.defName is "ShipWreckLanded" or "DropPodLanded")
                 .Where(thing => !manager.AllDesignationsOn(thing).Any() && thing.GetStatValue(StatDefOf.WorkToBuild) > 0f)
                 .OrderBy(thing => thing.thingIDNumber).FirstOrDefault();

@@ -22,6 +22,9 @@ if ($Role -eq 'Host') {
 } else {
     $launchArgs += "-hsk-lab-autojoin=$token"
 }
+if ($env:HSK_LAB_FULL_TEST -eq '1') {
+    $launchArgs += "-hsk-lab-test-all=$token"
+}
 
 $game = Start-Process -FilePath (Join-Path $GameDirectory 'RimWorldWin64.exe') -WorkingDirectory $GameDirectory -ArgumentList $launchArgs -PassThru
 try {

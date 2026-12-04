@@ -180,7 +180,21 @@ The first command inventory is generated under `.lab/r/HSK-quicktest/`. The pack
 
 The Quicktest build includes six command scenarios under **Run all desync tests**. CE fire mode, aim mode, target area, and hold fire use the turret's existing controls. The wreck case uses Deconstruct and Cancel while paused. The item case uses the stock forbid toggle. The two players alternate, each replay must match the expected source and target, and the report compares the resulting state, command tick, RNG and ID counters. The command phase keeps a failed run paused for inspection. The fixture debug tool places a KPV and an HSK wreck on clear ground for a repeatable test save.
 
-The production build and all 80 focused Multiplayer tests passed, including five checks for replay tracking. The build is deployed to Quicktest and profile preflight reported zero errors. Run the suite on a shared test map to record gameplay results. The next fixtures cover forced pawn jobs, container opening with food loot, and a live turret burst before expanding to Defensive Positions and Stargate.
+The initial build passed 80 focused Multiplayer tests, including five checks for replay tracking. The latest host smoke run `2725/0` in the available log reported six passes and six skips. The CE cases lacked a turret fixture, and the drug-policy case lacked a chance-based precept.
+
+### Pick Up And Haul command and delivery
+
+**Place hauling test fixture** creates a colonist, one steel slag chunk, and a single-cell stockpile through a synchronized debug action on a paused map. The second player's test calls the installed mod's work scanner and the game's prioritized order entry. Both peers check one replay, the forced job and its targets, and reservations on the chunk and stockpile. The live check follows the same thing ID through the pawn inventory to its assigned cell. It reports pickup and unload timeouts separately and compares the live map tick, RNG, and ID counters. A paused test save allows the same startup state to be exercised after reconnect.
+
+The production build passed and is deployed to Quicktest. All 163 focused Multiplayer tests passed, including seven new tests for the delivery checks. Profile preflight found zero errors and 40 review items. Two-peer results for the hauling fixture are pending. The next planned cases cover the no-unload branch for ordered jobs, a container that emits food loot, and a live CE turret burst, followed by Defensive Positions and Stargate.
+
+### Full Quicktest suite
+
+`Start-HSK-Host+Client.cmd --test-all` runs preflight, the gameplay audit, both offline projects, and the live suite on two clients. It prepares fixtures automatically, retains the existing smoke checks, and adds the loaded KPV, stocked crate, wreck salvage, and empty-inventory unload checks. The client requests a fresh Multiplayer join point and the live suite repeats with new fixtures. The report retains both phases and treats missing required results as incomplete. A failed initial phase remains in the combined result after recovery.
+
+The launcher regressions cover matching and missing gameplay results, a failed rejoin check, stale launch tokens, offline failures, and preflight blocking startup. Running the complete offline assembly also exposed a shared test flag left by the presentation fixture. The fixtures now clear the flag around their own tests.
+
+The production build is deployed to Quicktest. All 68 lab tests and 180 Multiplayer tests passed. The Multiplayer loopback fixture passed with local UDP enabled. Preflight reported zero errors and 40 review items. The gameplay audit covered 148 active packages and 209 DLLs and reported 1,215 determinism rows. The live phases still need their first two-peer run. Continue with Defensive Positions and Stargate coverage in the same full suite.
 
 ### Combat test fixture
 

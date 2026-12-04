@@ -30,6 +30,9 @@ namespace Multiplayer.Tests
             FleckMaker.Particles = 0;
         }
 
+        [TearDown]
+        public void ResetClient() => Client.Multiplayer.Client = null;
+
         [Test]
         public void DrawingSmokeAndSkippingSmokeLeaveTheSameNextGameplayDraw()
         {
