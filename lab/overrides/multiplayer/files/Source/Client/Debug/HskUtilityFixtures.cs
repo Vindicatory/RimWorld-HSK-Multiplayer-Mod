@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+
+namespace Multiplayer.Client;
+
+internal static partial class HskCommandFixtures
+{
+    private static void PrepareUtilityFixtures(HskFullGameplay game, Map map,
+        HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
+    {
+        ForComp("Locks.CompLock", "locks-door", 2, d => typeof(Building_Door).IsAssignableFrom(d.thingClass));
+        ForComp("ArmorRacks.ThingComps.CompAssignableToPawn_ArmorRacks", "armor-rack", 2);
+        ForComp("RimFridge.CompRefrigerator", "rimfridge", 1);
+        PrepareSnapOut();
+        PrepareCamp();
+
+        void ForComp(string typeName, string name, int count, Predicate<ThingDef> matches = null)
+        {
+            var type = AccessTools.TypeByName(typeName);
+            if (type == null) return;
+            var def = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(d => d.category == ThingCategory.Building && d.CanHaveFaction &&
+                    d.comps?.Any(p => type.IsAssignableFrom(p.compClass)) == true && (matches == null || matches(d)))
+                .OrderBy(d => d.Size.Area).ThenBy(d => d.defName, StringComparer.Ordinal).FirstOrDefault();
+            if (def == null) return;
+            for (int i = 0; i < count; i++)
+            {
+                var site = FindBuildingSite(map, footprint, def);
+                if (!site.Building.IsValid) break;
+                var thing = SpawnBuilding(map, def, site.Building, Faction.OfPlayer, created);
+                Keep($"{name}-{i}", thing);
+            }
+        }
+
+        void PrepareSnapOut()
+        {
+            if (DefDatabase<WorkGiverDef>.GetNamedSilentFail("SnapOut_CalmPawnDownWorkgiver") == null) return;
+            var cell = CandidateCells(map).FirstOrFallback(c => footprint.TryReserve(new[] { c, c + IntVec3.East }), IntVec3.Invalid);
+            if (!cell.IsValid) return;
+            var counselor = SpawnPawn(map, cell, p => !p.WorkTypeIsDisabled(WorkTypeDefOf.Warden), created);
+            var pawn = SpawnPawn(map, cell + IntVec3.East, created: created);
+            if (pawn.mindState.mentalStateHandler.TryStartMentalState(MentalStateDefOf.Wander_Sad, forceWake: true, forced: true))
+                pawn.mindState.lastAssignedInteractTime = int.MinValue / 2;
+            Keep("snap-out-counselor", counselor);
+            Keep("snap-out-pawn", pawn);
+        }
+
+        void PrepareCamp()
+        {
+            if (AccessTools.TypeByName("Syrchalis_SetUpCamp.SetUpCamp_Utility") == null) return;
+            var neighbors = new List<int>();
+            Find.WorldGrid.GetTileNeighbors(map.Tile, neighbors);
+            int tile = neighbors.OrderBy(t => t).Where(t => TileFinder.IsValidTileForNewSettlement(t) &&
+                !Find.WorldObjects.AnyWorldObjectAt(t)).DefaultIfEmpty(-1).First();
+            if (tile < 0) return;
+            var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowFood: false, dontGiveWeapon: true));
+            created.Add(pawn);
+            game.TestCaravan = CaravanMaker.MakeCaravan(new[] { pawn }, Faction.OfPlayer, tile, addToWorldPawnsIfNotAlready: true);
+        }
+
+        void Keep(string name, Thing thing)
+        {
+            game.ExtraFixtures.Add(name, thing);
+            game.ExtraIds.Add(thing.thingIDNumber);
+        }
+    }
+}

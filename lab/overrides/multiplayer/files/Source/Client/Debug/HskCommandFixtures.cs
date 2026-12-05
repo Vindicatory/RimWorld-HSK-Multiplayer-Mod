@@ -8,7 +8,7 @@ using Verse;
 
 namespace Multiplayer.Client;
 
-internal static class HskCommandFixtures
+internal static partial class HskCommandFixtures
 {
     [DebugAction("HSK Multiplayer Lab", "Place command test fixtures", actionType = DebugActionType.ToolMap,
         allowedGameStates = AllowedGameStates.PlayingOnMap)]
@@ -160,6 +160,20 @@ internal static class HskCommandFixtures
             }
             stage = "research, ammunition and trade fixtures";
             PrepareFinalFixtures(gameplay, map, footprint, created);
+            stage = "CE optional equipment";
+            PrepareCeEquipment(gameplay, map, footprint, created);
+            stage = "CE inventory and order fixtures";
+            PrepareCeOrders(gameplay, map, footprint, created);
+            stage = "CE special weapon and armor fixtures";
+            PrepareCeSpecialOrders(gameplay, map, footprint, created);
+            stage = "CE mech ammunition fixtures";
+            PrepareCeMechAmmo(gameplay, map, footprint, created);
+            stage = "CE autoloader fixtures";
+            PrepareCeAutoloader(gameplay, map, footprint, created);
+            stage = "Hospitality guest and building fixtures";
+            PrepareHospitality(gameplay, map, footprint, created);
+            stage = "utility-mod fixtures";
+            PrepareUtilityFixtures(gameplay, map, footprint, created);
             return gameplay;
         }
         catch (Exception error)
@@ -168,6 +182,40 @@ internal static class HskCommandFixtures
             foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
                 thing.Destroy(DestroyMode.Vanish);
             throw new InvalidOperationException($"Full fixture setup failed during {stage}.", error);
+        }
+    }
+
+    private static void PrepareCeEquipment(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
+    {
+        var bipod = HarmonyLib.AccessTools.TypeByName("CombatExtended.BipodComp");
+        var underBarrel = HarmonyLib.AccessTools.TypeByName("CombatExtended.CompUnderBarrel");
+        var sharedMagazine = underBarrel == null ? null :
+            HarmonyLib.AccessTools.Field(underBarrel.Assembly.GetType("CombatExtended.CompProperties_UnderBarrel"), "oneAmmoHolder");
+        Add("ce-bipod", bipod);
+        if (sharedMagazine != null)
+        {
+            Add("ce-underbarrel-separate", underBarrel, props => !(bool)sharedMagazine.GetValue(props));
+            Add("ce-underbarrel-shared", underBarrel, props => (bool)sharedMagazine.GetValue(props));
+        }
+
+        void Add(string name, Type compType, Predicate<CompProperties> match = null)
+        {
+            if (compType == null) return;
+            var def = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(d => d.equipmentType == EquipmentType.Primary && d.IsRangedWeapon &&
+                    d.comps?.Any(p => compType.IsAssignableFrom(p.compClass) && (match == null || match(p))) == true)
+                .OrderBy(d => d.defName, StringComparer.Ordinal).FirstOrDefault();
+            if (def == null) return;
+            var cell = CandidateCells(map).FirstOrFallback(c => footprint.TryReserve(new[] { c }), IntVec3.Invalid);
+            if (!cell.IsValid) return;
+            var pawn = SpawnPawn(map, cell, p => !p.WorkTagIsDisabled(WorkTags.Violent), created);
+            var weapon = (ThingWithComps)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+            created.Add(weapon);
+            pawn.equipment.AddEquipment(weapon);
+            if (compType == bipod)
+                pawn.drafter.Drafted = true;
+            game.ExtraFixtures.Add(name, pawn);
+            game.ExtraIds.Add(pawn.thingIDNumber);
         }
     }
 

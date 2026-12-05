@@ -35,7 +35,8 @@ internal static partial class HskCommandScenarios
     }
 
     private sealed record Step(int Player, object Target, MemberInfo Entry, Func<Action> ResolveControl,
-        Func<string> Read, string Expected, Func<string> Details = null);
+        Func<string> Read, string Expected, Func<string> Details = null, Func<object, bool> TargetMatches = null,
+        Func<bool> Ready = null);
 
     private sealed record Prepared(Queue<Step> Steps, int ThingId, string Reason = null)
     {
@@ -64,14 +65,34 @@ internal static partial class HskCommandScenarios
             ("ce-rifle-aim-modes", run => run.PrepareRifleMode("ToggleAimMode", "currentAimModeInt", "availableAimModes")),
             ("ce-ammo-selection", run => run.PrepareAmmoSelection()),
             ("ce-rifle-unload-reload", run => run.PrepareRifleReload()),
+            ("ce-bipod-controls", run => run.PrepareBipod()),
+            ("ce-underbarrel-separate-magazines", run => run.PrepareUnderBarrel("ce-underbarrel-separate")),
+            ("ce-underbarrel-shared-magazine", run => run.PrepareUnderBarrel("ce-underbarrel-shared")),
             ("ce-ciws-target-filter", run => run.PrepareCiwsFilter()),
             ("ce-turret-fire-arc", run => run.PrepareFireArc()),
+            ("ce-turret-clear-target", run => run.PrepareCeClearTarget()),
             ("ce-melee-equipment", run => run.PrepareMeleeEquipment()),
             ("ce-melee-targeting", run => run.PrepareMeleeTargeting()),
             ("ce-melee-attack-order", run => run.fixtures.MeleeTarget == null ? Prepared.Skip("no-melee-target-site") :
                 run.PrepareOrderedJob(run.fixtures.MeleeTarget, run.fixtures.Formation[1], JobDefOf.AttackMelee)),
             ("ce-weapon-attachments", run => run.PrepareWeaponAttachments()),
             ("ce-loadout-edits", run => run.PrepareLoadout()),
+            ("ce-loadout-create-copy", run => run.PrepareLoadoutCopy()),
+            ("ce-loadout-from-inventory", run => run.PrepareLoadoutFromGear()),
+            ("ce-pickup-and-hold-records", run => run.PrepareCePickups()),
+            ("ce-loadout-update-order", run => run.PrepareCeUpdateLoadout()),
+            ("ce-inventory-tab-orders", run => run.PrepareCeInventoryOrders()),
+            ("ce-reload-apparel-order", run => run.PrepareCeReloadApparel()),
+            ("ce-give-ammo-order", run => run.PrepareCeGiveAmmo()),
+            ("ce-stabilize-orders", run => run.PrepareCeStabilize()),
+            ("ce-worn-armor-reload", run => run.PrepareCeWornReload()),
+            ("ce-natural-armor-repair", run => run.PrepareCeArmorRepair()),
+            ("ce-apparel-launch-order", run => run.PrepareCeApparelVerb("Verb_LaunchProjectileStaticCE", JobDefOf.UseVerbOnThingStatic)),
+            ("ce-apparel-single-use-order", run => run.PrepareCeApparelVerb("Verb_ShootCEOneUseStatic", JobDefOf.UseVerbOnThingStaticReserve)),
+            ("ce-mech-ammo-order", run => run.PrepareMechAmmoOrder()),
+            ("ce-mech-ammo-configuration", run => run.PrepareMechAmmoConfiguration()),
+            ("ce-autoloader-replace-policy", run => run.PrepareAutoloader(false)),
+            ("ce-autoloader-request-reload", run => run.PrepareAutoloader(true)),
             ("ce-personal-loadout-owners", run => run.PreparePersonalLoadouts()),
             ("ce-extended-loadout-columns", run => run.PrepareLoadoutColumns()),
             ("architect-sleeping-spot", run => run.PrepareCategoryOrder("SleepingSpot", Rot4.East)),
@@ -109,7 +130,7 @@ internal static partial class HskCommandScenarios
                 ($"{spec.Type}.{spec.Method}", (Func<Run, Prepared>)(run => run.PrepareBuildingSwitch(spec)))))
                 .Concat(adjustments.Select(spec => ($"{spec.Type}.{spec.Field}", (Func<Run, Prepared>)(run => run.Adjust(spec)))))
                 .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
-                    HasUnusedAssignment()));
+                    HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases());
 
         public static IEnumerable<string> Names(bool full) => full
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
@@ -174,6 +195,8 @@ internal static partial class HskCommandScenarios
             {
                 string result = probe.Result(TickPatch.Timer);
                 if (result == null)
+                    return false;
+                if (result == "replayed" && active.Ready != null && !active.Ready() && TickPatch.Timer - probe.Tick < 600)
                     return false;
                 string actual = active.Read();
                 string entry = active.Entry is Type type ? type.FullName : $"{active.Entry.DeclaringType?.FullName}.{active.Entry.Name}";
@@ -240,10 +263,21 @@ internal static partial class HskCommandScenarios
             if (active != null && active.Entry.Equals(entry))
             {
                 replayId = id;
-                probe.Observe(command.playerId, command.ticks, active.Target is IntVec3 cell
-                    ? target is IntVec3 actual && cell == actual : ReferenceEquals(active.Target, target));
+                bool correctTarget = active.TargetMatches?.Invoke(target) ?? (active.Target switch
+                {
+                    IntVec3 cell => target is IntVec3 actual && cell == actual,
+                    Type reconstructed => target?.GetType() == reconstructed,
+                    _ => ReferenceEquals(active.Target, target),
+                });
+                probe.Observe(command.playerId, command.ticks, correctTarget);
             }
             fixtures?.Observe(command, entry, target);
+        }
+
+        public void ObserveField(ScheduledCommand command, SyncField handler, object target)
+        {
+            if (active?.Entry is FieldInfo field && IsDirectField(handler, field))
+                Observe(command, field, target, handler.syncId);
         }
 
         public void End(string reason)
@@ -517,10 +551,16 @@ internal static partial class HskCommandScenarios
 
     internal static void ObserveField(SyncField handler, object target)
     {
-        if (current != null && replaying is { type: CommandType.Sync } command &&
-            handler.memberPath == RodPath)
-            current.Observe(command, AccessTools.Field(handler.targetType, "TargetControlRodTo"), target, handler.syncId);
+        if (replaying is { type: CommandType.Sync } command)
+            current?.ObserveField(command, handler, target);
     }
+
+    private static bool IsDirectField(SyncField handler, FieldInfo field) =>
+        handler.indexType == null && (field.IsStatic
+            ? handler.targetType == null && handler.memberPath == $"//{field.DeclaringType}/{field.Name}"
+            : handler.targetType == field.DeclaringType &&
+              (handler.memberPath == $"{handler.targetType}/{field.Name}" ||
+               handler.memberPath == $"{handler.targetType}//{field.Name}"));
 
     internal static void ObserveDesignator(Designator designator, Thing target)
     {

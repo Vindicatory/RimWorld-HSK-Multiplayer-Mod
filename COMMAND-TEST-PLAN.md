@@ -4,7 +4,7 @@ The target is one repeatable two-peer regression per distinct gameplay action in
 
 The `Start-HSK-Host+Client.cmd --test-all` launcher runs the offline checks and audit, starts the prepared profile, and runs the full two-peer suite automatically. The full suite repeats after a Multiplayer join point and client reload. Add new gameplay scenarios to the default full suite so each launch exercises the entire current inventory of implemented checks.
 
-The current static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The current 51 Combat Extended and six Defensive Positions registrations are immediate starting points.
+The static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The paired registries contain 53 native Combat Extended player registrations. Defensive Positions contributed six registrations to the initial inventory.
 
 ## Build the command inventory
 
@@ -54,6 +54,9 @@ The full runner tests the building switches as a batch. It prepares one building
 | --- | --- | ---: |
 | Rimatomics | 49 of 49, including fuel, upgrades, research, paid purchases and trade, launch orders, ammunition, reactor control fields and targeting | 0 |
 | Dubs Bad Hygiene | 37 of 37, including room access, bed assignments, temperature, water and sewage, and irrigation. Three registrations are conditional on a building using the legacy assignment component. | 0 |
+| Combat Extended | 53 of 53 native player registrations. Two autoloader scenarios require an active building definition. | 0 |
+| Hospitality | 23 of 23 player registrations | 0 |
+| All named mods in the HSK profile | 190 of 190 player commands have scenarios. The inventory also contains eight internal Snap Out registrations exercised through the calming job where applicable. | 0 |
 
 The final batch covers 31 registry IDs in 19 cases. The suite enables two legacy cases (three commands) only when a loaded building definition actually uses `CompAssignableToPawn_FixtureUnused`. The pinned HSK definitions contain no such reference. The other 28 commands have scheduled scenarios in both phases. Actual passes and skips are in the paired run report.
 
@@ -76,6 +79,23 @@ Each peer writes `HSK-CommandCoverage-<token>-<phase>.tsv` in its save-data dire
 | CE ammunition | KPV ammo context menu, rifle unload menu and reload gizmo | Each KPV selection preserves its loaded ammunition and count. Unloading the M16 transfers its cartridges into the pawn's inventory. The reload command starts the expected forced job, then the live check requires a full magazine. |
 | CE melee equipment and targeting | Equip and stow the knife through inventory callbacks, cycle hit height, choose and clear a body part, issue a melee attack | The peers check equipment identity and ownership, targeting state, the ordered target, then the loss of hit points on a nearby practice wall. |
 | CE loadout editing | Import a temporary loadout, rename, add specific slots, edit counts and policy, reorder and remove slots, change the parent, assign and delete | Slot contents and order, parent ID and pawn assignment are checked after replay. Deletion must return the pawn to the default loadout. |
+| CE loadout creation and copy | Open the loadout manager and exercise the create, add generic slot, copy and delete callbacks | Check basic defaults, generic count and policy, independent copied slots, distinct IDs and cleanup from alternate peers. |
+| CE inventory and pickup | Inventory tab order callbacks, ground pickup counts, hold-record actions, and loadout commands | Check the selected pawn's item ownership and positions, order target and quantity, held records, and generated or updated loadout. |
+| CE logistics and medical orders | Worn apparel reload, hand off ammunition, and issue stabilization orders with automatic and explicit medicine selection | Check the correct wearer, recipient, patient and medicine or ammunition targets, plus the ordered quantity where applicable. |
+| CE forced-target cancel | Set a turret target and use its stop-attack gizmo from the other peer | Check the selected target cell and that cancellation clears it. |
+| CE special weapon and armor orders | Order a charged apparel weapon to target an open cell, reload worn armor, and order natural armor repair | Check the verb and target cell, reload ammunition and worn item, or the target and ingredient IDs. |
+| CE mech magazines | Order ammo pickup and change the target magazine counts on one or two mechs | Verify the pickup target and count, the single edit's scope, and propagation of the batch edit to both selected mechs. |
+| Hospitality settings and guests | Change per-guest and map settings, apply shared defaults, recruit a guest, and send a visiting group home | Check the changed references and flags, propagation to the fixture group, faction and lord membership, and dismissal of the remaining guests. |
+| Hospitality beds and vending | Set guest fees and vending prices, convert a bed both ways, and toggle vending | Check clamping and restoration, the replacement bed definition and construction properties, and the vending state. |
+| Locks and Armor Racks | Change door settings, assign or copy owners, and move a pawn's armor rack assignment | Check the lock designation and owner lists and require exclusive rack ownership after transfer. |
+| Rename Everything and RimFridge | Rename items and a fridge, recolour single items and a group, remove names, and toggle stack merging | Compare name, colour and merge state for the addressed objects, including controls that reconstruct their target after serialization. |
+| Packable Containers and Tech Advancing | Change packing through the synchronized field and toggle, then edit a saved Tech Advancing setting | Compare the packing flag and the full settings vector, including restoration from the other peer. |
+| Defensive Positions advanced controls | Toggle the advanced layout and set the last used slot | Compare both saved values and restore them from alternate peers. |
+| Snap Out job | Give a calming order through the mod's work giver | Check the target, reservation, and live interaction result. The eight internal registrations are accounted for through the gameplay path. |
+| Set Up Camp | Activate the camp gizmo on a disposable caravan | Require a new camp map and successful arrival of the fixture pawn, then return to the home map. |
+| CE autoloader | Toggle replacement policy and ask the loader to reload a neighboring turret | Compare the persistent policy and reload target. The pinned Quicktest profile has no active autoloader definition. |
+| CE bipod | Deploy and close from the drafted weapon's gizmos | Require matching manual deploy requests and cleared close state. The case checks the order while paused. |
+| CE underbarrel | Switch the equipped weapon to its alternate barrel and back, with separate and shared magazine fixtures | Check ammo and verb configuration, loaded and selected ammunition, and round count after each replay. |
 | CE attachments | Apply and remove a weapon attachment through the editor and update the attachment list on a loadout slot | The weapon target configuration and the slot list must change and clear. The weapon case records a skip when the loaded definitions supply no compatible platform. |
 | Extended Loadout personal slots | Alternate peers adding a specific item to one pawn and a generic item to another, changing a count and removing both slots | After each replay both pawns' personal lists and combined equipment requirements must agree with the expected definitions and counts. |
 | Extended Loadout assignment columns | Create a temporary global loadout, assign it to the last column, restore the original assignment and delete the temporary loadout | Every column of both fixture pawns is checked, including the adjacent columns and the other pawn's assignments. |
@@ -90,7 +110,7 @@ Use **Place command test fixtures** on a disposable map to prepare the KPV and w
 
 Use **Place hauling test fixture** on a paused map with six clear cells. Save before the run and reload before repeating. Repeat the inventory haul after a client reconnect to confirm the network path from a restored checkpoint.
 
-The full launcher places the crate, wreck, stocked KPV, and hauling fixtures itself. The full run also places a pair of formation pawns and two charged Stargates. The Stargate case spans the initial and rejoin phases. Remaining CE fixtures include world artillery, autoloaders, bipods, underbarrel weapons, mech magazines and armor repair. The formation backlog includes verifying a saved Defensive Positions squad across a checkpoint. Use the command inventory to track each candidate through fixture setup, command execution, and a confirmed two-peer result.
+The full launcher places the crate, wreck, stocked KPV, and hauling fixtures itself. The full run also places a pair of formation pawns and two charged Stargates. The Stargate case spans the initial and rejoin phases. The next milestone step is a full two-peer run and review of the paired coverage files. CE autoloader controls need a profile with an active autoloader definition and a compatible turret. The formation backlog includes verifying a saved Defensive Positions squad across a checkpoint. Use the command inventory to track each candidate through fixture setup, command execution, and a confirmed two-peer result.
 
 ## Case contract
 

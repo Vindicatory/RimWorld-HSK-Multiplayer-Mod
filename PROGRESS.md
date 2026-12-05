@@ -2,6 +2,44 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Milestone 4: Remaining captured HSK player commands
+
+Added scenarios for 25 more registrations across Locks, Rename Everything, Packable Containers, Tech Advancing, Set Up Camp, Defensive Positions, RimFridge, Armor Racks, and CE autoloaders. Lock checks exercise wanted settings, the lock designation, and owner transfer between doors. The rename checks cover grouped and single-object edits. Rename Everything registered four instance callbacks whose target types had no dedicated serializer. The bridge reconstructs these callback targets from their explicit operands or from the rename dialog's list of selected comps.
+
+The Set Up Camp test checks camp generation and entry for a disposable caravan, then restores the home map. The CE autoloader scenarios require a loaded definition and a compatible neighboring turret. The pinned profile currently contains only a commented autoloader example.
+
+The matching host and client registries contain 198 player-marked registrations from named HSK mods. Of these, 190 have command scenarios, including the conditional cases, and eight are internal Snap Out simulation helpers. Those eight cover a seeded message query, a probability query, a safety branch, reservations, and toil construction. The suite checks the normal calming order, its reservation, and the resulting live attempt through the pawn job. It does not send those internal handlers as player commands or count the job result as eight registered command passes.
+
+The implementation remainder is zero of 190 player commands. The final batch's 23 active player commands still need matching initial and rejoin passes. Two additional commands need an autoloader profile. The next milestone step is to review the paired coverage files and fix fixture or replay failures from the full run.
+
+The Release build and 242 Multiplayer tests passed. Quicktest received the hash-verified build. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items.
+
+## Milestone 4: Hospitality and Combat Extended special orders
+
+Added scenarios for all 23 Hospitality player registrations. The cases check seven guest fields, nine map settings, default propagation across an isolated visiting group, recruitment and dismissal, bed fees and conversion, and vending price and activation. The replay observer matches direct synchronized fields by declaring type and field name. This works for both Hospitality settings and the existing Rimatomics rod field.
+
+Added scenarios for seven CE registrations covering armor repair, worn-armor reload, both apparel weapon orders, and three mech magazine controls. CE now has scenarios for 51 of 53 commands. The remaining two registrations operate an autoloader. The only autoloader building declaration in the pinned mod XML is a commented example. These commands need a profile with an active autoloader and a compatible turret.
+
+The paired inventories contain all 30 new registrations. Across the named HSK mods, 165 of 198 registrations now have scenarios, leaving 33. All 30 new registrations still need matching initial and rejoin results from both peers. The next active-package batch starts with Locks and Snap Out.
+
+The Release build and 242 Multiplayer tests passed. Quicktest received the hash-verified build. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items.
+
+## Milestone 4: HSK mod commands, Combat Extended orders
+
+Eight full-suite scenarios add assertions for 15 native CE player registrations. They cover selected-pawn inventory drop, drop-and-haul and ingest, apparel reload, handing ammunition to another pawn, explicit loadout creation and update, three pickup quantities, forgetting and clearing held-item records, both stabilization order handlers, and clearing a turret's forced target. The runner checks the replayed tab type for reconstructed inventory tabs and the gameplay effect on the selected pawn. Job cases compare the ordered targets and relevant quantities while the map is paused.
+
+Both recorded registries contain the 15 commands. CE now has scenarios for 44 of 53 player registrations, leaving nine: armor repair, two standalone weapon target handlers, three mech magazine commands, worn-armor reload, and two autoloader controls. Across the mods in the pinned HSK profile, scenarios cover 135 of 198 captured player registrations. The remaining 63 include 23 Hospitality registrations. This count uses named mod packages and excludes the base game and Multiplayer-owned registrations. All 15 newly covered commands still need matching initial and rejoin results on both peers. Start the next batch with the nine CE commands and the Hospitality controls.
+
+The Release build and 242 Multiplayer tests passed. Quicktest received the hash-verified build. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items.
+
+## Milestone 4: Combat Extended equipment and loadout creation
+
+Four full-suite scenarios cover six additional native Combat Extended player registrations: bipod deploy and close, both directions of the underbarrel switch, and loadout creation and copy. The underbarrel scenarios exercise independent and shared magazines when the corresponding compiled definitions are available. The loadout scenario checks default slots, a generic slot, distinct copied slots and IDs, and cleanup. Manual bipod controls report a skip if the current fixture or settings hide them.
+
+Scenarios now cover 29 of the 53 player commands registered by `ceteam.combatextended` in both peer inventories. The implementation backlog is 24 of 53. All six newly covered registrations still need matching initial and rejoin results from both peers. The next batch covers CE inventory and pickup actions, followed by mech ammo, armor and medical actions.
+
+The Release build and 242 Multiplayer tests passed. Quicktest received the hash-verified build. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items.
+
 ## Full-suite setup failure and desync 53
 
 Both peers in run `2006-32465-10140` failed in `PrepareFull` during the initial phase with the same LINQ uniqueness exception. Neither peer reached the command assertions or rejoin. CE fixtures now select the first assignable equipment component as Verse does, and setup exceptions identify the failing stage. Mono omitted the immediate caller of `Single`, so the original failure still needs a two-peer replay. The implementation backlog for Rimatomics and Dubs Bad Hygiene remains zero of 86. This run adds no verified commands.

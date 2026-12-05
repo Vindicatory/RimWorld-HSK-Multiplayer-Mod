@@ -16,9 +16,10 @@ namespace Multiplayer.Client;
 internal sealed class HskFullGameplay
 {
     internal static readonly string[] LiveNames =
-        { "container-open-loot", "wreck-food-loot", "ce-turret-burst", "ce-turret-reload", "ce-rifle-magazine-refilled", "ce-melee-impact" };
+        { "container-open-loot", "wreck-food-loot", "ce-turret-burst", "ce-turret-reload", "ce-rifle-magazine-refilled", "ce-melee-impact", SnapOutAttempt };
     private const string Burst = "ce-turret-burst";
     private const string Reload = "ce-turret-reload";
+    private const string SnapOutAttempt = "snap-out-live-calm-attempt";
     private static readonly MethodInfo unloadCheck = AccessTools.TypeByName("PickUpAndHaul.PawnUnloadChecker") is { } type
         ? AccessTools.DeclaredMethod(type, "CheckIfPawnShouldUnloadInventory", new[] { typeof(Pawn), typeof(bool) })
         : null;
@@ -47,6 +48,8 @@ internal sealed class HskFullGameplay
     internal Building Turret { get; }
     internal Dictionary<string, Building> SwitchBuildings { get; } = new();
     internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
+    internal RimWorld.Planet.Caravan TestCaravan { get; set; }
+    internal int? SnapOutOrderTick { get; set; }
     internal List<int> ExtraIds { get; } = new();
     internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
@@ -201,6 +204,13 @@ internal sealed class HskFullGameplay
                 !previousMeals.Contains(thing.thingIDNumber) && thing.Position.DistanceToSquared(wreckCell) <= 100).ToArray();
             Report("wreck-food-loot", loot.Length == 0 ? "FAIL" : "PASS", LootEvidence(loot), report);
         }
+
+        if (SnapOutOrderTick is not int before || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
+            Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);
+        else if (!reported.Contains(SnapOutAttempt) && subject.mindState.lastAssignedInteractTime != before)
+            Report(SnapOutAttempt, "PASS",
+                $"pawn={subject.thingIDNumber}|attempt={subject.mindState.lastAssignedInteractTime}|job={subject.CurJobDef?.defName}|mental={subject.MentalState?.def.defName}|rng={map.AsyncTime().randState:X16}",
+                report);
 
         if (!timedOut && actor >= 0)
             AdvanceTurret(actor, report);
