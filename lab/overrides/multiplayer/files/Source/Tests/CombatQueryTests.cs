@@ -58,6 +58,9 @@ namespace Multiplayer.Tests
             const string local = "<PreviewWindowSize>250</PreviewWindowSize><ToolbarWindowPos>(978,50)</ToolbarWindowPos>";
             string Compare(string contents) => HskJoinConfigPolicy.NormalizeForComparison("m00nl1ght.mappreview", "MapPreviewMod", header + contents + end);
             Assert.That(Compare(local), Is.Null);
+            Assert.That(Compare("\r\n\t" + local + "\r\n"), Is.Null);
+            Assert.That(HskJoinConfigPolicy.NormalizeForComparison("m00nl1ght.mappreview", "MapPreviewMod",
+                "<?xml version=\"1.0\"?>\r\n" + (header + local + end).Replace("><", ">\r\n\t<")), Is.Null);
             Assert.That(Compare(local + "<Generator>true</Generator>"), Is.EqualTo(Compare("<Generator>true</Generator>")));
             Assert.That(Compare("<Generator>true</Generator>"), Is.Not.EqualTo(Compare("<Generator>false</Generator>")));
         }

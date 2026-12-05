@@ -2,6 +2,38 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Full-suite setup failure and desync 53
+
+Both peers in run `2006-32465-10140` failed in `PrepareFull` during the initial phase with the same LINQ uniqueness exception. Neither peer reached the command assertions or rejoin. CE fixtures now select the first assignable equipment component as Verse does, and setup exceptions identify the failing stage. Mono omitted the immediate caller of `Single`, so the original failure still needs a two-peer replay. The implementation backlog for Rimatomics and Dubs Bad Hygiene remains zero of 86. This run adds no verified commands.
+
+The only reported join difference was Map Preview. After removing the two window settings from the actual host file, three indentation nodes survived XML parsing. Comparison now treats such a block as empty. The client can omit that file. SkyAI also threw on both peers while equipping generated pawns. Its multiplayer equipment path now requires a ready pawn and a usable primary weapon and breaks inventory ties by thing ID.
+
+Desync 53 predates this full-suite run. By tick 4881, pawn 1090 had job ID 566 on both peers, but the host was collecting thing 27891 and the client was equipping thing 27890. Map RNG and the next job ID still agreed. The host's movement-related filth draw on tick 4882 came later. CE now orders inventory counts by definition name before its loadout planner consumes generic slots or picks excess items. The archive does not identify the original job giver. Future CE loadout job traces retain the decision tick, primary weapon, target, count and inventory to help distinguish ordering from differing inputs.
+
+The Release build passed 242 Multiplayer tests and 76 lab tests. Quicktest received the hash-verified build. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items. Next verification is a full initial and rejoin run. The generic preload exception and stale Work Tab pawn save reference in the peer logs have no established connection to either failure.
+
+## Final Rimatomics and Dubs Bad Hygiene command batch
+
+Matched the final 24 Rimatomics registrations and seven Dubs Bad Hygiene registrations by signature against both captured registries. Added scenarios for all 31, including the reactor's synchronized field. The pinned profile schedules 28 newly covered commands. Three commands on the legacy hygiene assignment component have conditional scenarios, because neither its component nor its properties class is referenced by the deployed XML. Runtime eligibility uses the loaded definitions.
+
+Implementation remainder for these two packages: 0 of 86. Verification remainder for the final batch: 28 active commands still need matching initial and rejoin passes; three conditional registrations require a profile with their component. Run the full suite and inspect the paired phase results before changing either mod's stability rating.
+
+The final build passed 239 Multiplayer tests and 76 lab tests. Deployment to Quicktest was hash-verified. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
+
+## Temperature, flow, modes and target orders
+
+The full suite adds scenarios for 45 more distinct player registrations verified against the host and client registries. Rimatomics adds 20 and Dubs Bad Hygiene adds 25. The two batches together implement checks for 25/49 Rimatomics commands and 30/37 hygiene commands. All 45 additions still require two-peer initial and rejoin results. The remaining implementation backlog is 31 commands (24 Rimatomics, 7 hygiene). The hygiene remainder is the two active gender controls, three registrations on the unused assignment component, irrigation zone creation and sewage dumping. Rimatomics still needs research and trade fixtures, fuel and upgrade transactions, and additional launch and weapon controls.
+
+The installed transformer capacity handlers read local Shift state at replay time. The expected change with Shift released is 10,000; holding it changes the increment to 1,000. Asymmetric input is a candidate cause of divergence. The new case checks the expected capacity on both peers. It does not synthesize keyboard input.
+
+The build passed 239 Multiplayer and 76 lab tests. Deployment to the existing Quicktest profile was hash-verified. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items.
+
+## Batched command coverage: Rimatomics and Dubs Bad Hygiene
+
+Added ten in-game command regressions (20 replay steps per phase), bringing the queued full-suite scenario count from 29 to 39. The two packages have 86 player registrations in the captured registry. The batch covers 10, leaving 76 outside this batch: 44 Rimatomics and 32 Dubs Bad Hygiene registrations. All ten new scenarios await an initial and rejoin pass in Quicktest. The remaining controls include target selection, assignments, temperature and flow changes, and research transactions, which need their own state assertions.
+
+The full test report now counts distinct registered methods with matching gameplay assertions on both peers in both phases. Coverage files enumerate the entire player registry for each phase, including unverified IDs. The existing registry contains 643 player IDs. A project-wide verified remainder is pending a fresh four-file capture. Offline verification passed 76 lab tests and 239 Multiplayer tests.
+
 ## Milestone 3: ArchitectSense building order regressions
 
 The full suite now exercises both build definitions observed in the rejected commands. The client submits a single-cell designation through the actual ArchitectSense menu item. Both peers observe the normalized build command on the target cell and check the resulting blueprint. The host cancels it through the regular cell designator. The human sleeping spot uses an east-facing footprint to exercise rotation.

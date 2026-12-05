@@ -51,7 +51,8 @@ internal static class HskJobTransitionDiagnostics
                 $"job={job?.def?.defName}#{job?.loadID} ended={condition} restart={startNewJob} target={job?.targetA.Thing?.thingIDNumber} " +
                 $"driver={driver?.GetType().Name} toil={driver?.CurToilIndex} next={driver?.nextToilIndex} left={driver?.ticksLeftThisToil} " +
                 $"advance={driver?.wantBeginNextToil} stance={stance?.GetType().Name} stanceLeft={(stance as Stance_Busy)?.ticksLeft} " +
-                $"moving={path?.Moving} pathNext={path?.nextCell} nextJob={Find.UniqueIDsManager.nextJobID} rng={Rand.StateCompressed}";
+                $"moving={path?.Moving} pathNext={path?.nextCell} nextJob={Find.UniqueIDsManager.nextJobID} rng={Rand.StateCompressed}" +
+                Patches.HskLoadoutDecisions.Describe(job);
             (opinion.jobTransitions ??= new HskJobTraceBuffer()).Add(tick, pawn.thingIDNumber, line);
         }
         catch (Exception exception)

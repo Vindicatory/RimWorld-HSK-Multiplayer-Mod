@@ -24,6 +24,21 @@ internal static class HskCommandInventory
     private static readonly Dictionary<Assembly, string> packages = new();
     private static string CapturePath => Path.Combine(GenFilePaths.SaveDataFolderPath, FileName);
 
+    internal static void WriteCoverage(string file, Dictionary<int, string> asserted)
+    {
+        try
+        {
+            using var writer = File.CreateText(Path.Combine(GenFilePaths.SaveDataFolderPath, file));
+            writer.WriteLine("Fingerprint\tID\tRegistration\tPassing scenario on this peer");
+            foreach (var handler in Sync.handlers.Where(h => !h.debugOnly && !h.hostOnly))
+            {
+                string registration = handler.DescribeRegistration().Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+                writer.WriteLine($"{currentFingerprint}\t{handler.syncId}\t{registration}\t{(asserted.TryGetValue(handler.syncId, out var scenario) ? scenario : "Unverified")}");
+            }
+        }
+        catch (IOException error) { Log.Warning($"HSK command coverage export failed: {error.Message}"); }
+    }
+
     [DebugAction("HSK Multiplayer Lab", "Start command inventory capture", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     private static void StartCapture()
     {

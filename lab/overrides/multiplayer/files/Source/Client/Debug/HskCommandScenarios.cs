@@ -80,10 +80,39 @@ internal static partial class HskCommandScenarios
             ("container-open-command", run => run.PrepareOrderedJob(run.fixtures.Crate, run.fixtures.Opener, JobDefOf.Open)),
             ("wreck-salvage-designation", run => run.PrepareSalvageDesignation()),
             ("wreck-salvage-command", run => run.PrepareOrderedJob(run.fixtures.Wreck, run.fixtures.Salvager, JobDefOf.Deconstruct)),
+            ("hygiene-temperature", run => run.Temperature()),
+            ("hygiene-septic-threshold", run => run.SepticThreshold()),
+            ("rimatomics-camouflage", run => run.Camo()),
+            ("rimatomics-target-order", run => run.TargetOrder()),
+            ("rimatomics-railgun-target", run => run.RailgunMission()),
+            ("rimatomics-reactor-shutdown", run => run.ModePair(Reactor, "IsShutdown", "SCRAM", "Startup")),
+            ("rimatomics-auto-throttle", run => run.ModePair(ReactorPanel, "AutoThrottle", "EngageAutoThrottle", "DisengageAutoThrottle")),
+            ("rimatomics-reactor-id", run => run.ReactorId()),
+            ("rimatomics-reactor-slot", run => run.RodSlot()),
+            ("hygiene-kick-designation", run => run.HygieneDesignation(Kick, "kick", "kickOverDes")),
+            ("hygiene-drain-designation", run => run.HygieneDesignation(Water, "draindes", "drainOutDes")),
+            ("hygiene-assign-bed", run => run.AssignBed()),
+            ("hygiene-fill-latrine", run => run.FixtureChange(Latrine, "fill", t => Field(t, "sewage"), t => Field(t, "sewageLimit"))),
+            ("hygiene-compost-ready", run => run.FixtureChange(Composter, "tits", t => Property(t, "Progress"), t => 1f)),
+            ("hygiene-block-pipe", run => run.FixtureChange(Blockage, "bog", t => Field(t, "blocked"), t => true)),
+            ("hygiene-fill-sewage", run => run.FixtureChange(Sewage, "philcollins", t => Field(t, "sewageBuffer"), t => Field(((ThingComp)t).props, "capacity"))),
+            ("hygiene-fill-water", run => run.FixtureChange(Water, "FillTank", t => Field(t, "WaterStorage"), t => Field(((ThingComp)t).props, "WaterStorageCap"))),
+            ("hygiene-water-quality", run => run.FixtureChange(Water, "contam", t => Field(t, "WaterQuality"), t => "Contaminated")),
+            ("rimatomics-radar-intercept", run => run.ResearchSwitch(Radar, "scramblePods", "ScrambleMode")),
+            ("rimatomics-radar-detection", run => run.ResearchSwitch(Radar, "threatDetect", "ThreatDetectionMode")),
+            ("rimatomics-console-intercept", run => run.ResearchSwitch(ConsoleType, "scramblePods", "ScrambleMode")),
+            ("rimatomics-console-alert", run => run.ResearchSwitch(ConsoleType, "BuggerMe", "BuggerMe")),
         };
 
+        private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> FullCases() =>
+            standardCases.Concat(fullCases).Concat(BuildingSwitches.Select(spec =>
+                ($"{spec.Type}.{spec.Method}", (Func<Run, Prepared>)(run => run.PrepareBuildingSwitch(spec)))))
+                .Concat(adjustments.Select(spec => ($"{spec.Type}.{spec.Field}", (Func<Run, Prepared>)(run => run.Adjust(spec)))))
+                .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
+                    HasUnusedAssignment()));
+
         public static IEnumerable<string> Names(bool full) => full
-            ? standardCases.Concat(fullCases).Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
+            ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
             : standardCases.Select(test => test.Name);
         private readonly (string Name, Func<Run, Prepared> Prepare)[] cases;
         private readonly HskFullGameplay fixtures;
@@ -95,6 +124,9 @@ internal static partial class HskCommandScenarios
         private Prepared prepared;
         private Step active;
         private HskScenarioReplay probe;
+        private readonly HashSet<int> caseCommands = new();
+        private readonly Dictionary<int, string> assertedCommands = new();
+        private int replayId = -1;
         private HskHaulScenario haul;
         private bool liveReported;
 
@@ -103,7 +135,7 @@ internal static partial class HskCommandScenarios
             this.map = map;
             this.report = report;
             this.fixtures = fixtures;
-            cases = fixtures == null ? standardCases : standardCases.Concat(fullCases).ToArray();
+            cases = fixtures == null ? standardCases : FullCases().ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }
@@ -158,6 +190,7 @@ internal static partial class HskCommandScenarios
                     $":rng={map.AsyncTime().randState:X16}:ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}"));
                 if (active.Details != null)
                     evidence.Add(active.Details());
+                if (replayId >= 0) caseCommands.Add(replayId);
                 active = null;
             }
 
@@ -174,6 +207,7 @@ internal static partial class HskCommandScenarios
             }
 
             var step = active = prepared.Steps.Dequeue();
+            replayId = -1;
             probe = new HskScenarioReplay(TickPatch.Timer, step.Player);
             if (Multiplayer.session.playerId == step.Player)
                 OnMainThread.Enqueue(() => Dispatch(step));
@@ -201,11 +235,14 @@ internal static partial class HskCommandScenarios
         private bool MapPaused => (Multiplayer.GameComp.asyncTime ? (ITickable)map.AsyncTime() : Multiplayer.AsyncWorldTime)
             .DesiredTimeSpeed == TimeSpeed.Paused;
 
-        public void Observe(ScheduledCommand command, MemberInfo entry, object target)
+        public void Observe(ScheduledCommand command, MemberInfo entry, object target, int id = -1)
         {
             if (active != null && active.Entry.Equals(entry))
+            {
+                replayId = id;
                 probe.Observe(command.playerId, command.ticks, active.Target is IntVec3 cell
                     ? target is IntVec3 actual && cell == actual : ReferenceEquals(active.Target, target));
+            }
             fixtures?.Observe(command, entry, target);
         }
 
@@ -256,6 +293,11 @@ internal static partial class HskCommandScenarios
         private void FinishCase(string status, string details)
         {
             var name = cases[caseIndex++].Name;
+            if (status == "PASS")
+                foreach (int id in caseCommands) assertedCommands[id] = name;
+            caseCommands.Clear();
+            if (fixtures != null && caseIndex == cases.Length && HskFullQuicktest.CoverageFile is { } file)
+                HskCommandInventory.WriteCoverage(file, assertedCommands);
             if (name == "ce-rifle-unload-reload") fixtures.RifleReloadOrdered = status == "PASS";
             if (name == "ce-melee-attack-order") fixtures.MeleeAttackOrdered = status == "PASS";
             report(name, status, details);
@@ -470,7 +512,14 @@ internal static partial class HskCommandScenarios
     internal static void ObserveMethod(SyncMethod handler, object target)
     {
         if (replaying is { type: CommandType.Sync } command)
-            current?.Observe(command, handler.method, target);
+            current?.Observe(command, handler.method, target, handler.syncId);
+    }
+
+    internal static void ObserveField(SyncField handler, object target)
+    {
+        if (current != null && replaying is { type: CommandType.Sync } command &&
+            handler.memberPath == RodPath)
+            current.Observe(command, AccessTools.Field(handler.targetType, "TargetControlRodTo"), target, handler.syncId);
     }
 
     internal static void ObserveDesignator(Designator designator, Thing target)

@@ -1,0 +1,12 @@
+diff --git a/Source/Client/Syncing/Handler/SyncField.cs b/Source/Client/Syncing/Handler/SyncField.cs
+index d9fbec3..833e828 100644
+--- a/Source/Client/Syncing/Handler/SyncField.cs
++++ b/Source/Client/Syncing/Handler/SyncField.cs
+@@ -101,6 +101,7 @@ namespace Multiplayer.Client
+             MpReflection.SetValue(target, memberPath, value, index);
+ 
+             postApply?.Invoke(target, value);
++            HskCommandScenarios.ObserveField(this, target);
+         }
+ 
+         public void Watch(object target = null, object index = null)

@@ -101,6 +101,7 @@ internal static class HskCommandFixtures
 
         var created = new List<Thing>();
         Zone_Stockpile stockpile = null;
+        string stage = "buildings and pawns";
         try
         {
             var turret = SpawnBuilding(map, turretDef, turretCells.Building, Faction.OfPlayer, created);
@@ -126,15 +127,117 @@ internal static class HskCommandFixtures
                 .FirstOrFallback(cell => cell.DistanceToSquared(formation[1].Position) >= 9 &&
                     footprint.TryReserve(GenAdj.OccupiedRect(cell, Rot4.North, targetDef.Size)), IntVec3.Invalid);
             var meleeTarget = targetCell.IsValid ? SpawnBuilding(map, targetDef, targetCell, created: created) : null;
+            stage = "stargates";
             var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map);
-            return new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager, formation, gate, meleeTarget);
+            stage = "CE equipment and loadouts";
+            var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager, formation, gate, meleeTarget);
+            foreach (string name in HskCommandScenarios.FixtureTypes)
+            {
+                stage = name;
+                var type = HarmonyLib.AccessTools.TypeByName(name);
+                if (type == null) continue;
+                var def = DefDatabase<ThingDef>.AllDefs.Where(d => d.category == ThingCategory.Building &&
+                    (type != typeof(Building_Bed) || d.defName == "Bed") &&
+                    (type.IsAssignableFrom(d.thingClass) || d.comps?.Any(p => type.IsAssignableFrom(p.compClass)) == true)
+                    && d.building != null && d.CanHaveFaction)
+                    .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName, StringComparer.Ordinal).FirstOrDefault();
+                if (def == null) continue;
+                var existing = gameplay.SwitchBuildings.Values.FirstOrDefault(b => b.def == def);
+                if (existing != null && (!HskCommandScenarios.NeedsRoom(name) || existing.GetRoom() is { TouchesMapEdge: false }))
+                {
+                    gameplay.SwitchBuildings.Add(name, existing);
+                    continue;
+                }
+                bool room = HskCommandScenarios.NeedsRoom(name);
+                var site = room ? (Building: CandidateCells(map).FirstOrFallback(c =>
+                    footprint.TryReserve(GenAdj.OccupiedRect(c, Rot4.North, def.Size).ExpandedBy(2).Cells), IntVec3.Invalid),
+                    Worker: IntVec3.Invalid) : FindBuildingSite(map, footprint, def);
+                if (!site.Building.IsValid) continue;
+                if (room)
+                    foreach (var wall in GenAdj.OccupiedRect(site.Building, Rot4.North, def.Size).ExpandedBy(2).EdgeCells)
+                        gameplay.ExtraIds.Add(SpawnBuilding(map, targetDef, wall, Faction.OfPlayer, created).thingIDNumber);
+                gameplay.SwitchBuildings.Add(name, SpawnBuilding(map, def, site.Building, Faction.OfPlayer, created));
+            }
+            stage = "research, ammunition and trade fixtures";
+            PrepareFinalFixtures(gameplay, map, footprint, created);
+            return gameplay;
         }
-        catch
+        catch (Exception error)
         {
             stockpile?.Delete();
             foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
                 thing.Destroy(DestroyMode.Vanish);
-            throw;
+            throw new InvalidOperationException($"Full fixture setup failed during {stage}.", error);
+        }
+    }
+
+    private static void PrepareFinalFixtures(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
+    {
+        void Keep(string name, Thing thing)
+        {
+            game.ExtraFixtures.Add(name, thing);
+            game.ExtraIds.Add(thing.thingIDNumber);
+        }
+        if (game.SwitchBuildings.TryGetValue("Rimatomics.reactorCore", out var reactor))
+        {
+            var site = FindBuildingSite(map, footprint, reactor.def);
+            if (site.Building.IsValid) Keep("mox", SpawnBuilding(map, reactor.def, site.Building, Faction.OfPlayer, created));
+        }
+        if (game.SwitchBuildings.ContainsKey("Rimatomics.ReactorControl"))
+        {
+            var cell = CandidateCells(map).FirstOrFallback(c => footprint.TryReserve(new[] { c }), IntVec3.Invalid);
+            if (cell.IsValid)
+            {
+                var pawn = SpawnPawn(map, cell, created: created);
+                var wait = JobMaker.MakeJob(JobDefOf.Wait);
+                wait.expiryInterval = 600;
+                pawn.jobs.StartJob(wait, Verse.AI.JobCondition.InterruptForced);
+                Keep("negotiator", pawn);
+            }
+        }
+        var warhead = DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d => d.thingClass?.FullName == "Rimatomics.Item_FissionWarhead");
+        if (warhead != null)
+        {
+            var pos = CandidateCells(map).FirstOrFallback(c => footprint.TryReserve(new[] { c }), IntVec3.Invalid);
+            if (pos.IsValid)
+            {
+                var item = ThingMaker.MakeThing(warhead);
+                created.Add(item);
+                Keep("warhead", GenSpawn.Spawn(item, pos, map));
+            }
+        }
+        if (game.SwitchBuildings.TryGetValue("Rimatomics.Building_storagePool", out var pool) &&
+            pool is IThingHolder holder && DefDatabase<ThingDef>.GetNamedSilentFail("FuelRods") is { } fuel)
+        {
+            var rod = ThingMaker.MakeThing(fuel);
+            created.Add(rod);
+            if (holder.GetDirectlyHeldThings().TryAdd(rod, false)) Keep("pool-rod", rod);
+            else rod.Destroy();
+        }
+        if (game.SwitchBuildings.TryGetValue("Rimatomics.Building_Railgun", out var rail))
+        {
+            var gun = HarmonyLib.AccessTools.Field(rail.GetType(), "gun")?.GetValue(rail) as ThingWithComps;
+            if (gun?.GetComp<CompChangeableProjectile>() is { } ammo && DefDatabase<ThingDef>.GetNamedSilentFail("RailgunSabot") is { } shell)
+                ammo.LoadShell(shell, 1);
+        }
+        var beaconDef = DefDatabase<ThingDef>.GetNamedSilentFail("OrbitalTradeBeacon");
+        if (beaconDef != null && game.SwitchBuildings.ContainsKey("Rimatomics.Building_RimatomicsResearchBench"))
+        {
+            var site = FindBuildingSite(map, footprint, beaconDef);
+            if (site.Building.IsValid)
+            {
+                var beacon = SpawnBuilding(map, beaconDef, site.Building, Faction.OfPlayer, created);
+                Keep("trade-beacon", beacon);
+                if (beacon.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+                foreach (var cell in GenRadial.RadialCellsAround(site.Building, 4f, false)
+                    .Where(c => footprint.TryReserve(new[] { c })).Take(8))
+                {
+                    var silver = ThingMaker.MakeThing(ThingDefOf.Silver);
+                    silver.stackCount = silver.def.stackLimit;
+                    created.Add(silver);
+                    game.ExtraIds.Add(GenSpawn.Spawn(silver, cell, map).thingIDNumber);
+                }
+            }
         }
     }
 
@@ -210,6 +313,14 @@ internal static class HskCommandFixtures
 
     private static (IntVec3 Building, IntVec3 Worker) ReserveBuilding(Map map, HskFixtureFootprint<IntVec3> footprint, ThingDef def)
     {
+        var site = FindBuildingSite(map, footprint, def);
+        if (!site.Building.IsValid)
+            throw new InvalidOperationException($"No clear footprint and work cell for {def.defName}.");
+        return site;
+    }
+
+    private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint, ThingDef def)
+    {
         foreach (var cell in CandidateCells(map))
         {
             var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size).ToArray();
@@ -220,7 +331,7 @@ internal static class HskCommandFixtures
                 if (!occupied.Contains(worker) && footprint.TryReserve(occupied.Append(worker)))
                     return (cell, worker);
         }
-        throw new InvalidOperationException($"No clear footprint and work cell for {def.defName}.");
+        return (IntVec3.Invalid, IntVec3.Invalid);
     }
 
     private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)

@@ -48,6 +48,21 @@ Normal input coverage expands with the controls exercised in-game. A callback ca
 
 ### Implemented command scenarios
 
+The full runner tests the building switches as a batch. It prepares one building per required class and runs each registered handler separately. The client changes the saved value and the host restores it. Each step checks the target, replay count, acting peer and value.
+
+| Package | Registered player commands with scenarios | Remaining to implement |
+| --- | --- | ---: |
+| Rimatomics | 49 of 49, including fuel, upgrades, research, paid purchases and trade, launch orders, ammunition, reactor control fields and targeting | 0 |
+| Dubs Bad Hygiene | 37 of 37, including room access, bed assignments, temperature, water and sewage, and irrigation. Three registrations are conditional on a building using the legacy assignment component. | 0 |
+
+The final batch covers 31 registry IDs in 19 cases. The suite enables two legacy cases (three commands) only when a loaded building definition actually uses `CompAssignableToPawn_FixtureUnused`. The pinned HSK definitions contain no such reference. The other 28 commands have scheduled scenarios in both phases. Actual passes and skips are in the paired run report.
+
+Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
+
+Temperature cases cross a configured limit and check the clamped value before resetting. Paired flow and power controls change the current value and restore it from the opposite peer. The transformer test expects the normal 10,000-unit step with Shift released. Local target and railgun cases check the target coordinates and clear the order while the fixture map is paused. A case with an unavailable target, or a one-way operation that would leave the fixture unchanged, reports a skip.
+
+Each peer writes `HSK-CommandCoverage-<token>-<phase>.tsv` in its save-data directory. The launcher prints the intersection of matching assertions from both peers and both phases in the full test report. Unverified entries include commands requiring a fixture, commands observed only in manual play, and actions outside the registered-method replay hook. Designators retain their own scenario results.
+
 | Scenario | Player control | Assertions |
 | --- | --- | --- |
 | CE fire, aim, and targeting area | The turret's three mode gizmos | Each accepted command replays once on the correct comp and advances to the expected mode. A full cycle restores the starting value. |

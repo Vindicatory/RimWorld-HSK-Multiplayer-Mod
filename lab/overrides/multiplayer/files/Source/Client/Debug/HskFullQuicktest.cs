@@ -13,6 +13,8 @@ internal static class HskFullQuicktest
 {
     private static readonly string token = ReadToken();
     private static int phase = -1;
+    internal static string CoverageFile => token == null || phase < 0 ? null :
+        $"HSK-CommandCoverage-{token}-{(phase == 0 ? "initial" : "rejoin")}.tsv";
     private static int requestedPhase = -1;
     private static bool phaseDone;
     private static bool failed;

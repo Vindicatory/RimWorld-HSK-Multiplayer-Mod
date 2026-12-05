@@ -4,7 +4,7 @@ namespace HskLab;
 
 internal static class SmokeReport
 {
-    private static readonly Regex Row = new(@"^HSK_SMOKE (\d+/-?\d+) ([a-z-]+) (RUNNING|PASS|FAIL|SKIP|INCOMPLETE) (\S+)$", RegexOptions.Compiled);
+    private static readonly Regex Row = new(@"^HSK_SMOKE (\d+/-?\d+) ([\w.-]+) (RUNNING|PASS|FAIL|SKIP|INCOMPLETE) (\S+)$", RegexOptions.Compiled);
     private static readonly string[] Baseline = { "pawns", "buildings", "drug-policy", "wreck-eligibility", "turret-mode", "after-ticks" };
     private sealed record Result(string Status, string Evidence)
     {
@@ -137,9 +137,44 @@ internal static class SmokeReport
                 pending |= comparison == 2;
             }
         }
+        writer.WriteLine(CoverageSummary(run, token, host, client));
         File.AppendAllText(report, writer.ToString());
         output.Write(writer.ToString());
         output.WriteLine($"Full Quicktest report: {report}");
         return failed ? 1 : pending ? 2 : 0;
+    }
+
+    internal static string CoverageSummary(string run, string token, string host, string client)
+    {
+        HashSet<string>? registry = null, verified = null;
+        foreach (string phase in new[] { "initial", "rejoin" })
+        {
+            var marker = $@"(?m)^HSK_FULL {Regex.Escape(token)} {phase} (\d+/-?\d+)\r?$";
+            var h = Regex.Match(host, marker);
+            var c = Regex.Match(client, marker);
+            if (!h.Success || !c.Success || h.Groups[1].Value != c.Groups[1].Value)
+                return "Player command coverage pending: missing matching phase.";
+            var left = Read(host, h.Groups[1].Value);
+            var right = Read(client, c.Groups[1].Value);
+            foreach (string role in new[] { "Host", "Client" })
+            {
+                var content = Quicktest.ReadShared(Path.Combine(run, role, $"HSK-CommandCoverage-{token}-{phase}.tsv"));
+                if (content == null) return "Player command coverage pending: missing peer inventory.";
+                var rows = Quicktest.Lines(content).Skip(1).Where(line => line.Length > 0)
+                    .Select(line => line.Split('\t')).ToArray();
+                if (rows.Length == 0 || rows.Any(row => row.Length != 4 || row[0].Length == 0))
+                    return "Player command coverage pending: incomplete inventory.";
+                string Key(string[] row) => string.Join("\t", row.Take(3));
+                var keys = rows.Select(Key).ToHashSet();
+                registry ??= keys;
+                if (keys.Count != rows.Length || !registry.SetEquals(keys))
+                    return "Player command coverage pending: registry mismatch.";
+                var passed = rows.Where(row => left?.Checks.GetValueOrDefault(row[3]) is { Status: "PASS" } check &&
+                    right?.Checks.GetValueOrDefault(row[3]) == check).Select(Key).ToHashSet();
+                if (verified == null) verified = passed;
+                else verified.IntersectWith(passed);
+            }
+        }
+        return $"Player command coverage: {verified!.Count}/{registry!.Count} passed on both peers in both phases; {registry.Count - verified.Count} unverified.";
     }
 }

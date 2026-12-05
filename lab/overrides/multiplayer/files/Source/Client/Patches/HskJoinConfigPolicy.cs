@@ -36,7 +36,7 @@ internal static class HskJoinConfigPolicy
                     return contents;
                 block.Elements("PreviewWindowSize").Remove();
                 block.Elements("ToolbarWindowPos").Remove();
-                if (block.Attributes().Count() == 1 && block.FirstNode == null) block.Remove();
+                if (block.Attributes().Count() == 1 && OnlyIndentation(block)) block.Remove();
                 return IsEmpty(settings) ? null : settings.ToString(SaveOptions.DisableFormatting);
             }
             if (settings.Name != "settings")
@@ -57,5 +57,7 @@ internal static class HskJoinConfigPolicy
         }
     }
 
-    private static bool IsEmpty(XElement element) => !element.HasAttributes && element.FirstNode == null;
+    private static bool OnlyIndentation(XElement element) =>
+        element.Nodes().All(node => node is XText text && string.IsNullOrWhiteSpace(text.Value));
+    private static bool IsEmpty(XElement element) => !element.HasAttributes && OnlyIndentation(element);
 }

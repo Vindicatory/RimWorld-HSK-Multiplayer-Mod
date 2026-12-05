@@ -45,6 +45,10 @@ internal sealed class HskFullGameplay
     private int roundsBeforeReload = -1;
 
     internal Building Turret { get; }
+    internal Dictionary<string, Building> SwitchBuildings { get; } = new();
+    internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
+    internal List<int> ExtraIds { get; } = new();
+    internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
     internal Building_Casket Crate { get; }
     internal Pawn Operator { get; }
@@ -113,8 +117,8 @@ internal sealed class HskFullGameplay
         ThingWithComps MakeWeapon(ThingDef def) => (ThingWithComps)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
         Rifle = MakeWeapon(DefDatabase<ThingDef>.GetNamed("Gun_AssaultRifle"));
         formation[0].equipment.AddEquipment(Rifle);
-        rifleAmmo = Rifle.AllComps.Single(comp => comp.GetType() == ammoClass);
-        AccessTools.Method(ammoClass, "ResetAmmoCount").Invoke(rifleAmmo, new object[] { null });
+        rifleAmmo = Patches.HskEquipmentSelection.Component(Rifle.AllComps, type.Assembly.GetType("CombatExtended.CompAmmoUser", true), Rifle.def.defName);
+        AccessTools.Method(rifleAmmo.GetType(), "ResetAmmoCount", new[] { definition.GetType() }).Invoke(rifleAmmo, new object[] { null });
         Knife = MakeWeapon(DefDatabase<ThingDef>.GetNamed("MeleeWeapon_Knife"));
         formation[1].skills.GetSkill(SkillDefOf.Melee).Level = 18;
         if (!formation[1].inventory.innerContainer.TryAdd(Knife))
@@ -144,6 +148,10 @@ internal sealed class HskFullGameplay
         };
         if (MeleeTarget != null) ids.Add(MeleeTarget.thingIDNumber);
         ids.UnionWith(Formation.Select(pawn => pawn.thingIDNumber));
+        ids.UnionWith(SwitchBuildings.Values.Select(building => building.thingIDNumber));
+        ids.UnionWith(ExtraIds);
+        foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
+            zone.Delete();
         foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
             .OrderBy(thing => thing.thingIDNumber).ToArray())
             thing.Destroy(DestroyMode.Vanish);

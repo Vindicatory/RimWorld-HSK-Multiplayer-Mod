@@ -14,6 +14,25 @@ public class QuicktestTests
     private string sandbox = null!;
     private string run = null!;
 
+    [Test]
+    public void CommandCoverageRequiresMatchingAssertionsOnBothPeersInBothPhases()
+    {
+        const string log = "HSK_FULL 1 initial 10/0\nHSK_SMOKE 10/0 Rimatomics.pool.Toggle PASS same\n" +
+            "HSK_FULL 1 rejoin 20/0\nHSK_SMOKE 20/0 Rimatomics.pool.Toggle PASS same";
+        string FileFor(string role, string phase) => Path.Combine(run, role, $"HSK-CommandCoverage-1-{phase}.tsv");
+        foreach (string role in new[] { "Host", "Client" })
+        {
+            Directory.CreateDirectory(Path.Combine(run, role));
+            foreach (string phase in new[] { "initial", "rejoin" })
+                File.WriteAllText(FileFor(role, phase), "header\nabc\t4\tToggle\tRimatomics.pool.Toggle\nabc\t9\tOther\tUnverified\n");
+        }
+        Assert.That(SmokeReport.CoverageSummary(run, "1", log, log), Does.Contain("1/2"));
+        Assert.That(SmokeReport.CoverageSummary(run, "1", log, log.Replace("20/0 Rimatomics.pool.Toggle PASS same",
+            "20/0 Rimatomics.pool.Toggle PASS different")), Does.Contain("0/2"));
+        File.Delete(FileFor("Client", "rejoin"));
+        Assert.That(SmokeReport.CoverageSummary(run, "1", log, log), Does.Contain("pending"));
+    }
+
     [SetUp]
     public void CreateSandbox()
     {

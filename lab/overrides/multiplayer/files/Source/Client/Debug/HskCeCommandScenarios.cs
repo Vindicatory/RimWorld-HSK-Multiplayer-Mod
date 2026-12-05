@@ -27,7 +27,7 @@ internal static partial class HskCommandScenarios
         private Prepared PrepareRifleMode(string name, string currentField, string choicesField)
         {
             var rifle = fixtures.Rifle;
-            var comp = rifle.AllComps.Single(modesType.IsInstanceOfType);
+            var comp = HskEquipmentSelection.Component(rifle.AllComps, modesType, rifle.def.defName);
             var command = Command(modesType, name);
             var choices = ((IList)Field(comp, choicesField)).Cast<object>().Select(choice => choice.ToString()).ToArray();
             string Read() => Field(comp, currentField).ToString();
@@ -77,7 +77,7 @@ internal static partial class HskCommandScenarios
         {
             var pawn = fixtures.Formation[1];
             var knife = fixtures.Knife;
-            var inventory = pawn.AllComps.Single(Ce("CompInventory").IsInstanceOfType);
+            var inventory = HskEquipmentSelection.Component(pawn.AllComps, Ce("CompInventory"), pawn.def.defName);
             var equip = Command(Ce("ITab_Inventory"), "SyncedTrySwitchToWeapon");
             var stow = Command(Ce("ITab_Inventory"), "SyncedTryTransferEquipmentToContainer");
             string Read() => $"{pawn.equipment.Primary?.thingIDNumber}:{pawn.inventory.innerContainer.Contains(knife)}";
@@ -96,7 +96,7 @@ internal static partial class HskCommandScenarios
             if (pawn.equipment.Primary != fixtures.Knife)
                 throw new InvalidOperationException("Melee targeting requires the equipped fixture knife.");
             var type = Ce("CompMeleeTargettingGizmo");
-            var comp = pawn.AllComps.Single(type.IsInstanceOfType);
+            var comp = HskEquipmentSelection.Component(pawn.AllComps, type, pawn.def.defName);
             var height = Command(type, "ChangeCurrentHeight");
             var part = Command(type, "ChangeCurrentPart");
             var steps = new Queue<Step>();
@@ -134,7 +134,7 @@ internal static partial class HskCommandScenarios
         {
             var pawn = fixtures.Formation[0];
             var rifle = fixtures.Rifle;
-            var ammo = rifle.AllComps.Single(Ce("CompAmmoUser").IsInstanceOfType);
+            var ammo = HskEquipmentSelection.Component(rifle.AllComps, Ce("CompAmmoUser"), rifle.def.defName);
             var ammoDef = (ThingDef)Property(ammo, "CurrentAmmo");
             int rounds = (int)Property(ammo, "CurMagCount");
             int perItem = (int)Property(ammo, "CurAmmoCount");
