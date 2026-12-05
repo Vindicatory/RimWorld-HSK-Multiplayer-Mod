@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using RimWorld;
 using UnityEngine;
 using Verse;
 using UnityRandom = UnityEngine.Random;
@@ -60,5 +61,37 @@ internal static class HskCombatAndWanderRandom
         double radius = Math.Sqrt(Rand.Value);
         double angle = Rand.Value * (2 * Math.PI);
         return new Vector2((float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)));
+    }
+}
+
+[HarmonyPatch]
+internal static class HskSnapOutWanderCheckpoint
+{
+    private static readonly MethodInfo originalWander = AccessTools.DeclaredMethod(typeof(RCellFinder), nameof(RCellFinder.RandomWanderDestFor));
+    private static readonly MethodInfo checkpointWander = AccessTools.DeclaredMethod(typeof(HskSnapOutWanderCheckpoint), nameof(WanderDestination));
+
+    static bool Prepare() => TargetMethod() != null;
+
+    static MethodBase TargetMethod() => AccessTools.TypeByName("SnapOut.JobDriver_SnappingOut") is { } driver &&
+        AccessTools.DeclaredMethod(driver, "MakeNewToils") is { } toils ? AccessTools.EnumeratorMoveNext(toils) : null;
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var instruction in instructions)
+        {
+            if (instruction.Calls(originalWander))
+                instruction.operand = checkpointWander;
+            yield return instruction;
+        }
+    }
+
+    private static IntVec3 WanderDestination(Pawn pawn, IntVec3 root, float radius,
+        Func<Pawn, IntVec3, IntVec3, bool> validator, Danger danger, bool canBashDoors)
+    {
+        // Checkpoint loading rebuilds toils before map regions are ready. Preserve their indices.
+        if ((Multiplayer.Client != null || Multiplayer.reloading) &&
+            (Scribe.mode == LoadSaveMode.PostLoadInit || pawn.Map == null))
+            return root;
+        return RCellFinder.RandomWanderDestFor(pawn, root, radius, validator, danger, canBashDoors);
     }
 }

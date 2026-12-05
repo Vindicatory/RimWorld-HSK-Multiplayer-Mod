@@ -106,6 +106,7 @@ namespace Verse
 
     internal sealed class Pawn : ThingWithComps
     {
+        public readonly Pawn_DrawTracker Drawer = new();
         public object? mindState = new();
         public RimWorld.Pawn_MeleeVerbs meleeVerbs = new();
         public Verb? RangedWeapon;

@@ -85,25 +85,47 @@ internal static partial class HskCommandFixtures
         Log.Message($"HSK_FIXTURE map={map.uniqueID} hauler={colonist.thingIDNumber} haul-item={item.thingIDNumber}");
     }
 
-    internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous, bool reloadedGate)
+    internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous, bool reloadedGate, Action<string> report)
     {
         var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
         var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
         var crateDef = DefDatabase<ThingDef>.GetNamed("AncientHermeticCrate");
         var haulDef = ThingDefOf.Steel;
-        var footprint = new HskFixtureFootprint<IntVec3>(cell => Clear(cell, map));
-        var turretCells = ReserveBuilding(map, footprint, turretDef);
-        var crateCells = ReserveBuilding(map, footprint, crateDef);
-        var wreckCells = ReserveBuilding(map, footprint, wreckDef);
-        var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
-        if (!haulCell.IsValid)
-            throw new InvalidOperationException("No clear hauling lane remains after reserving the fixture work cells.");
+        var impactCells = PendingImpactCells(map);
+        var paved = new List<(IntVec3 Cell, TerrainDef Surface, TerrainDef Under)>(32);
+        var cleared = new List<(Thing Thing, IntVec3 Cell)>();
+        var footprint = new HskFixtureFootprint<IntVec3>(CanPrepareCell, PrepareCell);
+
+        bool CanPrepareCell(IntVec3 cell) => cell.InBounds(map) && !cell.Fogged(map) && !impactCells.Contains(cell) &&
+            map.zoneManager.ZoneAt(cell) == null && cell.GetThingList(map).All(CanClearForFixture) &&
+            (cell.Standable(map) || CanPave(cell.GetTerrain(map)));
+
+        void PrepareCell(IntVec3 cell)
+        {
+            foreach (var thing in cell.GetThingList(map).OrderBy(thing => thing.thingIDNumber).ToArray())
+            {
+                cleared.Add((thing, cell));
+                thing.DeSpawn();
+            }
+            var terrain = cell.GetTerrain(map);
+            if (!CanPave(terrain) || (cell.Standable(map) && terrain.affordances?.Contains(TerrainAffordanceDefOf.Heavy) == true))
+                return;
+            paved.Add((cell, terrain, map.terrainGrid.UnderTerrainAt(cell)));
+            map.terrainGrid.SetTerrain(cell, TerrainDefOf.Concrete);
+        }
 
         var created = new List<Thing>();
         Zone_Stockpile stockpile = null;
         string stage = "buildings and pawns";
         try
         {
+            var turretCells = ReserveBuilding(map, footprint, turretDef);
+            var crateCells = ReserveBuilding(map, footprint, crateDef);
+            var wreckCells = ReserveBuilding(map, footprint, wreckDef);
+            var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
+            if (!haulCell.IsValid)
+                throw new InvalidOperationException("No clear hauling lane remains after reserving the fixture work cells.");
+
             var turret = SpawnBuilding(map, turretDef, turretCells.Building, Faction.OfPlayer, created);
             var wreck = SpawnBuilding(map, wreckDef, wreckCells.Building, created: created);
             // Keep the wreck payload distinct from the crate meal so they cannot merge on release.
@@ -140,28 +162,29 @@ internal static partial class HskCommandFixtures
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
                 operatorPawn, opener, salvager, formation, gate, meleeTarget, created);
-            foreach (string name in HskCommandScenarios.FixtureTypes)
+            var switchFixtures = HskCommandScenarios.FixtureTypes
+                .Select(name => (Name: name, Def: SwitchFixtureDef(name), Room: HskCommandScenarios.NeedsRoom(name)))
+                .ToArray();
+            foreach (var (name, _, _) in switchFixtures.Where(f => f.Def == null))
+                report($"type={name} missing-building-definition");
+            foreach (var (name, def, room) in switchFixtures.Where(f => f.Def != null)
+                .OrderByDescending(f => HskFixtureFootprint<IntVec3>.BuildingArea(f.Def.size.x, f.Def.size.z, f.Room)))
             {
                 stage = name;
-                var type = HarmonyLib.AccessTools.TypeByName(name);
-                if (type == null) continue;
-                var def = DefDatabase<ThingDef>.AllDefs.Where(d => d.category == ThingCategory.Building &&
-                    (type != typeof(Building_Bed) || d.defName == "Bed") &&
-                    (type.IsAssignableFrom(d.thingClass) || d.comps?.Any(p => type.IsAssignableFrom(p.compClass)) == true)
-                    && d.building != null && d.CanHaveFaction)
-                    .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName, StringComparer.Ordinal).FirstOrDefault();
-                if (def == null) continue;
                 var existing = gameplay.SwitchBuildings.Values.FirstOrDefault(b => b.def == def);
-                if (existing != null && (!HskCommandScenarios.NeedsRoom(name) || existing.GetRoom() is { TouchesMapEdge: false }))
+                if (existing != null && (!room || existing.GetRoom() is { TouchesMapEdge: false }))
                 {
                     gameplay.SwitchBuildings.Add(name, existing);
                     continue;
                 }
-                bool room = HskCommandScenarios.NeedsRoom(name);
                 var site = room ? (Building: CandidateCells(map).FirstOrFallback(c =>
                     footprint.TryReserve(GenAdj.OccupiedRect(c, Rot4.North, def.Size).ExpandedBy(2).Cells), IntVec3.Invalid),
                     Worker: IntVec3.Invalid) : FindBuildingSite(map, footprint, def);
-                if (!site.Building.IsValid) continue;
+                if (!site.Building.IsValid)
+                {
+                    report($"type={name} no-site def={def.defName} size={def.Size} room={room}");
+                    continue;
+                }
                 if (room)
                     foreach (var wall in GenAdj.OccupiedRect(site.Building, Rot4.North, def.Size).ExpandedBy(2).EdgeCells)
                         gameplay.ExtraIds.Add(SpawnBuilding(map, targetDef, wall, Faction.OfPlayer, created).thingIDNumber);
@@ -183,6 +206,9 @@ internal static partial class HskCommandFixtures
             PrepareHospitality(gameplay, map, footprint, created);
             stage = "utility-mod fixtures";
             PrepareUtilityFixtures(gameplay, map, footprint, created);
+            foreach (var (thing, _) in cleared)
+                thing.Destroy(DestroyMode.Vanish);
+            report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count}");
             return gameplay;
         }
         catch (Exception error)
@@ -190,8 +216,46 @@ internal static partial class HskCommandFixtures
             stockpile?.Delete();
             foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
                 thing.Destroy(DestroyMode.Vanish);
+            foreach (var (cell, surface, under) in paved)
+            {
+                if (under == null && map.terrainGrid.UnderTerrainAt(cell) != null)
+                    map.terrainGrid.RemoveTopLayer(cell, doLeavings: false);
+                map.terrainGrid.SetTerrain(cell, surface);
+                if (under != null)
+                    map.terrainGrid.SetUnderTerrain(cell, under);
+            }
+            foreach (var (thing, cell) in cleared.Where(pair => !pair.Thing.Destroyed))
+                GenSpawn.Spawn(thing, cell, map);
             throw new InvalidOperationException($"Full fixture setup failed during {stage}.", error);
         }
+    }
+
+    private static bool CanClearForFixture(Thing thing) => thing.Faction == null && thing is Plant or Filth;
+
+    private static bool CanPave(TerrainDef terrain) => terrain.natural && !terrain.IsWater;
+
+    private static HashSet<IntVec3> PendingImpactCells(Map map)
+    {
+        var flying = HarmonyLib.AccessTools.TypeByName("SK.SkyfallerFlying");
+        if (flying == null)
+            return new HashSet<IntVec3>();
+        return map.listerThings.AllThings.Where(flying.IsInstanceOfType).SelectMany(thing =>
+        {
+            var drawSize = thing.def.graphicData?.drawSize ?? UnityEngine.Vector2.one;
+            float radius = HskFixtureFootprint<IntVec3>.ImpactRadius(thing.def.size.x, thing.def.size.z, drawSize.x, drawSize.y);
+            return GenRadial.RadialCellsAround(thing.Position, radius, true).Where(cell => cell.InBounds(map));
+        }).ToHashSet();
+    }
+
+    private static ThingDef SwitchFixtureDef(string name)
+    {
+        var type = HarmonyLib.AccessTools.TypeByName(name);
+        if (type == null) return null;
+        return DefDatabase<ThingDef>.AllDefs.Where(d => d.category == ThingCategory.Building &&
+            (type != typeof(Building_Bed) || d.defName == "Bed") &&
+            (type.IsAssignableFrom(d.thingClass) || d.comps?.Any(p => type.IsAssignableFrom(p.compClass)) == true) &&
+            d.building != null && d.CanHaveFaction)
+            .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName, StringComparer.Ordinal).FirstOrDefault();
     }
 
     private static void PrepareCeEquipment(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)

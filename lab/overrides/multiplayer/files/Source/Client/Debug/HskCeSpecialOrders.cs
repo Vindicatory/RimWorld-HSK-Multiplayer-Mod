@@ -133,11 +133,13 @@ internal static partial class HskCommandScenarios
             var action = Command(Ce("HarmonyCE.Harmony_CompApparelVerbOwner_Charged_CompygetWornGizmosExtra"), "TryReloadArmor");
             var gizmo = Ce("Command_ReloadArmor");
             int count = Math.Min(ammo.stackCount, comp.MaxAmmoNeeded(allowForcedReload: true));
+            int? previousJob = pawn.CurJob?.loadID;
             Action Control() => comp.CompGetWornGizmosExtra().OfType<Command_Action>()
                 .FirstOrDefault(c => gizmo.IsInstanceOfType(c) && !c.Disabled)?.action;
-            string Read() => pawn.CurJob is { } job && job.def == JobDefOf.Reload && job.targetA.Thing == apparel &&
-                job.targetQueueB?.Count == 1 && job.targetQueueB[0].Thing is { } stack && stack.Spawned && stack.def == ammo.def
-                && stack.stackCount >= count ? job.count.ToString() : "missing-worn-armor-reload-order";
+            string Read() => pawn.CurJob is { } job && job.loadID != previousJob && job.def == JobDefOf.Reload &&
+                job.targetA.Thing == apparel && Patches.HskEquipmentSelection.MatchesReloadTarget(job.targetB.Thing,
+                    job.targetQueueB?.Select(target => target.Thing), stack => stack.Spawned && stack.def == ammo.def &&
+                        stack.stackCount >= count) ? job.count.ToString() : "missing-worn-armor-reload-order";
             return new Prepared(new Queue<Step>(new[]
             {
                 new Step(players[0], null, action, Control, Read, count.ToString()),

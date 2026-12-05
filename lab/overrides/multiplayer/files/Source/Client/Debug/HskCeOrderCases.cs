@@ -207,8 +207,8 @@ internal static partial class HskCommandScenarios
             var order = Command(Ce("ITab_Inventory"), "SyncedReloadApparel");
             string Read() => pawn.CurJob is { } job && job.def == JobDefOf.Reload &&
                 job.targetA.Thing == apparel && job.count > 0 &&
-                (job.targetB.Thing?.def == ammo.def ||
-                    job.targetQueueB?.Any(t => t.Thing?.def == ammo.def && t.Thing.Spawned) == true)
+                Patches.HskEquipmentSelection.MatchesReloadTarget(job.targetB.Thing,
+                    job.targetQueueB?.Select(target => target.Thing), stack => stack.def == ammo.def && stack.Spawned)
                 ? "ordered" : ReadJob(pawn);
             return new Prepared(new Queue<Step>(new[]
             {

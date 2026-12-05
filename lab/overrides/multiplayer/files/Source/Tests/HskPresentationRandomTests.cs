@@ -5,6 +5,42 @@ using Multiplayer.Client.Patches;
 using RimWorld;
 using Verse;
 
+namespace Verse
+{
+    internal sealed class Mote(Thing? target) : Thing
+    {
+        public readonly MoteLink link1 = new(new MoteTarget(target));
+    }
+
+    internal sealed record MoteLink(MoteTarget Target);
+    internal sealed record MoteTarget(Thing? Thing);
+    internal sealed class Corpse(Pawn inner) : Thing { public Pawn InnerPawn => inner; }
+    internal sealed class Pawn_DrawTracker { public readonly PawnRenderer renderer = new(); }
+    internal sealed class PawnRenderer
+    {
+        public readonly PawnRenderTree renderTree = new();
+        public object? BodyGraphic { get; set; }
+    }
+
+    internal sealed class PawnRenderTree { public bool Resolved => true; }
+
+    internal sealed class Graphic_PawnBodySilhouette(Pawn pawn)
+    {
+        private readonly Pawn lastPawn = pawn;
+        public int Draws { get; private set; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void DrawWorker(Thing thing)
+        {
+            var target = ((Mote)thing).link1.Target.Thing;
+            var body = (target as Corpse)?.InnerPawn ?? (target as Pawn) ?? lastPawn;
+            if (body.Drawer.renderer.BodyGraphic == null)
+                throw new NullReferenceException();
+            Draws++;
+        }
+    }
+}
+
 namespace Multiplayer.Tests
 {
     public class HskPresentationRandomTests
@@ -16,6 +52,7 @@ namespace Multiplayer.Tests
         {
             harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch)).Patch();
             harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.SnowMeshRefresh)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.PawnSilhouette)).Patch();
         }
 
         [OneTimeTearDown]
@@ -39,6 +76,23 @@ namespace Multiplayer.Tests
         {
             Client.Multiplayer.Client = null;
             Client.Multiplayer.reloading = false;
+        }
+
+        [Test]
+        public void PawnSilhouetteWaitsForTheLinkedBodyGraphicAndAllowsCachedPawns()
+        {
+            var pawn = new Pawn();
+            var mote = new Mote(new Corpse(pawn));
+            var graphic = new Graphic_PawnBodySilhouette(pawn);
+
+            graphic.DrawWorker(mote);
+            Assert.That(graphic.Draws, Is.Zero);
+
+            pawn.Drawer.renderer.BodyGraphic = new object();
+            graphic.DrawWorker(mote);
+            graphic.DrawWorker(new Mote(null));
+            Assert.That(graphic.Draws, Is.EqualTo(2));
+            Assert.That(mote.link1.Target.Thing, Is.TypeOf<Corpse>());
         }
 
         [TestCase(true)]

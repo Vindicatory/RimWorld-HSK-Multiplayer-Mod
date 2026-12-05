@@ -73,6 +73,10 @@ After a desync, Quicktest waits for the diagnostic archive and reconnects automa
 
 The launcher finalizes the run when both logs contain results for the same completed rejoin attempt. The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. After the launcher writes the report, the host offers to close both test instances. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed.
 
+The fixture setup can clear plants and filth and pour concrete where reserved cells on the temporary test map need a stronger surface. It places large buildings and rooms first and avoids the landing zones of Core SK skyfallers present during setup. The `fixture-placement` lines identify missing building definitions and definitions for which no valid site was found.
+
+Player command coverage counts matching passes on both peers before and after rejoin. The report shows the current run, changes since the latest comparable run, and first confirmations across retained reports and peer inventories. Historical passes may come from earlier builds. Keep the `TestAll-*.txt` reports and the four matching `HSK-CommandCoverage-*.tsv` inventories per run to retain that evidence.
+
 Use the regular launcher for manual sessions. The **Run all desync tests** debug action and `Test-HSK.cmd smoke` remain available for existing saves and logs.
 
 ## Prepare a fresh workspace

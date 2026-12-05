@@ -12,7 +12,11 @@ namespace Multiplayer.Tests
         private readonly Harmony harmony = new("hsk-lab.tests.combat-and-wander-random");
 
         [OneTimeSetUp]
-        public void InstallPatch() => harmony.CreateClassProcessor(typeof(HskCombatAndWanderRandom)).Patch();
+        public void InstallPatch()
+        {
+            harmony.CreateClassProcessor(typeof(HskCombatAndWanderRandom)).Patch();
+            harmony.CreateClassProcessor(typeof(HskSnapOutWanderCheckpoint)).Patch();
+        }
 
         [OneTimeTearDown]
         public void UninstallPatch() => harmony.UnpatchAll(harmony.Id);
@@ -22,6 +26,7 @@ namespace Multiplayer.Tests
         {
             Client.Multiplayer.Client = null;
             Client.Multiplayer.reloading = false;
+            Scribe.mode = LoadSaveMode.Inactive;
         }
 
         [Test]
@@ -68,7 +73,58 @@ namespace Multiplayer.Tests
             Assert.That(CommonSense.JobGiver_Wander_TryGiveJob_CommonSensePatch.Postfix(), Is.EqualTo(403));
             Assert.That(Rand.State, Is.EqualTo(64));
         }
+
+        [Test]
+        public void SnapOutRebuildsBothWanderToilsWithoutMapRegionsOrRandomDraws()
+        {
+            Client.Multiplayer.reloading = true;
+            Scribe.mode = LoadSaveMode.PostLoadInit;
+            var pawn = new Pawn();
+            var driver = new SnapOut.JobDriver_SnappingOut();
+            Rand.State = 120;
+
+            Assert.That(driver.MakeNewToils(pawn).Select(cell => cell.X), Is.EqualTo(new[] { 10, 20 }));
+            Assert.That(Rand.State, Is.EqualTo(120));
+
+            Client.Multiplayer.reloading = false;
+            Client.Multiplayer.Client = new object();
+            Scribe.mode = LoadSaveMode.Inactive;
+            pawn.Map = new Map();
+            Assert.That(driver.MakeNewToils(pawn).Select(cell => cell.X), Is.EqualTo(new[] { 11, 21 }));
+            Assert.That(Rand.State, Is.EqualTo(122));
+        }
     }
+}
+
+namespace SnapOut
+{
+    internal sealed class JobDriver_SnappingOut
+    {
+        public IEnumerable<IntVec3> MakeNewToils(Pawn pawn)
+        {
+            yield return RimWorld.RCellFinder.RandomWanderDestFor(pawn, new IntVec3(10), 0.3f, null, Danger.Some, false);
+            yield return RimWorld.RCellFinder.RandomWanderDestFor(pawn, new IntVec3(20), 2f, null, Danger.Some, false);
+        }
+    }
+}
+
+namespace RimWorld
+{
+    internal static class RCellFinder
+    {
+        public static IntVec3 RandomWanderDestFor(Pawn pawn, IntVec3 root, float radius,
+            Func<Pawn, IntVec3, IntVec3, bool>? validator, Danger danger, bool canBashDoors)
+        {
+            if (pawn.Map == null) throw new InvalidOperationException("Map regions are unavailable.");
+            Rand.Next();
+            return new IntVec3(root.X + 1);
+        }
+    }
+}
+
+namespace Verse
+{
+    internal enum Danger { Some }
 }
 
 namespace CombatExtended

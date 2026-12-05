@@ -33,6 +33,35 @@ public class QuicktestTests
         Assert.That(SmokeReport.CoverageSummary(run, "1", log, log), Does.Contain("pending"));
     }
 
+    [Test]
+    public void CommandCoverageKeepsPriorPassesWhenIdsChangeOrScenariosSkip()
+    {
+        foreach (string role in new[] { "Host", "Client" })
+        {
+            Directory.CreateDirectory(Path.Combine(run, role));
+            foreach (string phase in new[] { "initial", "rejoin" })
+            {
+                string Coverage(string token) => Path.Combine(run, role, $"HSK-CommandCoverage-{token}-{phase}.tsv");
+                string duplicates = "4\t4|Duplicate\tUnverified\n{0}\t5\t5|Duplicate\tUnverified\n";
+                File.WriteAllText(Coverage("new"), "header\nabc\t2\t2|A\tUnverified\nabc\t1\t1|B\tRunB\nabc\t3\t3|C\tUnverified\nabc\t" + string.Format(duplicates, "abc"));
+                File.WriteAllText(Coverage("old"), "header\ndef\t1\t1|A\tRunA\ndef\t2\t2|B\tUnverified\ndef\t3\t3|C\tUnverified\ndef\t" + string.Format(duplicates, "def"));
+                if (role == "Host" || phase == "initial")
+                    File.WriteAllText(Coverage("partial"), "header\ndef\t1\t1|A\tUnverified\ndef\t2\t2|B\tUnverified\ndef\t3\t3|C\tRunC\n");
+            }
+        }
+        void WriteReport(string token, string scenario) => File.WriteAllText(Quicktest.ReportPath(run, token),
+            $"=== initial ===\nPASS {scenario} same\n=== rejoin ===\nPASS {scenario} same\nPlayer command coverage: 1/3\n");
+        WriteReport("old", "RunA");
+        WriteReport("partial", "RunC");
+        var passes = new Dictionary<string, HashSet<string>> { ["initial"] = new() { "RunB" }, ["rejoin"] = new() { "RunB" } };
+
+        string report = SmokeReport.CoverageSummary(run, "new", "", "", passes);
+
+        Assert.That(report, Does.Contain("1/5 passed on both peers in both phases"));
+        Assert.That(report, Does.Contain("Since old: 1 gained this run, 1 not reconfirmed"));
+        Assert.That(report, Does.Contain("2/5 ever passed across retained runs; 1 first confirmed this run; 3 never confirmed"));
+    }
+
     [SetUp]
     public void CreateSandbox()
     {

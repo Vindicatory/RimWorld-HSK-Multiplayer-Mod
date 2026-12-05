@@ -24,6 +24,32 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void FixturePreparationTouchesOnlyEntirelyAcceptedFootprints()
+        {
+            var prepared = new List<int>();
+            var plan = new HskFixtureFootprint<int>(cell => cell != 3, prepared.Add);
+
+            Assert.That(plan.TryReserve(new[] { 1, 2, 3 }), Is.False);
+            Assert.That(prepared, Is.Empty);
+            Assert.That(plan.TryReserve(new[] { 2, 1, 2 }), Is.True);
+            Assert.That(plan.TryReserve(new[] { 4, 1 }), Is.False);
+            Assert.That(prepared, Is.EqualTo(new[] { 2, 1 }));
+        }
+
+        [Test]
+        public void BuildingPriorityIncludesTheRoomAndWorkerSpace()
+        {
+            Assert.That(HskFixtureFootprint<int>.BuildingArea(4, 2, needsRoom: false), Is.EqualTo(9));
+            Assert.That(HskFixtureFootprint<int>.BuildingArea(1, 2, needsRoom: true), Is.EqualTo(30));
+        }
+
+        [TestCase(1, 1, 5f, 3f, 10f)]
+        [TestCase(3, 4, 1f, 2f, 8f)]
+        public void FixturePlacementAccountsForBothSkyfallerDimensions(int width, int height,
+            float drawnWidth, float drawnHeight, float radius) =>
+            Assert.That(HskFixtureFootprint<int>.ImpactRadius(width, height, drawnWidth, drawnHeight), Is.EqualTo(radius));
+
+        [Test]
         public void DifferentInsertionOrderProducesTheSameCandidatesAndLeavesTheSourceIntact()
         {
             var first = new List<int> { 48, 10, 29, 10 };
@@ -133,6 +159,7 @@ namespace Multiplayer.Tests
             }
         }
     }
+
 }
 
 namespace RimWorld.Planet

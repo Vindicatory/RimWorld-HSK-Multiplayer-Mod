@@ -23,6 +23,18 @@ public class EquipmentSelectionTests
 
     private sealed record AmmoTarget(bool Spawned, int Count);
 
+    [Test]
+    public void ReloadObservationAcceptsAmmoBeforeAndAfterQueueExtraction()
+    {
+        var ammo = new AmmoTarget(true, 5);
+        var wrong = new AmmoTarget(true, 2);
+        static bool Matches(AmmoTarget target) => target.Spawned && target.Count >= 5;
+
+        Assert.That(HskEquipmentSelection.MatchesReloadTarget(null, new[] { wrong, ammo }, Matches), Is.True);
+        Assert.That(HskEquipmentSelection.MatchesReloadTarget(ammo, null, Matches), Is.True);
+        Assert.That(HskEquipmentSelection.MatchesReloadTarget(wrong, new[] { new AmmoTarget(false, 5) }, Matches), Is.False);
+    }
+
     private class Component { }
     private sealed class Derived : Component { }
 

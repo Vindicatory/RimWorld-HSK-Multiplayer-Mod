@@ -263,36 +263,117 @@ internal static class SmokeReport
     internal static string CoverageSummary(string run, string token, string host, string client,
         Dictionary<string, HashSet<string>>? paired = null)
     {
-        HashSet<string>? registry = null, verified = null;
+        if (paired == null)
+        {
+            paired = new();
+            foreach (string phase in new[] { "initial", "rejoin" })
+            {
+                var marker = $@"(?m)^HSK_FULL {Regex.Escape(token)} {phase} (\d+/-?\d+)\r?$";
+                var h = Regex.Match(host, marker);
+                var c = Regex.Match(client, marker);
+                if (!h.Success || !c.Success || h.Groups[1].Value != c.Groups[1].Value)
+                    return "Player command coverage pending: missing matching phase.";
+                var left = Read(host, h.Groups[1].Value);
+                var right = Read(client, c.Groups[1].Value);
+                paired.Add(phase, left?.Checks.Where(pair => pair.Value.Status == "PASS" &&
+                    right?.Checks.GetValueOrDefault(pair.Key) == pair.Value).Select(pair => pair.Key).ToHashSet() ?? new());
+            }
+        }
+        var (registry, current, problem) = ReadCoverage(run, token, paired);
+        if (problem != null)
+            return $"Player command coverage pending: {problem}.";
+
+        var historical = new HashSet<(string Signature, string? DuplicateId)>();
+        string comparison = "";
+        string reportPath = Quicktest.ReportPath(run, token);
+        DateTime reportedAt = File.Exists(reportPath) ? File.GetLastWriteTimeUtc(reportPath) : DateTime.MaxValue;
+        foreach (string report in Directory.EnumerateFiles(run, "TestAll-*.txt")
+            .Where(path => File.GetLastWriteTimeUtc(path) <= reportedAt)
+            .OrderByDescending(File.GetLastWriteTimeUtc).ThenBy(path => path, StringComparer.Ordinal))
+        {
+            string priorToken = Path.GetFileNameWithoutExtension(report)[8..];
+            if (priorToken == token || ReadReportPasses(report) is not { } passes)
+                continue;
+            var (priorRegistry, prior, priorProblem) = ReadCoverage(run, priorToken, passes);
+            if (priorProblem != null || !registry.Overlaps(priorRegistry))
+                continue;
+            prior.IntersectWith(registry);
+            historical.UnionWith(prior);
+            if (comparison.Length == 0 && registry.SetEquals(priorRegistry))
+                comparison = $"\nSince {priorToken}: {current.Except(prior).Count()} gained this run, " +
+                    $"{prior.Except(current).Count()} not reconfirmed.";
+        }
+        int firstPasses = current.Except(historical).Count();
+        historical.UnionWith(current);
+        return $"Player command coverage: {current.Count}/{registry.Count} passed on both peers in both phases; " +
+            $"{registry.Count - current.Count} unverified this run.{comparison}\n" +
+            $"Historical coverage: {historical.Count}/{registry.Count} ever passed across retained runs; " +
+            $"{firstPasses} first confirmed this run; {registry.Count - historical.Count} never confirmed.";
+    }
+
+    private static Dictionary<string, HashSet<string>>? ReadReportPasses(string report)
+    {
+        string? content = Quicktest.ReadShared(report);
+        if (content == null)
+            return null;
+        var phases = new Dictionary<string, HashSet<string>>();
+        HashSet<string>? active = null;
+        foreach (string line in Quicktest.Lines(content))
+        {
+            if (line.StartsWith("=== ", StringComparison.Ordinal))
+            {
+                active = null;
+                if (line is "=== initial ===" or "=== rejoin ===")
+                {
+                    active = new();
+                    phases[line[4..^4]] = active;
+                }
+            }
+            else if (line.StartsWith("Player command coverage: ", StringComparison.Ordinal) && phases.Count == 2)
+                return phases;
+            else if (active != null && line.StartsWith("PASS ", StringComparison.Ordinal))
+            {
+                int end = line.IndexOf(' ', 5);
+                active.Add(end < 0 ? line[5..] : line[5..end]);
+            }
+        }
+        return null;
+    }
+
+    private static (HashSet<(string Signature, string? DuplicateId)> Registry,
+        HashSet<(string Signature, string? DuplicateId)> Verified, string? Problem) ReadCoverage(string run,
+        string token, Dictionary<string, HashSet<string>> paired)
+    {
+        HashSet<(string Fingerprint, string Id, string Registration)>? registry = null, verified = null;
         foreach (string phase in new[] { "initial", "rejoin" })
         {
-            var marker = $@"(?m)^HSK_FULL {Regex.Escape(token)} {phase} (\d+/-?\d+)\r?$";
-            var h = Regex.Match(host, marker);
-            var c = Regex.Match(client, marker);
-            if (paired == null && (!h.Success || !c.Success || h.Groups[1].Value != c.Groups[1].Value))
-                return "Player command coverage pending: missing matching phase.";
-            var left = Read(host, h.Groups[1].Value);
-            var right = Read(client, c.Groups[1].Value);
             foreach (string role in new[] { "Host", "Client" })
             {
                 var content = Quicktest.ReadShared(Path.Combine(run, role, $"HSK-CommandCoverage-{token}-{phase}.tsv"));
-                if (content == null) return "Player command coverage pending: missing peer inventory.";
+                if (content == null) return (new(), new(), "missing peer inventory");
                 var rows = Quicktest.Lines(content).Skip(1).Where(line => line.Length > 0)
                     .Select(line => line.Split('\t')).ToArray();
-                if (rows.Length == 0 || rows.Any(row => row.Length != 4 || row[0].Length == 0))
-                    return "Player command coverage pending: incomplete inventory.";
-                string Key(string[] row) => string.Join("\t", row.Take(3));
+                if (rows.Length == 0 || rows.Any(row => row.Length != 4 || row.Take(3).Any(string.IsNullOrEmpty)))
+                    return (new(), new(), "incomplete inventory");
+                static (string Fingerprint, string Id, string Registration) Key(string[] row) => (row[0], row[1], row[2]);
                 var keys = rows.Select(Key).ToHashSet();
                 registry ??= keys;
                 if (keys.Count != rows.Length || !registry.SetEquals(keys))
-                    return "Player command coverage pending: registry mismatch.";
-                var passed = rows.Where(row => paired != null ? paired[phase].Contains(row[3]) :
-                    left?.Checks.GetValueOrDefault(row[3]) is { Status: "PASS" } check &&
-                    right?.Checks.GetValueOrDefault(row[3]) == check).Select(Key).ToHashSet();
+                    return (new(), new(), "registry mismatch");
+                var passed = rows.Where(row => paired[phase].Contains(row[3])).Select(Key).ToHashSet();
                 if (verified == null) verified = passed;
                 else verified.IntersectWith(passed);
             }
         }
-        return $"Player command coverage: {verified!.Count}/{registry!.Count} passed on both peers in both phases; {registry.Count - verified.Count} unverified.";
+        static string Signature((string Fingerprint, string Id, string Registration) command) =>
+            command.Registration.StartsWith(command.Id + "|", StringComparison.Ordinal)
+                ? command.Registration[(command.Id.Length + 1)..] : command.Registration;
+        var duplicates = registry!.GroupBy(Signature).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        (string Signature, string? DuplicateId) HistoryKey((string Fingerprint, string Id, string Registration) command)
+        {
+            string signature = Signature(command);
+            return (signature, duplicates.Contains(signature) ? command.Id : null);
+        }
+        return (registry!.Select(HistoryKey).ToHashSet(), verified!.Select(HistoryKey).ToHashSet(), null);
     }
 }

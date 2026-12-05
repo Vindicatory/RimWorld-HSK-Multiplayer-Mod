@@ -93,6 +93,29 @@ internal static class HskPresentationRandomPatch
         Rand.PopState();
     }
 
+    [HarmonyPatch]
+    internal static class PawnSilhouette
+    {
+        static bool Prepare() => TargetMethod() != null;
+
+        static MethodBase TargetMethod() => AccessTools.TypeByName("Verse.Graphic_PawnBodySilhouette") is { } graphic &&
+            AccessTools.Field(graphic, "lastPawn") != null ? AccessTools.DeclaredMethod(graphic, "DrawWorker") : null;
+
+        static bool Prefix(Thing thing, Pawn ___lastPawn)
+        {
+            if (!SharedGame || thing is not Mote mote)
+                return true;
+            var pawn = mote.link1.Target.Thing switch
+            {
+                Corpse corpse => corpse.InnerPawn ?? ___lastPawn,
+                Pawn linked => linked,
+                _ => ___lastPawn,
+            };
+            var renderer = pawn?.Drawer?.renderer;
+            return renderer?.renderTree?.Resolved == true && renderer.BodyGraphic != null;
+        }
+    }
+
     [HarmonyPatch(typeof(SnowGrid), "CheckVisualOrPathCostChange")]
     internal static class SnowMeshRefresh
     {

@@ -330,7 +330,8 @@ internal static partial class HskFullQuicktest
             foreach (var player in Multiplayer.GameComp.playerData.Where(pair => pair.Value.godMode).OrderBy(pair => pair.Key))
                 Multiplayer.GameComp.SetGodMode(player.Key, false);
             fixtures?.ClearForRepeat(map);
-            fixtures = HskCommandFixtures.PrepareFull(map, fixtures, reloadedGate: nextPhase == 1);
+            fixtures = HskCommandFixtures.PrepareFull(map, fixtures, reloadedGate: nextPhase == 1,
+                report: detail => Log.Message($"HSK_FULL {token} fixture-placement {PhaseName} {attempt} {detail}"));
             HskDesyncSmoke.Begin(CompletePhase, fixtures);
         }
         catch (Exception exception)

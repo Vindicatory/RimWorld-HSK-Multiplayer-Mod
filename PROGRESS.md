@@ -2,6 +2,20 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Quicktest fixtures and cumulative command coverage
+
+Run `15422-12412-32074` passed the offline checks and completed both peers' phases. The initial phase recorded 125 passes, one failure, and 33 skips. Rejoin recorded 138 passes, one failure, and 20 skips. The host Bio and theme check passed. The newest archive is still `Desync-54.zip` from the earlier manual session.
+
+The latest run confirmed 156 of 643 commands in both phases on both peers. Fourteen commands returned from the previous run, mainly CE inventory commands. Twenty-two previous passes were absent, largely because Rimatomics and Dubs Bad Hygiene fixtures were skipped. The retained reports confirm 183 of 643 commands at least once, leaving 460 with no paired pass. The last four runs first confirmed 27, 26, zero, and one commands. The report now shows the paired count, the difference from the latest comparable registry, and the historical total. Reprocessing the retained reports produced those same results, including the single first confirmation in the latest run.
+
+Quicktest reserves room and building footprints in descending size, clears plants and filth in accepted cells, and pours concrete on natural cells where terrain needs reinforcement. Setup diagnostics distinguish unavailable definitions from rejected sites. The pinned HSK XML comments out the Rimatomics launch pad definition. The initial log recorded three blast-related fixture injuries, including a container opener hit by `ShipWreckFlying`. Placement now excludes the footprint of each pending Core SK skyfaller impact based on its definition sizes. Hazards that arrive after placement may still interrupt a test.
+
+Both peers replayed the CE worn armor reload command, but its assertion recognized ammunition only before the vanilla job moved it from queue B into active target B. Both CE reload assertions now recognize either location, and the worn reload check requires a fresh job. Both logs also showed a Snap Out job reconstruction exception during checkpoint load. Snap Out now preserves the toil sequence without querying map regions or rolling a wander destination during multiplayer checkpoint restoration. The next paired run needs to verify placement, worn reload, and Snap Out on the restored colony.
+
+Both peers logged repeated `Mote_MechUncontrolled` rendering exceptions at the pawn body graphic lookup. The multiplayer silhouette guard waits for the linked or cached pawn's renderer and body graphic. The earlier reflection-only dependency warning also appeared on both peers and still has no requesting assembly in the log.
+
+The Release build passed 266 Multiplayer tests and 84 lab tests. The hash-verified build is installed in Quicktest. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs. The next paired run should compare fixture skip reasons across phases and check the reload and rendering fixes in play.
+
 ## Quicktest fixture interruptions and hauling deadlines
 
 Run `26718-14728-7634` completed both phases and produced no new desync archive. Both peers reported 134 passes, two failures, and 23 skips initially, followed by 138 passes, zero failures, and 21 skips after reconnect. The host Bio probe passed with the same pawn, open tab, seven visible tabs, and HSK button atlas across the checkpoint. The report verified 164 of 643 registered player commands on both peers in both phases, leaving 479 without a paired pass. The preceding run verified 181 commands under a different fixture layout.

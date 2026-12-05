@@ -426,7 +426,7 @@ namespace UnityEngine
 
 namespace Verse
 {
-    internal enum LoadSaveMode { Inactive, Saving, LoadingVars }
+    internal enum LoadSaveMode { Inactive, Saving, LoadingVars, PostLoadInit }
 
     internal static class Scribe
     {
