@@ -21,6 +21,18 @@ internal static class HskJobTransitionDiagnostics
             Record(__instance, "end", condition, startNewJob);
     }
 
+    [HarmonyPatch(typeof(Pawn_StanceTracker), nameof(Pawn_StanceTracker.SetStance))]
+    private static class ChangeStance
+    {
+        static void Prefix(Pawn_StanceTracker __instance, Stance __0)
+        {
+            if (Multiplayer.game?.sync?.currentOpinion == null || !HskCandidateDiagnostics.Collecting ||
+                __instance.pawn?.jobs == null) return;
+            var busy = __0 as Stance_Busy;
+            Record(__instance.pawn.jobs, $"setStance new={__0?.GetType().Name} duration={busy?.ticksLeft} focus={busy?.focusTarg.Thing?.thingIDNumber} verb={busy?.verb?.verbProps?.verbClass?.Name}");
+        }
+    }
+
     private static void Record(Pawn_JobTracker tracker, string phase, JobCondition? condition = null, bool? startNewJob = null)
     {
         var sync = Multiplayer.game?.sync;

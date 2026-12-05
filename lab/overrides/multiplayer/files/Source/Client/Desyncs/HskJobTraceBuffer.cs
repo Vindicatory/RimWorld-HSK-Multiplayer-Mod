@@ -19,10 +19,12 @@ internal sealed class HskJobTraceBuffer
     internal string Format(int tick, int pawnId)
     {
         var chosen = samples.Where(sample => sample.Tick >= tick - 2 && sample.Tick <= tick + 2).ToArray();
-        if (chosen.Length == 0)
+        var earlierStances = samples.Where(sample => sample.Pawn == pawnId && sample.Tick < tick - 2 &&
+            sample.Line.Contains(" setStance ")).Reverse().Take(12).Reverse().ToArray();
+        if (chosen.Length == 0 && earlierStances.Length == 0)
             return string.Empty;
 
-        var lines = chosen.Where(sample => sample.Pawn == pawnId)
+        var lines = earlierStances.Concat(chosen.Where(sample => sample.Pawn == pawnId))
             .Concat(chosen.Where(sample => sample.Pawn != pawnId && sample.Tick == tick))
             .Concat(chosen.Where(sample => sample.Pawn != pawnId && sample.Tick != tick))
             .Take(180).Select(sample => sample.Line);

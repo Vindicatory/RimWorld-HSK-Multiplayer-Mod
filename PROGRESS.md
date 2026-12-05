@@ -2,6 +2,16 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Host inspector reload and desync 47
+
+Quicktest run `13708-14222-8690` completed the join. Archive 47 first shows different combat stances for Alien_Dova19815 at sync tick 15192. The client still had two warmup ticks left while the host had a mobile stance. At tick 15194 only the client entered CE's shot warmup completion and Degradation's jam check. The host queued a fresh rejoin checkpoint at tick 15521, after the divergence. The latest full-suite report belongs to an older run.
+
+The host formerly replaced the selector's internal list after rebuilding the play UI. The reload now resolves objects on the current map, selects them through the game API under an isolated RNG state, and restores the previous inspector tab when available. RimThemes Lite formerly added a loader component every time the same camera received a scene notification. The checkpoint now reuses its existing loader. Debug logs record the selected pawns, story tracker, factions, tab definitions, open tab and normal option color on both sides of a reload (`HSK_UI_RELOAD`). The original logs do not establish which change affected the displayed colors or why only Health remained. To verify, select a colonist with Bio open and reconnect the client while that pawn remains selected.
+
+Stance assignments now record the old and requested stance, duration, target and verb in the debug archive. The report includes earlier stance assignments still retained in the same opinion for the affected pawn. The event that initially changed the stance remains open. Both logs also contain SkyAI warmup exceptions. Separately, the host logged room queries during fire respawn and a Mono patch-generation error from the later debug action LogAllPatch. These need separate verification. The Multiplayer game-component getter now supports diagnostics while a world is starting before the network game exists.
+
+The production build passed 227 Multiplayer tests and 71 lab tests. Quicktest has DLL SHA-256 `ACD92D49EA1A16E0ADAF9EE627B3D316F39356BDE527745B95A87BE93089DFD9`. Preflight checked 148 packages and 209 DLLs with zero errors and 40 review items.
+
 ## Client disconnected before world download
 
 Quicktest run `16044-20586-28379` rejected two localhost connections with `SyncRegistry`. Both peers reported identical command and serializer hashes and `ready=False`. Both logged the same initialization failure in the CE shield-owner patch. Its compiled call required the four-parameter Harmony `AccessTools.MethodDelegate` overload. All four active provider DLLs lack this overload. The failure happened before world download or gameplay. Archive 46 and the last full-suite report belong to earlier sessions.

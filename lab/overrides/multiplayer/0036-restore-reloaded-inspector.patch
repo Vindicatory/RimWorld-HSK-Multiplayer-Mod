@@ -1,0 +1,62 @@
+diff --git a/Source/Client/Multiplayer.cs b/Source/Client/Multiplayer.cs
+index 628aa98..ac7faf9 100644
+--- a/Source/Client/Multiplayer.cs
++++ b/Source/Client/Multiplayer.cs
+@@ -40,7 +40,7 @@ namespace Multiplayer.Client
+ 
+         public static bool reloading;
+ 
+-        public static MultiplayerGameComp GameComp => game.gameComp;
++        public static MultiplayerGameComp GameComp => game?.gameComp;
+         public static MultiplayerWorldComp WorldComp => game.worldComp;
+         public static AsyncWorldTimeComp AsyncWorldTime => game.asyncWorldTimeComp;
+ 
+diff --git a/Source/Client/Saving/SaveLoad.cs b/Source/Client/Saving/SaveLoad.cs
+index bfb76b1..1a04aab 100644
+--- a/Source/Client/Saving/SaveLoad.cs
++++ b/Source/Client/Saving/SaveLoad.cs
+@@ -31,6 +31,8 @@ namespace Multiplayer.Client
+             var planetRenderMode = Find.World.renderer.wantedMode;
+             var chatWindow = ChatWindow.Opened;
+ 
++            var inspector = (MainTabWindow_Inspect)MainButtonDefOf.Inspect.TabWindow;
++            var previousTab = inspector.OpenTabType;
+             var selectedData = new ByteWriter();
+             SyncSerialization.WriteSync(selectedData, Find.Selector.selected.OfType<ISelectable>().ToList());
+ 
+@@ -97,7 +99,22 @@ namespace Multiplayer.Client
+                 Find.WindowStack.Add_KeepRect(chatWindow);
+ 
+             var selectedReader = new ByteReader(selectedData.ToArray()) { context = new MpContext() { map = Find.CurrentMap } };
+-            Find.Selector.selected = SyncSerialization.ReadSync<List<ISelectable>>(selectedReader).AllNotNull().Cast<object>().ToList();
++            var selection = SyncSerialization.ReadSync<List<ISelectable>>(selectedReader);
++            var selectionMap = Find.CurrentMap;
++            var restoredInspector = (MainTabWindow_Inspect)MainButtonDefOf.Inspect.TabWindow;
++            Rand.PushState();
++            try
++            {
++                restoredInspector.OpenTabType = ReloadInspector.Restore(selection,
++                    item => selectionMap != null && (item is Thing thing && !thing.Destroyed && thing.MapHeld == selectionMap ||
++                        item is Zone zone && zone.Map == selectionMap),
++                    item => Find.Selector.Select(item, false, false), previousTab,
++                    type => restoredInspector.CurTabs?.Any(tab => tab.GetType() == type && tab.IsVisible) == true);
++            }
++            finally
++            {
++                Rand.PopState();
++            }
+ 
+             Find.World.renderer.wantedMode = planetRenderMode;
+             Multiplayer.AsyncWorldTime.cmds = mapCmds[ScheduledCommand.Global];
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 4010a33..c1ab978 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -72,6 +72,7 @@
+       <Compile Include="../Client/Patches/HskSkyAiWarmup.cs" Link="HskSkyAiWarmup.cs" />
+       <Compile Include="../Client/Patches/HskEmptyMinifiedGraphics.cs" Link="HskEmptyMinifiedGraphics.cs" />
+       <Compile Include="../Client/Debug/HskBattleEligibility.cs" Link="HskBattleEligibility.cs" />
++      <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>
+ 

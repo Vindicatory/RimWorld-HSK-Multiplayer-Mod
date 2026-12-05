@@ -35,6 +35,14 @@ internal static class HskReplayDiagnostics
 
         try
         {
+            if (operation == nameof(SaveLoad.SaveAndReload))
+            {
+                var pane = (MainTabWindow_Inspect)MainButtonDefOf.Inspect.TabWindow;
+                var pawns = Find.Selector.SelectedObjects.OfType<Pawn>().Select(p =>
+                    $"{p.thingIDNumber}:story={p.story != null}:faction={p.Faction?.loadID}");
+                var tabs = pane.CurTabs?.Select(tab => tab.GetType().Name) ?? Enumerable.Empty<string>();
+                Log.Message($"HSK_UI_RELOAD {phase} player={Faction.OfPlayer?.loadID} selected=[{string.Join(",", pawns)}] open={pane.OpenTabType?.Name} tabs=[{string.Join(",", tabs)}] buttonColor={Widgets.NormalOptionColor}");
+            }
             var ids = Find.UniqueIDsManager;
             var mapStates = Enumerable.OrderBy(Find.Maps, map => map.uniqueID).Select(DescribeMap);
             Log.Message(FormattableString.Invariant(
