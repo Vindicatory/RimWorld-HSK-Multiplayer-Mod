@@ -7,6 +7,34 @@ namespace HskLab.Tests
 {
     public class PreflightTests
     {
+        [Test]
+        public void PreflightChecksTheExactGenericOverloadReferencedByTheConsumer()
+        {
+            var api = typeof(AuditFixtures.ExternalCommand).Assembly;
+            var consumer = typeof(PreflightTests).Assembly.Location;
+            var type = typeof(AuditFixtures.ExternalCommand).FullName!;
+            Assert.That(AuditFixtures.ExternalCommand.Bind<int>(7, false), Is.EqualTo(7));
+            Assert.That(AuditFixtures.ExternalCommand.Bind<int>(7, false, Array.Empty<AuditFixtures.BindingArgument>()), Is.EqualTo(7));
+            Assert.That(AssemblyAudit.MissingApiMethods(consumer, api.Location, api.GetName().Name!, type), Is.Empty);
+            // Preserve the assembly identity and both method names, changing only the long overload's parameter type.
+            var image = File.ReadAllBytes(api.Location);
+            int nameOffset = image.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes("BindingArgument\0"));
+            Assert.That(nameOffset, Is.GreaterThanOrEqualTo(0));
+            image[nameOffset] = (byte)'X';
+            var older = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"legacy-{Guid.NewGuid():N}.dll");
+            try
+            {
+                File.WriteAllBytes(older, image);
+                var missing = AssemblyAudit.MissingApiMethods(consumer, older, api.GetName().Name!, type);
+                Assert.That(missing, Has.Count.EqualTo(1));
+                Assert.That(missing.Single(), Does.Contain(".Bind ").And.EndWith("!!0(Object,Boolean,AuditFixtures.BindingArgument[])"));
+            }
+            finally
+            {
+                File.Delete(older);
+            }
+        }
+
         [TestCase(false, false, true)]
         [TestCase(true, false, false)]
         [TestCase(false, true, false)]

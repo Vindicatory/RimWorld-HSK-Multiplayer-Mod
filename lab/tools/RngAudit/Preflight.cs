@@ -93,6 +93,11 @@ public static partial class ProfileAudit
         foreach (var (assembly, dependency) in references.Distinct().Where(item => !index.ContainsKey(item.Dependency)))
             Review("Unresolved assembly reference", $"{assembly} references {dependency}. The runtime may provide it separately.");
 
+        if (File.Exists(mp))
+            foreach (var harmony in dlls.Where(path => Path.GetFileName(path).Equals("0Harmony.dll", StringComparison.OrdinalIgnoreCase)))
+                foreach (var missing in AssemblyAudit.MissingApiMethods(mp, harmony, "0Harmony", "HarmonyLib.AccessTools"))
+                    Error("Harmony API binding", $"{Path.GetRelativePath(run, harmony)} lacks {missing} required by Multiplayer.");
+
         if (File.Exists(mp) && File.Exists(gameAssembly) && active.Contains("skyarkhangel.hsk"))
         {
             if (!AssemblyAudit.HasMethod(gameAssembly, "Verse.Building", "DeconstructibleBy", "Boolean", "RimWorld.Faction") ||

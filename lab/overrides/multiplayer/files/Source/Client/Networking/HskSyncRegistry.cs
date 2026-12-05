@@ -11,10 +11,11 @@ internal static class HskSyncRegistry
 {
     public static SyncRegistryFingerprint Capture()
     {
-        bool ready = !Multiplayer.loadingErrors && RequiredCombatExtendedRegistrationsPresent();
+        bool registrationsPresent = RequiredCombatExtendedRegistrationsPresent();
+        bool ready = !Multiplayer.loadingErrors && registrationsPresent;
         var fingerprint = SyncRegistryFingerprint.Create(Sync.handlers.Select(handler => handler.DescribeRegistration()),
             Multiplayer.serialization.DescribeRegisteredSerializers().Concat(DescribeIndexedTypes()), ready);
-        Log.Message($"HSK Lab sync registry: commands={fingerprint.Commands}, serializers={fingerprint.Serializers}, ready={ready}");
+        Log.Message($"HSK Lab sync registry: commands={fingerprint.Commands}, serializers={fingerprint.Serializers}, ready={ready}, loadingErrors={Multiplayer.loadingErrors}, requiredCeBindings={registrationsPresent}");
         HskCommandInventory.Export(fingerprint.Commands);
         return fingerprint;
     }

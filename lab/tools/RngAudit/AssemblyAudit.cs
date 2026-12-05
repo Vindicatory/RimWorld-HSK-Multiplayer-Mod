@@ -266,6 +266,33 @@ public static partial class AssemblyAudit
         new(assembly, TypeName(metadata, method.GetDeclaringType()), metadata.GetString(method.Name),
             FormatSignature(method.DecodeSignature(SignatureNames.Unscoped, null)));
 
+    // Compare the overloads referenced in compiled IL, including generic arity and optional parameters.
+    public static IReadOnlyList<string> MissingApiMethods(string consumer, string provider, string assembly, string type)
+    {
+        using var source = File.OpenRead(consumer);
+        using var sourcePe = new PEReader(source);
+        var sourceMd = sourcePe.GetMetadataReader();
+        using var runtime = File.OpenRead(provider);
+        using var runtimePe = new PEReader(runtime);
+        var runtimeMd = runtimePe.GetMetadataReader();
+        var available = runtimeMd.TypeDefinitions.Where(handle => TypeName(runtimeMd, handle) == type)
+            .SelectMany(handle => runtimeMd.GetTypeDefinition(handle).GetMethods())
+            .Select(handle => DefinitionKey(runtimeMd, assembly, runtimeMd.GetMethodDefinition(handle))).ToHashSet();
+        var missing = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var handle in sourceMd.MemberReferences)
+        {
+            var member = sourceMd.GetMemberReference(handle);
+            if (member.GetKind() != MemberReferenceKind.Method || member.Parent.Kind != HandleKind.TypeReference ||
+                MemberOwner(sourceMd, "", member.Parent) != (assembly, type))
+                continue;
+            var name = sourceMd.GetString(member.Name);
+            var signature = FormatSignature(member.DecodeMethodSignature(SignatureNames.Unscoped, null));
+            if (!available.Contains(new MethodKey(assembly, type, name, signature)))
+                missing.Add($"{type}.{name} {signature}");
+        }
+        return missing.ToList();
+    }
+
     internal static bool HasMethod(string path, string typeName, string name, string returnType, params string[] parameters)
     {
         using var stream = File.OpenRead(path);

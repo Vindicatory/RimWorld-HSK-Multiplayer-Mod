@@ -2,6 +2,16 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Client disconnected before world download
+
+Quicktest run `16044-20586-28379` rejected two localhost connections with `SyncRegistry`. Both peers reported identical command and serializer hashes and `ready=False`. Both logged the same initialization failure in the CE shield-owner patch. Its compiled call required the four-parameter Harmony `AccessTools.MethodDelegate` overload. All four active provider DLLs lack this overload. The failure happened before world download or gameplay. Archive 46 and the last full-suite report belong to earlier sessions.
+
+The shield owner, pause-lock registration and optional Mod Manager callback now bind delegates through the runtime reflection API. The join readiness log reports patch-loading errors and required CE registrations separately. Preflight compares compiled Multiplayer calls to `AccessTools` with the exact method signatures in each active Harmony DLL. The previous build produced four preflight errors for the missing overload. A regression checks two same-name generic overloads against a binary with a changed parameter type.
+
+The production build passed along with 219 Multiplayer and 71 lab tests. The deployed Quicktest DLL has SHA-256 `70DD073F8A96282B04796B68B49A9118BA39549129EE52FAF5269D18ADA03F32`. Preflight checked 148 packages and 209 DLLs with zero errors and 40 review items. A fresh two-peer join is the remaining runtime check.
+
+Separately, the host exhausted 120 attempts generating a ranged tribal leader. The recorded final rejection was a disabled Shooting skill. Faction generation failed and the saved world contained unresolved references to `Faction_18`. The previous session did generate the same pawn kind successfully. The failing pawn's disabling traits, backstory and genes are unknown. This world-generation issue remains open.
+
 ## Combat Extended full-suite expansion
 
 Quicktest includes eleven additional command scenarios and two live checks in each full-suite phase. They cover handheld fire and aim modes, KPV ammo selection, M16 unload and reload, knife inventory transfers, melee targeting and attack orders, CIWS filters, turret arc settings, attachment edits and loadout management. A rifle reload must refill the magazine after an observed order. The melee test compares the practice target's hit points while the equipped knife carrier is adjacent and attacking it. The attachment case discovers platforms and links from loaded definitions. The prepared mod XML contains no attachmentLinks entries, so the runtime result may be a named skip. Installation at the modification bench remains a separate coverage gap.

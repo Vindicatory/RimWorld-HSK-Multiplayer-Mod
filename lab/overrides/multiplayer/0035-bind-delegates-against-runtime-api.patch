@@ -1,0 +1,34 @@
+diff --git a/Source/Client/Syncing/Sync.cs b/Source/Client/Syncing/Sync.cs
+index 5230729..a0a4787 100644
+--- a/Source/Client/Syncing/Sync.cs
++++ b/Source/Client/Syncing/Sync.cs
+@@ -360,7 +360,7 @@ namespace Multiplayer.Client
+ 
+         public static void RegisterPauseLock(MethodInfo method)
+         {
+-            var pauseLock = AccessTools.MethodDelegate<PauseLockDelegate>(method);
++            var pauseLock = (PauseLockDelegate)method.CreateDelegate(typeof(PauseLockDelegate));
+ 
+             if (pauseLock == null)
+                 throw new Exception($"Couldn't generate pause lock delegate from {method.DeclaringType?.FullName}:{method.Name}");
+diff --git a/Source/Client/Windows/ModCompatWindow.cs b/Source/Client/Windows/ModCompatWindow.cs
+index f820a8c..b13db3b 100644
+--- a/Source/Client/Windows/ModCompatWindow.cs
++++ b/Source/Client/Windows/ModCompatWindow.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
+@@ -483,9 +483,7 @@ namespace Multiplayer.Client
+                 new Rect(0, 0, 280, 30),
+                 __instance,
+                 true,
+-                trimModName ??= AccessTools.MethodDelegate<Func<string, string>>(
+-                    AccessTools.Method("ModManager.Utilities:TrimModName")
+-                )
++                trimModName ??= (Func<string, string>)AccessTools.Method("ModManager.Utilities:TrimModName").CreateDelegate(typeof(Func<string, string>))
+             );
+ 
+             canvas.yMin += 35f;
