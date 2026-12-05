@@ -131,6 +131,7 @@ public class QuicktestTests
             "HSK_SMOKE 40/3 begin RUNNING first,broken,last",
             "HSK_SMOKE 40/3 first PASS paired",
             host ? "HSK_SMOKE 40/3 last PASS host-ran-ahead" : "HSK_SMOKE 40/3 broken FAIL multiplayer-desynced",
+            host ? $"HSK_FULL {token} world-ready initial 0" : $"HSK_FULL {token} rejoin-stage initial 0 ClientPlaying simulating=False hasGame=True",
             $"HSK_FULL {token} attempt initial 1 80/3",
             "HSK_SMOKE 80/3 begin RUNNING last",
             "HSK_SMOKE 80/3 last PASS after-reconnect",
@@ -142,7 +143,20 @@ public class QuicktestTests
         using var output = new StringWriter();
         Assert.That(SmokeReport.CompleteFull(run, token, Log(true), Log(false), output), Is.EqualTo(1));
         Assert.That(output.ToString(), Does.Contain("FAIL broken").And.Contain("PASS last after-reconnect")
-            .And.Not.Contain("host-ran-ahead"));
+            .And.Contain("world-ready initial 0").And.Contain("rejoin-stage initial 0").And.Not.Contain("host-ran-ahead"));
+    }
+
+    [TestCase("")]
+    [TestCase("broken")]
+    public void RejoinRequestCarriesTheAttemptAndCompletedCases(string failedCase)
+    {
+        var payload = new Multiplayer.Client.HskQuicktestRejoinRequest(4, failedCase, new[] { "first", "second", "first" }).Encode();
+
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode(payload, 4, out var request), Is.True);
+        Assert.That(request.FailedCase, Is.EqualTo(failedCase));
+        Assert.That(request.Reported, Is.EqualTo(new[] { "first", "second" }));
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode(payload, 5, out _), Is.False);
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode("4\n", 4, out _), Is.False);
     }
 
     [Test]

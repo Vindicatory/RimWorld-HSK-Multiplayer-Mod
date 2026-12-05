@@ -112,7 +112,10 @@ internal static class SmokeReport
             foreach (string line in Quicktest.Lines(log).Where(line =>
                 line.Contains("Desynced after last valid tick", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} desync ", StringComparison.Ordinal) ||
-                line.StartsWith($"HSK_FULL {token} archive ", StringComparison.Ordinal)))
+                line.StartsWith($"HSK_FULL {token} archive ", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} rejoin-", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} world-ready ", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} phase-queued ", StringComparison.Ordinal)))
                 writer.WriteLine(line);
         bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Groups[1].Value == "FAIL" || clientSummary.Groups[1].Value == "FAIL";
         bool pending = (!failed && !offline.Contains("Offline result: PASS")) ||

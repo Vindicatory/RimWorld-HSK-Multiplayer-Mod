@@ -5,8 +5,8 @@ using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.AsyncTime;
 using Multiplayer.Common;
-using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Desyncs;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -100,15 +100,15 @@ internal sealed class HskFullGameplay
         previousMeals = map.listerThings.ThingsOfDef(meal.def).Select(thing => thing.thingIDNumber).ToHashSet();
 
         var type = turret.GetType();
-        attack = AccessTools.DeclaredMethod(type, "OrderAttack", new[] { typeof(LocalTargetInfo) });
+        attack = HskTurretCommandSync.ResolveControl(type, "OrderAttack", new[] { typeof(LocalTargetInfo) });
         forcedTarget = AccessTools.Field(type, "forcedTarget");
         ammo = (ThingComp)AccessTools.Property(type, "CompAmmo").GetValue(turret);
         var ammoClass = ammo.GetType();
         magazine = AccessTools.Property(ammoClass, "CurMagCount");
         magazineSize = (int)AccessTools.Property(ammoClass, "MagSize").GetValue(ammo);
         var definition = DefDatabase<ThingDef>.GetNamed("Ammo_145x114mm_FMJ");
-        AccessTools.DeclaredMethod(ammoClass, "ResetAmmoCount", new[] { definition.GetType() }).Invoke(ammo, new object[] { definition });
-        reload = AccessTools.DeclaredMethod(ammoClass, "SyncedTryForceReload", Type.EmptyTypes);
+        AccessTools.Method(ammoClass, "ResetAmmoCount", new[] { definition.GetType() }).Invoke(ammo, new object[] { definition });
+        reload = HskTurretCommandSync.ResolveControl(ammoClass, "SyncedTryForceReload", Type.EmptyTypes);
         originalRounds = Rounds;
         var spare = ThingMaker.MakeThing(definition);
         spare.stackCount = Math.Min(definition.stackLimit, magazineSize);
@@ -217,7 +217,23 @@ internal sealed class HskFullGameplay
                 report);
 
         if (!timedOut && actor >= 0)
-            AdvanceTurret(actor, report);
+        {
+            try
+            {
+                AdvanceTurret(actor, report);
+            }
+            catch (Exception error)
+            {
+                Log.Error($"HSK live turret scenarios: {error}");
+                if (reported.Contains(Burst))
+                    Report(Reload, "FAIL", error.GetType().Name, report);
+                else
+                {
+                    Report(Burst, "FAIL", error.GetType().Name, report);
+                    Report(Reload, "SKIP", "burst-failed", report);
+                }
+            }
+        }
         if (timedOut)
             End("live-test-timeout", "FAIL", report);
         return reported.Count == LiveNames.Length;
@@ -281,8 +297,8 @@ internal sealed class HskFullGameplay
 
     private void Start(int actor, object target, MethodInfo entry, Action dispatch)
     {
-        if (entry == null || !Sync.handlers.OfType<SyncMethod>().Any(handler => handler.method.Equals(entry)))
-            throw new InvalidOperationException($"Missing synchronized turret control {entry?.Name}.");
+        if (entry == null || !Sync.methodBaseToInternalId.ContainsKey(entry))
+            throw new InvalidOperationException($"Missing synchronized turret control {(ReferenceEquals(target, Turret) ? "OrderAttack" : "SyncedTryForceReload")}.");
         expected = entry;
         commandTarget = target;
         replay = new HskScenarioReplay(TickPatch.Timer, actor);

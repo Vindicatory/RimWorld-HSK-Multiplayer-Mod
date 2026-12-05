@@ -34,7 +34,10 @@ internal static partial class HskFullQuicktest
     private static bool finalReady;
     private static string interrupted;
     private static HashSet<string> previousArchives = new();
-    private static Game beforeRejoin;
+    private static bool rejoinInFlight;
+    private static HskQuicktestRejoinRequest readyRejoin;
+    private static int homeMapId = -1;
+    private static string rejoinStage;
     private static float lastActivity = -1;
     private static string status = "Waiting for host and client";
     private static int total;
@@ -60,24 +63,20 @@ internal static partial class HskFullQuicktest
             return;
         }
         if (lastActivity < 0) Touch();
-        if (Time.realtimeSinceStartup - lastActivity >= 600)
+        ObserveRejoinStage();
+        bool waitingToRejoin = rejoinInFlight || recovering || phase == 0 && phaseDone;
+        if (Time.realtimeSinceStartup - lastActivity >= (waitingToRejoin ? 180 : 600))
         {
-            Finish("timeout");
+            Finish(waitingToRejoin ? "rejoin-timeout" : "timeout");
             return;
         }
         if (Multiplayer.Client?.State != ConnectionStateEnum.ClientPlaying || TickPatch.Simulating ||
-            Current.Game == null || Find.CurrentMap == null || Multiplayer.GameComp?.debugMode != true)
+            Current.Game == null || Multiplayer.GameComp?.debugMode != true)
             return;
 
         if (Multiplayer.LocalServer == null)
         {
-            if (beforeRejoin != null && Current.Game != beforeRejoin && Multiplayer.session?.desynced == false && Multiplayer.ShouldSync)
-            {
-                beforeRejoin = null;
-                Ready(token, attempt, interrupted ?? "", reported.ToArray());
-                return;
-            }
-            if (!recovering && beforeRejoin == null && phaseDone && phase == 0 && interrupted == null)
+            if (!recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
                 RequestRejoin();
             if (phase == 1 && phaseDone && !recovering && !finalReadySent && Multiplayer.ShouldSync)
             {
@@ -86,10 +85,18 @@ internal static partial class HskFullQuicktest
             }
         }
 
-        if (Multiplayer.LocalServer != null && attempt == -1 && !requested && Multiplayer.ShouldSync && TwoPlayersReady)
+        if (Multiplayer.LocalServer != null && !requested && Multiplayer.ShouldSync && TwoPlayersReady)
         {
-            requested = true;
-            StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>());
+            if (attempt == -1 && SelectTestMap())
+            {
+                requested = true;
+                StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>());
+            }
+            else if (readyRejoin is { } request && SelectTestMap())
+            {
+                readyRejoin = null;
+                ContinueAfterRejoin(request);
+            }
         }
         if (phase == 1 && phaseDone && finalReady && !recovering && TwoPlayersReady)
             Finish("completed");
@@ -132,7 +139,7 @@ internal static partial class HskFullQuicktest
     {
         if (!Active || phase < 0 || Multiplayer.LocalServer != null) return;
         interrupted = scenario;
-        beforeRejoin = null;
+        rejoinInFlight = false;
         recovering = true;
         phaseDone = false;
         failed = true;
@@ -144,11 +151,45 @@ internal static partial class HskFullQuicktest
 
     private static void RequestRejoin()
     {
-        var game = Current.Game;
+        try
+        {
+            var request = new HskQuicktestRejoinRequest(attempt, interrupted ?? "", reported.ToArray());
+            File.WriteAllText(RejoinRequestFile, request.Encode());
+        }
+        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        {
+            Log.Error($"HSK Quicktest could not publish the rejoin request: {error.Message}");
+            Finish("rejoin-request-failed");
+            return;
+        }
         if (!Rejoiner.DoRejoin()) return;
-        beforeRejoin = game;
+        rejoinInFlight = true;
         recovering = true;
         status = interrupted == null ? "Loading checkpoint" : "Reconnecting after desync";
+        Log.Message($"HSK_FULL {token} rejoin-request {PhaseName} {attempt}");
+        Touch();
+    }
+
+    private static string RejoinRequestFile =>
+        Path.Combine(GenFilePaths.SaveDataFolderPath, "..", $"Quicktest-Rejoin-{token}.txt");
+
+    private static bool SelectTestMap()
+    {
+        var map = homeMapId < 0 ? Find.CurrentMap ?? Find.Maps.FirstOrDefault() :
+            Find.Maps.FirstOrDefault(m => m.uniqueID == homeMapId);
+        if (map == null) return false;
+        if (Find.CurrentMap != map)
+            Current.Game.CurrentMap = map;
+        return true;
+    }
+
+    private static void ObserveRejoinStage()
+    {
+        if (!rejoinInFlight) return;
+        string stage = $"{Multiplayer.Client?.State} simulating={TickPatch.Simulating} hasGame={Current.Game != null}";
+        if (stage == rejoinStage) return;
+        rejoinStage = stage;
+        Log.Message($"HSK_FULL {token} rejoin-stage {PhaseName} {attempt} {stage} tick={TickPatch.Timer}/{TickPatch.tickUntil}");
         Touch();
     }
 
@@ -157,9 +198,11 @@ internal static partial class HskFullQuicktest
     {
         static void Postfix(bool ___infoWritten)
         {
-            if (!Active || interrupted == null || beforeRejoin != null || !___infoWritten) return;
+            if (!Active || interrupted == null || rejoinInFlight || !___infoWritten) return;
             var archives = DesyncArchives().Where(path => !previousArchives.Contains(path)).ToArray();
             Log.Message($"HSK_FULL {token} archive {PhaseName} {attempt} {(archives.Length == 0 ? "missing" : string.Join(",", archives))}");
+            if (Multiplayer.session?.desynced == true && TickPatch.Simulating)
+                TickPatch.ClearSimulating();
             RequestRejoin();
         }
     }
@@ -188,12 +231,37 @@ internal static partial class HskFullQuicktest
         }
     }
 
-    [SyncMethod(debugOnly = true)]
-    private static void Ready(string launchToken, int lastAttempt, string failedCase, string[] peerReported)
+    [HarmonyPatch(typeof(ServerPlayer), nameof(ServerPlayer.UpdateStatus))]
+    private static class NativeWorldReady
     {
-        if (!Multiplayer.ExecutingCmds || !Active || launchToken != token || lastAttempt != attempt ||
-            Multiplayer.LocalServer == null)
-            return;
+        static void Postfix(ServerPlayer __instance, PlayerStatus newStatus)
+        {
+            if (token != null && newStatus == PlayerStatus.Playing && !__instance.IsHost && __instance.Username == "LabClient")
+                OnMainThread.Enqueue(ReadPeerRejoin);
+        }
+    }
+
+    private static void ReadPeerRejoin()
+    {
+        if (!Active || attempt < 0 || Multiplayer.LocalServer == null || requested) return;
+        try
+        {
+            if (!File.Exists(RejoinRequestFile) ||
+                !HskQuicktestRejoinRequest.TryDecode(File.ReadAllText(RejoinRequestFile), attempt, out var request))
+                return;
+            readyRejoin = request;
+            Log.Message($"HSK_FULL {token} world-ready {PhaseName} {attempt}");
+            Touch();
+        }
+        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        {
+            Log.Error($"HSK Quicktest could not read the rejoin request: {error.Message}");
+        }
+    }
+
+    private static void ContinueAfterRejoin(HskQuicktestRejoinRequest request)
+    {
+        string failedCase = request.FailedCase;
         int nextPhase = phase;
         string[] keep;
         string[] blocked;
@@ -207,18 +275,20 @@ internal static partial class HskFullQuicktest
         else
         {
             blocked = failedCases.Append(failedCase).Distinct().ToArray();
-            keep = HskQuicktestResumePlan.Retained(reported.Concat(retained), peerReported.Concat(retained), blocked);
+            keep = HskQuicktestResumePlan.Retained(reported.Concat(retained), request.Reported.Concat(retained), blocked);
             stalledRecoveries = keep.Length > retained.Count ? 0 : stalledRecoveries + 1;
             if (++recoveries > 16 || stalledRecoveries >= 2)
             {
-                OnMainThread.Enqueue(() => Abort(token));
+                requested = true;
+                Abort(token);
                 return;
             }
         }
         HskDesyncSmoke.Suspend();
         recovering = true;
-        int nextAttempt = attempt + 1;
-        OnMainThread.Enqueue(() => StartPhase(token, nextPhase, nextAttempt, keep, blocked));
+        requested = true;
+        Log.Message($"HSK_FULL {token} phase-queued {PhaseName} {attempt + 1} map={homeMapId}");
+        StartPhase(token, nextPhase, attempt + 1, keep, blocked);
     }
 
     [SyncMethod(debugOnly = true)]
@@ -249,6 +319,15 @@ internal static partial class HskFullQuicktest
         if (!isRecovery) covered.Clear();
         phase = nextPhase;
         attempt = nextAttempt;
+        homeMapId = map.uniqueID;
+        requested = false;
+        rejoinInFlight = false;
+        rejoinStage = null;
+        OnMainThread.Enqueue(() =>
+        {
+            if (Active && Current.Game != null)
+                SelectTestMap();
+        });
         retained = keep.ToHashSet();
         reported.Clear();
         reported.UnionWith(retained);
@@ -285,6 +364,7 @@ internal static partial class HskFullQuicktest
         failed |= result == "FAIL";
         incomplete |= result == "INCOMPLETE";
         phaseDone = true;
+        status = phase == 0 ? "Waiting for checkpoint reload" : "Waiting for peer results";
         Touch();
     }
 

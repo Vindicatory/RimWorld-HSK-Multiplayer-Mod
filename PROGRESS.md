@@ -2,6 +2,16 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Full Quicktest stops after the initial 159 scenarios
+
+Run `29389-7163-10264` passed the offline checks. Both peers reported 112 passes, nine failures, and 38 skips in the initial phase. The host created a fresh checkpoint at tick 4329 and the client loaded it with an empty map command history and matching next thing and job IDs. Neither peer logged the start of the rejoin phase before the console ended the run. No desync archive was created during this run. Archive 54 belongs to the earlier run.
+
+The runner now resumes from the server's native player-ready transition and the original map ID. The client publishes the interrupted scenario and completed results with the attempt number before requesting a rejoin. The combined report records the request, the client's loading stages, the server's ready transition, and the next queued attempt. The earlier logs do not identify which local gate blocked the handoff, so the next in-game run must verify phase two starts on both peers.
+
+The live turret test now finds `OrderAttack` inherited by the CIWS and records turret exceptions separately. Previously one missing method marked all seven live scenarios as failures. The paused railgun fixture now keeps its target queued while unpowered, so both peers can observe the target before the clear command. The hauling fixture uses a light, explicitly unforbidden item. A scanner rejection now reports whether it returned a different job and whether the fixture can be reserved and reached. The exact reason for the prior hauling rejection remains open. The existing reflection preload and stale Work Tab reference warnings are still present in the logs, with no established link to the phase transition.
+
+The Release build, 243 Multiplayer tests, and 80 lab tests passed. The regressions cover resolving the registered CE method on a derived turret, rejecting a stale rejoin attempt, and preserving the handoff diagnostics in the combined report. The rebuilt mod was installed in Quicktest and verified by hash. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
+
 ## Full Quicktest recovery and desync 54
 
 Run `18681-12171-457` reported 134 initial passes, 13 failures and 12 skips on each peer. The launcher was stopped before the rejoin phase finished. The client began replaying older commands after the planned rejoin and threw on missing fixtures and unspawned pawns starting at tick 847. Archive 54 records a map RNG mismatch at tick 7770. At the first retained trace, tick 7741, the peers already had different pawns in the health tick and different next thing IDs (14776 host, 14055 client). The archive does not establish an independent RNG source before the stale replay.

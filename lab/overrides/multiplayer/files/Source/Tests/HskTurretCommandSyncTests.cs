@@ -25,6 +25,18 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void ResolvesTheRegisteredAttackOrderOnDerivedCeTurret()
+        {
+            HskTurretCommandSync.Register();
+
+            var attack = HskTurretCommandSync.ResolveControl(typeof(CombatExtended.Building_CIWS_CE), "OrderAttack",
+                new[] { typeof(LocalTargetInfo) });
+
+            Assert.That(attack.DeclaringType, Is.EqualTo(typeof(CombatExtended.Building_TurretGunCE)));
+            Assert.That(Client.Sync.methodBaseToInternalId.ContainsKey(attack), Is.True);
+        }
+
+        [Test]
         public void KeepsTheExistingRegistrationIfAnotherCompatibilityModAlreadySyncedTheOrder()
         {
             var order = AccessTools.DeclaredMethod(typeof(CombatExtended.Building_TurretGunCE), "OrderAttack");
@@ -90,12 +102,14 @@ namespace CombatExtended
         public virtual void OrderAttack(LocalTargetInfo target) { }
     }
 
-    internal sealed class Building_TurretGunCE : VanillaTurret
+    internal class Building_TurretGunCE : VanillaTurret
     {
         public override void OrderAttack(LocalTargetInfo target) { }
         private void SyncedResetForcedTarget() { }
         private void ToggleHoldFire() { }
     }
+
+    internal sealed class Building_CIWS_CE : Building_TurretGunCE { }
 }
 
 namespace Verse

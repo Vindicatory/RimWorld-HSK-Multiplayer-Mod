@@ -90,7 +90,7 @@ internal static partial class HskCommandFixtures
         var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
         var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
         var crateDef = DefDatabase<ThingDef>.GetNamed("AncientHermeticCrate");
-        var haulDef = DefDatabase<ThingDef>.GetNamed(HskHaulScenario.ItemDefName);
+        var haulDef = ThingDefOf.Steel;
         var footprint = new HskFixtureFootprint<IntVec3>(cell => Clear(cell, map));
         var turretCells = ReserveBuilding(map, footprint, turretDef);
         var crateCells = ReserveBuilding(map, footprint, crateDef);
@@ -267,6 +267,8 @@ internal static partial class HskCommandFixtures
             var gun = HarmonyLib.AccessTools.Field(rail.GetType(), "gun")?.GetValue(rail) as ThingWithComps;
             if (gun?.GetComp<CompChangeableProjectile>() is { } ammo && DefDatabase<ThingDef>.GetNamedSilentFail("RailgunSabot") is { } shell)
                 ammo.LoadShell(shell, 1);
+            // Keep a paused fire mission queued so the unpowered fixture does not immediately clear its target.
+            HarmonyLib.AccessTools.Field(rail.GetType(), "burstCooldownTicksLeft").SetValue(rail, 1);
         }
         var beaconDef = DefDatabase<ThingDef>.GetNamedSilentFail("OrbitalTradeBeacon");
         if (beaconDef != null && game.SwitchBuildings.ContainsKey("Rimatomics.Building_RimatomicsResearchBench"))
@@ -336,6 +338,7 @@ internal static partial class HskCommandFixtures
         var item = ThingMaker.MakeThing(itemDef);
         created?.Add(item);
         GenSpawn.Spawn(item, itemCell, map);
+        item.SetForbidden(false, false);
         return (colonist, item);
     }
 

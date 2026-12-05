@@ -73,8 +73,14 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
     {
         // Use the work scanner and prioritized order entry used by the right-click menu.
         var job = giver.JobOnThing(pawn, item, forced: true);
-        if (job == null)
+        if (job?.def != haul)
+        {
+            Log.Warning($"HSK haul fixture rejected: job={job?.def?.defName ?? "none"} item={item.def.defName}/{item.thingIDNumber} " +
+                $"spawned={item.Spawned} forbidden={item.IsForbidden(pawn)} reserve={pawn.CanReserve(item)} " +
+                $"reach-item={pawn.CanReach(item, PathEndMode.Touch, Danger.Deadly)} " +
+                $"reach-storage={pawn.CanReach(destination, PathEndMode.OnCell, Danger.Deadly)}");
             return null;
+        }
         job.workGiverDef = giver.def;
         return () => pawn.jobs.TryTakeOrderedJobPrioritizedWork(job, giver, item.Position);
     }
