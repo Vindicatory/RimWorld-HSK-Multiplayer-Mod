@@ -235,13 +235,23 @@ internal sealed class HskFullGameplay
             }
         }
         if (timedOut)
+        {
+            if (!reported.Contains(Reload))
+            {
+                bool burstCompleted = reported.Contains(Burst);
+                string state = TurretTimeoutEvidence();
+                Report(burstCompleted ? Reload : Burst, "FAIL", state, report);
+                if (!burstCompleted)
+                    Report(Reload, "SKIP", "burst-failed", report);
+            }
             End("live-test-timeout", "FAIL", report);
+        }
         return reported.Count == LiveNames.Length;
     }
 
     private void AdvanceTurret(int actor, Action<string, string, string> report)
     {
-        if (reported.Contains(Reload) || Turret.GetComp<CompMannable>()?.ManningPawn != Operator)
+        if (reported.Contains(Reload) || (replay == null && Turret.GetComp<CompMannable>()?.ManningPawn != Operator))
             return;
 
         if (!reported.Contains(Burst))
@@ -328,4 +338,12 @@ internal sealed class HskFullGameplay
 
     private string TurretEvidence(int replayTick) => FormattableString.Invariant(
         $"turret={Turret.thingIDNumber}|replay={replayTick}|map-tick={map.AsyncTime().mapTicks}|rounds={Rounds}|target={shotCell.x},{shotCell.z}|rng={map.AsyncTime().randState:X16}|ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}");
+
+    private string TurretTimeoutEvidence()
+    {
+        var gunner = Turret.GetComp<CompMannable>()?.ManningPawn;
+        string command = replay == null ? "not-queued" : replay.Result(TickPatch.Timer) ?? "pending";
+        return FormattableString.Invariant(
+            $"live-test-timeout|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-tick={map.AsyncTime().mapTicks}");
+    }
 }

@@ -2,6 +2,16 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Full Quicktest completes both phases and stalls at result collection
+
+Run `9778-23797-3686` passed the offline checks. The first phase finished with 118 passes, two failures, and 39 skips per peer. Both peers started the rejoin phase at tick 7158 on map 0 and finished with 121 passes, zero failures, and 38 skips. The launcher received no overall summaries before the run was stopped from the console. The run produced no desync archive. Pick Up And Haul passed order and delivery in both phases. The railgun target test passed after reconnect and lacked its building fixture in the initial phase.
+
+Both peers wrote their phase results, but the full-suite report still depended on a one-shot synchronized completion command. The launcher now reads the recorded summaries for the same latest rejoin attempt on both peers. A desync or recovery marker invalidates an earlier summary until both peers finish the replacement attempt. The launcher preserves reconnection failures and writes the result that releases the progress overlay and opens the host's close prompt. The older logs do not establish whether the completion command failed to send or to replay.
+
+The two initial failures were the live turret burst and reload. The turret order replayed successfully in the paused checks, and both live checks passed after reconnect. The live observer now keeps tracking an already dispatched command if the gunner dismounts. A timeout records the turret operator, job, command replay, and ammo state, and skips the dependent reload when the burst failed. The first-phase timeout cause still needs evidence from the next run.
+
+Reprocessing the actual peer logs produced a combined report and retained both initial failures. The report verified 131 of 643 registered player commands on both peers in both phases, leaving 512 without a paired pass across the full registry. The Release build, 243 Multiplayer tests, and 81 lab tests passed. The hash-verified build was deployed to Quicktest. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items. The next in-game pass should confirm the close prompt and capture the initial turret state if it stalls again.
+
 ## Full Quicktest stops after the initial 159 scenarios
 
 Run `29389-7163-10264` passed the offline checks. Both peers reported 112 passes, nine failures, and 38 skips in the initial phase. The host created a fresh checkpoint at tick 4329 and the client loaded it with an empty map command history and matching next thing and job IDs. Neither peer logged the start of the rejoin phase before the console ended the run. No desync archive was created during this run. Archive 54 belongs to the earlier run.

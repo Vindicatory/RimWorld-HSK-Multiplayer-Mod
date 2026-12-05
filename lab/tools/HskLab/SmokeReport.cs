@@ -16,6 +16,7 @@ internal static class SmokeReport
         internal Result? Summary { get; set; }
         internal Dictionary<string, Result> Checks { get; } = new();
     }
+    private sealed record FullCompletion(Result Summary, string? Attempt = null);
 
     internal static int Compare(string run, TextWriter output) => Compare(
         Quicktest.ReadShared(Path.Combine(run, "Host", "Player.log")) ?? "",
@@ -99,15 +100,18 @@ internal static class SmokeReport
     internal static int? CompleteFull(string run, string token, string host, string client, TextWriter output)
     {
         string prefix = Regex.Escape($"HSK_FULL {token}");
-        var hostSummary = Regex.Match(host, $@"(?m)^{prefix} summary (PASS|FAIL|INCOMPLETE) (\S+)\r?$");
-        var clientSummary = Regex.Match(client, $@"(?m)^{prefix} summary (PASS|FAIL|INCOMPLETE) (\S+)\r?$");
-        if (!hostSummary.Success || !clientSummary.Success)
+        var hostCompletion = ReadFullCompletion(host, prefix);
+        var clientCompletion = ReadFullCompletion(client, prefix);
+        if (hostCompletion == null || clientCompletion == null ||
+            (hostCompletion.Attempt != null && clientCompletion.Attempt != null && hostCompletion.Attempt != clientCompletion.Attempt))
             return null;
+        var hostSummary = hostCompletion.Summary;
+        var clientSummary = clientCompletion.Summary;
         string report = Quicktest.ReportPath(run, token);
         var offline = Quicktest.Lines(Quicktest.ReadShared(report) ?? "").ToHashSet();
         using var writer = new StringWriter();
-        writer.WriteLine(hostSummary.Value.Trim());
-        writer.WriteLine(clientSummary.Value.Trim());
+        writer.WriteLine($"HSK_FULL {token} Host summary {hostSummary}");
+        writer.WriteLine($"HSK_FULL {token} Client summary {clientSummary}");
         foreach (string log in new[] { host, client })
             foreach (string line in Quicktest.Lines(log).Where(line =>
                 line.Contains("Desynced after last valid tick", StringComparison.Ordinal) ||
@@ -117,9 +121,11 @@ internal static class SmokeReport
                 line.StartsWith($"HSK_FULL {token} world-ready ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} phase-queued ", StringComparison.Ordinal)))
                 writer.WriteLine(line);
-        bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Groups[1].Value == "FAIL" || clientSummary.Groups[1].Value == "FAIL";
+        string desyncMarker = $@"(?m)^{prefix} desync ";
+        bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Status == "FAIL" || clientSummary.Status == "FAIL" ||
+            Regex.IsMatch(host, desyncMarker) || Regex.IsMatch(client, desyncMarker);
         bool pending = (!failed && !offline.Contains("Offline result: PASS")) ||
-            hostSummary.Groups[1].Value == "INCOMPLETE" || clientSummary.Groups[1].Value == "INCOMPLETE";
+            hostSummary.Status == "INCOMPLETE" || clientSummary.Status == "INCOMPLETE";
         var attempts = ReadAttempts(host, prefix);
         var peerAttempts = ReadAttempts(client, prefix);
         Dictionary<string, HashSet<string>>? paired = null;
@@ -163,6 +169,24 @@ internal static class SmokeReport
         output.Write(writer.ToString());
         output.WriteLine($"Full Quicktest report: {report}");
         return failed ? 1 : pending ? 2 : 0;
+    }
+
+    private static FullCompletion? ReadFullCompletion(string log, string prefix)
+    {
+        var terminal = Regex.Match(log, $@"(?m)^{prefix} summary (PASS|FAIL|INCOMPLETE) (\S+)\r?$");
+        if (terminal.Success)
+            return new(new Result(terminal.Groups[1].Value, terminal.Groups[2].Value));
+
+        // A desync or a queued recovery invalidates an earlier phase summary for this peer.
+        var events = Regex.Matches(log,
+            $@"(?m)^{prefix} (?:attempt (initial|rejoin) (\d+ (\d+/-?\d+))|(?:desync|rejoin-request|phase-queued) [^\r\n]+)\r?$");
+        if (events.Count == 0 || events[^1].Groups[1].Value != "rejoin")
+            return null;
+        var attempt = events[^1];
+        var smoke = Read(log, attempt.Groups[3].Value);
+        return smoke?.Plan != null && smoke.Summary is { } summary
+            ? new(new Result(summary.Status, $"rejoin-attempt={attempt.Groups[2].Value.Replace(' ', '@')}"), attempt.Groups[2].Value)
+            : null;
     }
 
     private static Dictionary<(string Phase, int Attempt), string> ReadAttempts(string log, string prefix) =>

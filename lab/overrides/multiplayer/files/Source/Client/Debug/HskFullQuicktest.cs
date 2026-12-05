@@ -26,12 +26,9 @@ internal static partial class HskFullQuicktest
     private static bool requested;
     private static bool phaseDone;
     private static bool failed;
-    private static bool incomplete;
     private static bool recovering;
     private static bool finished;
     private static bool closePromptShown;
-    private static bool finalReadySent;
-    private static bool finalReady;
     private static string interrupted;
     private static HashSet<string> previousArchives = new();
     private static bool rejoinInFlight;
@@ -57,10 +54,10 @@ internal static partial class HskFullQuicktest
     internal static void Update()
     {
         if (token == null) return;
-        if (finished)
+        if (finished || phase == 1 && phaseDone && !recovering)
         {
             UpdateClosePrompt();
-            return;
+            if (finished) return;
         }
         if (lastActivity < 0) Touch();
         ObserveRejoinStage();
@@ -74,16 +71,8 @@ internal static partial class HskFullQuicktest
             Current.Game == null || Multiplayer.GameComp?.debugMode != true)
             return;
 
-        if (Multiplayer.LocalServer == null)
-        {
-            if (!recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
-                RequestRejoin();
-            if (phase == 1 && phaseDone && !recovering && !finalReadySent && Multiplayer.ShouldSync)
-            {
-                finalReadySent = true;
-                FinalReady(token, attempt);
-            }
-        }
+        if (Multiplayer.LocalServer == null && !recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
+            RequestRejoin();
 
         if (Multiplayer.LocalServer != null && !requested && Multiplayer.ShouldSync && TwoPlayersReady)
         {
@@ -98,8 +87,6 @@ internal static partial class HskFullQuicktest
                 ContinueAfterRejoin(request);
             }
         }
-        if (phase == 1 && phaseDone && finalReady && !recovering && TwoPlayersReady)
-            Finish("completed");
     }
 
     internal static bool TwoPlayersReady => Multiplayer.session?.players.Count(
@@ -292,13 +279,6 @@ internal static partial class HskFullQuicktest
     }
 
     [SyncMethod(debugOnly = true)]
-    private static void FinalReady(string launchToken, int lastAttempt)
-    {
-        if (Multiplayer.ExecutingCmds && Active && launchToken == token && lastAttempt == attempt)
-            finalReady = true;
-    }
-
-    [SyncMethod(debugOnly = true)]
     private static void Abort(string launchToken)
     {
         if (!Multiplayer.ExecutingCmds || !Active || launchToken != token) return;
@@ -334,8 +314,6 @@ internal static partial class HskFullQuicktest
         failedCases = blocked.ToHashSet();
         failed |= blocked.Length != 0;
         phaseDone = false;
-        finalReady = false;
-        finalReadySent = false;
         recovering = false;
         interrupted = null;
         status = "Preparing fixtures";
@@ -362,19 +340,18 @@ internal static partial class HskFullQuicktest
     private static void CompletePhase(string result)
     {
         failed |= result == "FAIL";
-        incomplete |= result == "INCOMPLETE";
         phaseDone = true;
-        status = phase == 0 ? "Waiting for checkpoint reload" : "Waiting for peer results";
+        status = phase == 0 ? "Waiting for checkpoint reload" : "Collecting test results";
         Touch();
     }
 
     private static void Touch() => lastActivity = Time.realtimeSinceStartup;
 
-    private static void Finish(string reason)
+    private static void Finish(string reason, string result = null)
     {
         finished = true;
         recovering = false;
-        status = failed ? "FAIL" : reason == "completed" && !incomplete ? "PASS" : "INCOMPLETE";
+        status = result ?? (failed ? "FAIL" : "INCOMPLETE");
         Log.Message($"HSK_FULL {token} summary {status} {reason}");
     }
 }

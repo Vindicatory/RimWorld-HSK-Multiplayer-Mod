@@ -95,15 +95,14 @@ public class QuicktestTests
             File.AppendAllLines(game.Log, new[]
             {
                 "HSK_FULL stale summary FAIL stale-run",
-                $"HSK_FULL {token} initial 40/3",
+                $"HSK_FULL {token} attempt initial 0 40/3",
                 "HSK_SMOKE 40/3 begin RUNNING initial-check",
                 $"HSK_SMOKE 40/3 initial-check {initialResult} initial-evidence",
                 "HSK_SMOKE 40/3 summary PASS finished",
-                $"HSK_FULL {token} rejoin 80/3",
+                $"HSK_FULL {token} attempt rejoin 1 80/3",
                 "HSK_SMOKE 80/3 begin RUNNING rejoin-check",
                 $"HSK_SMOKE 80/3 rejoin-check {rejoinResult} rejoin-evidence",
                 "HSK_SMOKE 80/3 summary PASS finished",
-                $"HSK_FULL {token} summary PASS completed",
             });
             return null;
         }, (_, path, token) =>
@@ -117,6 +116,35 @@ public class QuicktestTests
         Assert.That(report, Does.Not.Contain("stale-run"));
         Assert.That(File.ReadAllText(Directory.GetFiles(run, "Quicktest-Done-*.txt").Single()),
             Is.EqualTo(expectedCode == 0 ? "PASS" : expectedCode == 1 ? "FAIL" : "INCOMPLETE"));
+    }
+
+    [Test]
+    public void FullReportWaitsForTheSameCompletedRejoinAttemptAndPreservesLateDesyncs()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        string report = Quicktest.ReportPath(run, token);
+        File.WriteAllText(report, "Offline result: PASS\n");
+        static string Attempt(string phase, int number, int tick) => string.Join("\n", new[]
+        {
+            $"HSK_FULL {token} attempt {phase} {number} {tick}/3",
+            $"HSK_SMOKE {tick}/3 begin RUNNING after-ticks",
+            $"HSK_SMOKE {tick}/3 after-ticks PASS same",
+            $"HSK_SMOKE {tick}/3 summary PASS passed=1,failed=0,skipped=0",
+            "",
+        });
+        string initial = Attempt("initial", 0, 40);
+        string firstRejoin = initial + Attempt("rejoin", 1, 80);
+        string recovering = firstRejoin + $"HSK_FULL {token} desync rejoin 1 after-ticks\n";
+        string finalAttempt = Attempt("rejoin", 2, 120);
+        using var output = new StringWriter();
+
+        Assert.That(SmokeReport.CompleteFull(run, token, firstRejoin, initial, output), Is.Null);
+        Assert.That(SmokeReport.CompleteFull(run, token, firstRejoin, recovering, output), Is.Null);
+        Assert.That(SmokeReport.CompleteFull(run, token, firstRejoin, recovering + finalAttempt, output), Is.Null);
+        Assert.That(File.ReadAllText(report), Is.EqualTo("Offline result: PASS\n"));
+        Assert.That(SmokeReport.CompleteFull(run, token, firstRejoin + finalAttempt, recovering + finalAttempt, output), Is.EqualTo(1));
+        Assert.That(output.ToString(), Does.Contain("rejoin-attempt=2@120/3").And.Contain("desync rejoin 1 after-ticks"));
     }
 
     [Test]

@@ -71,7 +71,7 @@ Prepare Quicktest with the current build first. The .NET launcher runs profile p
 
 After a desync, Quicktest waits for the diagnostic archive and reconnects automatically. It keeps the interrupted result and resumes the remaining scenarios in the same phase. It rebuilds fixtures and repeats successful setup commands only when a remaining scenario needs them. Repeated failures without progress stop recovery. The report records each desync and archive name.
 
-The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. After the launcher writes the report, the host offers to close both test instances. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed.
+The launcher finalizes the run when both logs contain results for the same completed rejoin attempt. The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. After the launcher writes the report, the host offers to close both test instances. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed.
 
 Use the regular launcher for manual sessions. The **Run all desync tests** debug action and `Test-HSK.cmd smoke` remain available for existing saves and logs.
 

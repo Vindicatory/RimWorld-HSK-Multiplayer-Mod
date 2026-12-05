@@ -11,20 +11,32 @@ internal static partial class HskFullQuicktest
 {
     private static string StopFile => Path.Combine(GenFilePaths.SaveDataFolderPath, "..", $"Quicktest-Stop-{token}.txt");
     private static string DoneFile => Path.Combine(GenFilePaths.SaveDataFolderPath, "..", $"Quicktest-Done-{token}.txt");
+    private static float nextResultsCheck;
 
     private static void UpdateClosePrompt()
     {
+        if (Time.realtimeSinceStartup < nextResultsCheck)
+            return;
+        nextResultsCheck = Time.realtimeSinceStartup + 1;
         if (File.Exists(StopFile))
         {
             Application.Quit();
             return;
         }
-        if (closePromptShown || Multiplayer.LocalServer == null || Current.ProgramState != ProgramState.Playing ||
-            !File.Exists(DoneFile))
+        if (closePromptShown || !File.Exists(DoneFile))
+            return;
+        string result;
+        try { result = File.ReadAllText(DoneFile).Trim(); }
+        catch (IOException) { return; }
+        if (result is not ("PASS" or "FAIL" or "INCOMPLETE"))
+            return;
+        if (!finished)
+            Finish("completed", result);
+        if (Multiplayer.LocalServer == null || Current.ProgramState != ProgramState.Playing)
             return;
         closePromptShown = true;
         Find.WindowStack.Add(new Dialog_MessageBox(
-            $"HSK Quicktest finished: {File.ReadAllText(DoneFile)}. Close both test instances?",
+            $"HSK Quicktest finished: {result}. Close both test instances?",
             "Close test instances", RequestClose, "Keep open"));
     }
 
