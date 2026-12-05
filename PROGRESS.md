@@ -2,6 +2,18 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Combat Extended full-suite expansion
+
+Quicktest includes eleven additional command scenarios and two live checks in each full-suite phase. They cover handheld fire and aim modes, KPV ammo selection, M16 unload and reload, knife inventory transfers, melee targeting and attack orders, CIWS filters, turret arc settings, attachment edits and loadout management. A rifle reload must refill the magazine after an observed order. The melee test compares the practice target's hit points while the equipped knife carrier is adjacent and attacking it. The attachment case discovers platforms and links from loaded definitions. The prepared mod XML contains no attachmentLinks entries, so the runtime result may be a named skip. Installation at the modification bench remains a separate coverage gap.
+
+The production build passed and all 219 offline Multiplayer tests passed. The deployed Multiplayer SHA-256 is 01915B4C5059303D3E92D4C3D2CCBFC04B857E17076D0454ADEB21DF97F145E6. Preflight checked 148 active packages and 209 mod DLLs with zero errors and 40 review items. A full two-peer run is pending. The command plan lists remaining equipment-specific fixtures.
+
+## Full Quicktest command coverage
+
+The full launcher now exercises two Defensive Positions cases and a Core SK Stargate transfer alongside all previous cases. Two fixture pawns save, recall, and clear distinct position slots on their respective handlers. The squad case assigns two members, replaces them with one, and clears the slot. The gate case leaves one identified pawn in faction-owned transit for the join point. After reload it resolves the original gates by ID, checks cargo and charge, and uses the receiving gate's recall gizmo. Both gates are on the same map. Squad commands use the gameplay callbacks behind the hotkey. Physical keyboard input and squad persistence through a checkpoint remain separate coverage gaps.
+
+The production build passed, all 219 offline Multiplayer tests passed, and Quicktest preflight reported 148 active packages, 209 DLLs, zero errors and 40 review items. Deployed Multiplayer SHA-256 is F4B9913E96C6EB65540462366016AB8A161B387A8803C125B02E0ADF288C55EB. The next two-peer run should report defensive-position-formation, defensive-squad-members and stargate-checkpoint-transfer in both phases. The subsequent CE expansion is documented above.
+
 ## Current state
 
 - Quicktest starts the host and client in parallel, joins automatically, and has supported a manual play session before intermittent desyncs. The stable-join milestone still requires three fresh successful sessions.
@@ -35,6 +47,16 @@ The next manual run registered 51 CE commands and five workers on both peers. Th
 ## Latest desync evidence
 
 Reports are stored in `.lab/r/HSK-quicktest/Client/MpDesyncs/`. Archive identifiers may be reused by future runs.
+
+### World download traffic during join and rejoin
+
+The latest host and client logs still belong to Quicktest run `6252-31492-6896`, which produced Desync-45 and Desync-46 before the fixes below were deployed. The last full-suite report still belongs to run `10886-31732-14869`. The follow-up counted 31 missing-handler messages in `ClientLoading`, including 20 time-control updates, seven cursor updates, and four keepalives. They occurred both on the initial join and on rejoin after the two desyncs.
+
+The server sends all three updates unreliably. They can arrive while the reliable world snapshot is still being downloaded. The waiting phase already discarded these packets. Once the download started, the same packets reached the missing-handler path. Both phases now discard the three transient updates. The regression cases also cover the world data handshake and reliable gameplay packets, which can be treated as stale only before the snapshot starts. `HSK_LOAD_NETWORK` records counts by phase once per completed snapshot download.
+
+The logs also contain a reflection-only assembly resolution warning with no requesting assembly or stack. The active DLL review found Dubs Performance Analyzer using reflection-only loading when locating a DLL for its debugger action. Prepatcher has a resolver callback that logs a request and returns no assembly. The available logs establish neither as the origin of this warning. The next two-peer run needs to confirm the loading traffic change and the previously deployed gameplay fixes.
+
+The release is deployed to Quicktest. All 219 Multiplayer tests passed, including nine new download-phase regressions. Preflight found zero errors across 148 packages and 209 DLLs, with 40 review items.
 
 ### Desync-45 and Desync-46 during a battle and colony session
 

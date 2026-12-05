@@ -89,7 +89,7 @@ internal static class HskFullQuicktest
             foreach (var player in Multiplayer.GameComp.playerData.Where(pair => pair.Value.godMode).OrderBy(pair => pair.Key))
                 Multiplayer.GameComp.SetGodMode(player.Key, false);
             fixtures?.ClearForRepeat(map);
-            fixtures = HskCommandFixtures.PrepareFull(map);
+            fixtures = HskCommandFixtures.PrepareFull(map, fixtures);
             HskDesyncSmoke.Begin(CompletePhase, fixtures);
         }
         catch (Exception exception)

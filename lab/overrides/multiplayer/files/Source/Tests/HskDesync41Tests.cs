@@ -180,7 +180,19 @@ namespace Multiplayer.Tests
         [TestCase(Packets.Server_Traces, false)]
         [TestCase(Packets.Client_RequestRejoin, false)]
         public void OnlyMatchedInFlightPacketsAreRedundantBeforeTheSnapshot(Packets packet, bool expected) =>
-            Assert.That(HskRejoinProtocol.IsPreSnapshotTraffic(packet), Is.EqualTo(expected));
+            Assert.That(HskRejoinProtocol.ShouldIgnoreLoadingTraffic(packet, waitingForSnapshot: true), Is.EqualTo(expected));
+
+        [TestCase(Packets.Server_TimeControl, true)]
+        [TestCase(Packets.Server_KeepAlive, true)]
+        [TestCase(Packets.Server_Cursor, true)]
+        [TestCase(Packets.Server_Command, false)]
+        [TestCase(Packets.Server_Freeze, false)]
+        [TestCase(Packets.Server_Selected, false)]
+        [TestCase(Packets.Server_WorldDataStart, false)]
+        [TestCase(Packets.Server_WorldData, false)]
+        [TestCase(Packets.Server_Traces, false)]
+        public void SnapshotDownloadOnlyIgnoresUnreliableUpdatesThatCanOvertakeIt(Packets packet, bool expected) =>
+            Assert.That(HskRejoinProtocol.ShouldIgnoreLoadingTraffic(packet, waitingForSnapshot: false), Is.EqualTo(expected));
 
         [Test]
         public void DuplicatedRejoinPacketLeavesTheCurrentSnapshotRequestIntact()

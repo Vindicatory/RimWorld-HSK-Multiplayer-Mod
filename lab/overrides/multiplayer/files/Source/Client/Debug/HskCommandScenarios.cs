@@ -13,7 +13,7 @@ using Verse.AI;
 
 namespace Multiplayer.Client;
 
-internal static class HskCommandScenarios
+internal static partial class HskCommandScenarios
 {
     internal static IEnumerable<string> Names(bool full) => Run.Names(full).Append(HskHaulScenario.LiveName);
 
@@ -42,7 +42,7 @@ internal static class HskCommandScenarios
         public static Prepared Skip(string reason) => new(null, -1, reason);
     }
 
-    private sealed class Run
+    private sealed partial class Run
     {
         private static readonly (string Name, Func<Run, Prepared> Prepare)[] standardCases =
         {
@@ -57,6 +57,21 @@ internal static class HskCommandScenarios
 
         private static readonly (string Name, Func<Run, Prepared> Prepare)[] fullCases =
         {
+            ("defensive-position-formation", run => run.PrepareFormation(false)),
+            ("stargate-checkpoint-transfer", run => run.PrepareGate()),
+            ("defensive-squad-members", run => run.PrepareFormation(true)),
+            ("ce-rifle-fire-modes", run => run.PrepareRifleMode("ToggleFireMode", "currentFireModeInt", "availableFireModes")),
+            ("ce-rifle-aim-modes", run => run.PrepareRifleMode("ToggleAimMode", "currentAimModeInt", "availableAimModes")),
+            ("ce-ammo-selection", run => run.PrepareAmmoSelection()),
+            ("ce-rifle-unload-reload", run => run.PrepareRifleReload()),
+            ("ce-ciws-target-filter", run => run.PrepareCiwsFilter()),
+            ("ce-turret-fire-arc", run => run.PrepareFireArc()),
+            ("ce-melee-equipment", run => run.PrepareMeleeEquipment()),
+            ("ce-melee-targeting", run => run.PrepareMeleeTargeting()),
+            ("ce-melee-attack-order", run => run.fixtures.MeleeTarget == null ? Prepared.Skip("no-melee-target-site") :
+                run.PrepareOrderedJob(run.fixtures.MeleeTarget, run.fixtures.Formation[1], JobDefOf.AttackMelee)),
+            ("ce-weapon-attachments", run => run.PrepareWeaponAttachments()),
+            ("ce-loadout-edits", run => run.PrepareLoadout()),
             ("ce-assign-command", run => run.PrepareOrderedJob(run.fixtures.Turret, run.fixtures.Operator, JobDefOf.ManTurret)),
             ("container-open-command", run => run.PrepareOrderedJob(run.fixtures.Crate, run.fixtures.Opener, JobDefOf.Open)),
             ("wreck-salvage-designation", run => run.PrepareSalvageDesignation()),
@@ -236,6 +251,8 @@ internal static class HskCommandScenarios
         private void FinishCase(string status, string details)
         {
             var name = cases[caseIndex++].Name;
+            if (name == "ce-rifle-unload-reload") fixtures.RifleReloadOrdered = status == "PASS";
+            if (name == "ce-melee-attack-order") fixtures.MeleeAttackOrdered = status == "PASS";
             report(name, status, details);
             if (name == HskHaulScenario.CommandName && status != "PASS" && !liveReported)
                 ReportLive("SKIP", status == "SKIP" ? details : "haul-order-failed");

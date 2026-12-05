@@ -85,7 +85,7 @@ internal static class HskCommandFixtures
         Log.Message($"HSK_FIXTURE map={map.uniqueID} hauler={colonist.thingIDNumber} haul-item={item.thingIDNumber}");
     }
 
-    internal static HskFullGameplay PrepareFull(Map map)
+    internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous)
     {
         var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
         var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
@@ -116,7 +116,18 @@ internal static class HskCommandFixtures
             var opener = SpawnPawn(map, crateCells.Worker, created: created);
             var salvager = SpawnPawn(map, wreckCells.Worker,
                 pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction), created);
-            return new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager);
+            var formation = CandidateCells(map)
+                .Where(cell => footprint.TryReserve(new[] { cell }))
+                .Distinct().Take(2).Select(cell => SpawnPawn(map, cell, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created)).ToArray();
+            if (formation.Length != 2)
+                throw new InvalidOperationException("Two open cells are required for the defensive formation.");
+            var targetDef = DefDatabase<ThingDef>.GetNamed("Wall");
+            var targetCell = GenRadial.RadialCellsAround(formation[1].Position, 10f, false)
+                .FirstOrFallback(cell => cell.DistanceToSquared(formation[1].Position) >= 9 &&
+                    footprint.TryReserve(GenAdj.OccupiedRect(cell, Rot4.North, targetDef.Size)), IntVec3.Invalid);
+            var meleeTarget = targetCell.IsValid ? SpawnBuilding(map, targetDef, targetCell, created: created) : null;
+            var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map);
+            return new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager, formation, gate, meleeTarget);
         }
         catch
         {
@@ -125,6 +136,34 @@ internal static class HskCommandFixtures
                 thing.Destroy(DestroyMode.Vanish);
             throw;
         }
+    }
+
+    private static HskGateFixture CreateGateFixture(Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
+    {
+        var def = DefDatabase<ThingDef>.GetNamed("Stargate");
+        // The stage gizmo takes every friendly pawn within three cells.
+        var origin = IntVec3.Invalid;
+        var passengerCell = IntVec3.Invalid;
+        foreach (var cell in CandidateCells(map))
+        {
+            if (map.mapPawns.PawnsInFaction(Faction.OfPlayer).Any(pawn => pawn.Position.InHorDistOf(cell, 3f)))
+                continue;
+            var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size);
+            passengerCell = GenRadial.RadialCellsAround(cell, 3f, false)
+                .FirstOrFallback(candidate => !occupied.Contains(candidate) && footprint.TryReserve(occupied.Append(candidate)), IntVec3.Invalid);
+            if (passengerCell.IsValid)
+            {
+                origin = cell;
+                break;
+            }
+        }
+        if (!origin.IsValid)
+            return null;
+        var destination = ReserveBuilding(map, footprint, def);
+        var sender = SpawnBuilding(map, def, origin, Faction.OfPlayer, created);
+        var receiver = SpawnBuilding(map, def, destination.Building, Faction.OfPlayer, created);
+        var passenger = SpawnPawn(map, passengerCell, created: created);
+        return HskGateFixture.Charged(sender, receiver, passenger);
     }
 
     private static (Pawn, Thing) SpawnHaul(Map map, IntVec3 destination, ThingDef itemDef,

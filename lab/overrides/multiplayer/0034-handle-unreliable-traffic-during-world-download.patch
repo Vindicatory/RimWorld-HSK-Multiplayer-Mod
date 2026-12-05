@@ -1,0 +1,40 @@
+diff --git a/Source/Client/Networking/State/ClientLoadingState.cs b/Source/Client/Networking/State/ClientLoadingState.cs
+index bd79354..0e3f798 100644
+--- a/Source/Client/Networking/State/ClientLoadingState.cs
++++ b/Source/Client/Networking/State/ClientLoadingState.cs
+@@ -37,14 +37,22 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
+ 
+     private List<(long, uint)> downloadCheckpoints = new(capacity: 64);
+ 
+-    private static readonly PacketHandlerInfo ignorePreSnapshot = new((_, _) => null, false);
++    private static readonly PacketHandlerInfo ignoreLoadingTraffic = new((_, _) => null, false);
++    private int ignoredBeforeSnapshot;
++    private int ignoredDuringDownload;
+ 
+     public override PacketHandlerInfo? GetPacketHandler(Packets packet)
+     {
+         var handler = base.GetPacketHandler(packet);
+-        if (handler == null && subState == LoadingState.Waiting && HskRejoinProtocol.IsPreSnapshotTraffic(packet))
+-            return ignorePreSnapshot;
+-        return handler;
++        bool waitingForSnapshot = subState == LoadingState.Waiting;
++        if (handler != null || !HskRejoinProtocol.ShouldIgnoreLoadingTraffic(packet, waitingForSnapshot))
++            return handler;
++
++        if (waitingForSnapshot)
++            ignoredBeforeSnapshot++;
++        else
++            ignoredDuringDownload++;
++        return ignoreLoadingTraffic;
+     }
+ 
+     [PacketHandler(Packets.Server_WorldDataStart)]
+@@ -68,6 +76,8 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
+     public void HandleWorldData(ByteReader data)
+     {
+         Log.Message("Game data size: " + data.Length);
++        if (ignoredBeforeSnapshot != 0 || ignoredDuringDownload != 0)
++            Log.Message($"HSK_LOAD_NETWORK ignoredBeforeSnapshot={ignoredBeforeSnapshot} ignoredDuringDownload={ignoredDuringDownload}");
+ 
+         int factionId = data.ReadInt32();
+         Multiplayer.session.myFactionId = factionId;

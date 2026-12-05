@@ -16,7 +16,7 @@ namespace Multiplayer.Client;
 internal sealed class HskFullGameplay
 {
     internal static readonly string[] LiveNames =
-        { "container-open-loot", "wreck-food-loot", "ce-turret-burst", "ce-turret-reload" };
+        { "container-open-loot", "wreck-food-loot", "ce-turret-burst", "ce-turret-reload", "ce-rifle-magazine-refilled", "ce-melee-impact" };
     private const string Burst = "ce-turret-burst";
     private const string Reload = "ce-turret-reload";
     private static readonly MethodInfo unloadCheck = AccessTools.TypeByName("PickUpAndHaul.PawnUnloadChecker") is { } type
@@ -50,10 +50,20 @@ internal sealed class HskFullGameplay
     internal Pawn Operator { get; }
     internal Pawn Opener { get; }
     internal Pawn Salvager { get; }
+    internal Pawn[] Formation { get; }
+    internal Building MeleeTarget { get; }
+    private readonly int targetHitPoints;
+    private readonly ThingComp rifleAmmo;
+    internal bool RifleReloadOrdered;
+    internal bool MeleeAttackOrdered;
+    internal HskGateFixture Gate { get; }
+    internal ThingWithComps Rifle { get; }
+    internal ThingWithComps Knife { get; }
+    internal ThingWithComps Platform { get; }
     internal HskHaulScenario Haul { get; }
 
     internal HskFullGameplay(Map map, Building turret, Building wreck, Building_Casket crate, Thing meal,
-        Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager)
+        Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager, Pawn[] formation, HskGateFixture gate, Building meleeTarget)
     {
         this.map = map;
         this.meal = meal;
@@ -67,6 +77,10 @@ internal sealed class HskFullGameplay
         Operator = operatorPawn;
         Opener = opener;
         Salvager = salvager;
+        Formation = formation;
+        Gate = gate;
+        MeleeTarget = meleeTarget;
+        targetHitPoints = meleeTarget?.HitPoints ?? 0;
         Haul = HskHaulScenario.For(map, hauler, item, storage);
         previousMeals = map.listerThings.ThingsOfDef(meal.def).Select(thing => thing.thingIDNumber).ToHashSet();
 
@@ -88,6 +102,26 @@ internal sealed class HskFullGameplay
         var inventoryType = type.Assembly.GetType("CombatExtended.CompInventory");
         var inventory = Operator.AllComps.Find(inventoryType.IsInstanceOfType);
         AccessTools.Method(inventoryType, "UpdateInventory", Type.EmptyTypes)?.Invoke(inventory, null);
+        ThingWithComps MakeWeapon(ThingDef def) => (ThingWithComps)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+        Rifle = MakeWeapon(DefDatabase<ThingDef>.GetNamed("Gun_AssaultRifle"));
+        formation[0].equipment.AddEquipment(Rifle);
+        rifleAmmo = Rifle.AllComps.Single(comp => comp.GetType() == ammoClass);
+        AccessTools.Method(ammoClass, "ResetAmmoCount").Invoke(rifleAmmo, new object[] { null });
+        Knife = MakeWeapon(DefDatabase<ThingDef>.GetNamed("MeleeWeapon_Knife"));
+        formation[1].skills.GetSkill(SkillDefOf.Melee).Level = 18;
+        if (!formation[1].inventory.innerContainer.TryAdd(Knife))
+            throw new InvalidOperationException("Could not stock the melee test weapon.");
+        var platformType = type.Assembly.GetType("CombatExtended.WeaponPlatformDef", true);
+        var links = AccessTools.Field(platformType, "attachmentLinks");
+        var platformDef = DefDatabase<ThingDef>.AllDefsListForReading.Where(platformType.IsInstanceOfType)
+            .Where(def => links.GetValue(def) is System.Collections.IList { Count: > 0 })
+            .OrderBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
+        if (platformDef != null)
+        {
+            Platform = MakeWeapon(platformDef);
+            if (!formation[0].inventory.innerContainer.TryAdd(Platform))
+                throw new InvalidOperationException("Could not stock the attachment test weapon.");
+        }
     }
 
     private int Rounds => (int)magazine.GetValue(ammo);
@@ -100,6 +134,8 @@ internal sealed class HskFullGameplay
             hauler.thingIDNumber, Operator.thingIDNumber, Opener.thingIDNumber, Salvager.thingIDNumber,
             Turret.thingIDNumber, Wreck.thingIDNumber, Crate.thingIDNumber, meal.thingIDNumber, haulItem.thingIDNumber,
         };
+        if (MeleeTarget != null) ids.Add(MeleeTarget.thingIDNumber);
+        ids.UnionWith(Formation.Select(pawn => pawn.thingIDNumber));
         foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
             .OrderBy(thing => thing.thingIDNumber).ToArray())
             thing.Destroy(DestroyMode.Vanish);
@@ -125,6 +161,21 @@ internal sealed class HskFullGameplay
 
     internal bool Advance(int actor, bool timedOut, Action<string, string, string> report)
     {
+        if (!RifleReloadOrdered)
+            Report("ce-rifle-magazine-refilled", "SKIP", "reload-order-unconfirmed", report);
+        else if (!reported.Contains("ce-rifle-magazine-refilled"))
+        {
+            int loaded = (int)magazine.GetValue(rifleAmmo);
+            if (loaded > 0 && loaded == (int)AccessTools.Property(rifleAmmo.GetType(), "MagSize").GetValue(rifleAmmo))
+                Report("ce-rifle-magazine-refilled", "PASS", $"rifle={Rifle.thingIDNumber}|rounds={loaded}|tick={map.AsyncTime().mapTicks}|rng={map.AsyncTime().randState:X16}", report);
+        }
+        if (!MeleeAttackOrdered)
+            Report("ce-melee-impact", "SKIP", "melee-order-unconfirmed", report);
+        else if (!reported.Contains("ce-melee-impact") && Formation[1].equipment.Primary == Knife &&
+            Formation[1].Position.AdjacentTo8WayOrInside(MeleeTarget.PositionHeld) &&
+            MeleeTarget.HitPoints < targetHitPoints && Formation[1].CurJob?.targetA.Thing == MeleeTarget)
+            Report("ce-melee-impact", "PASS", $"knife={Knife.thingIDNumber}|target={MeleeTarget.thingIDNumber}|hp={MeleeTarget.HitPoints}|tick={map.AsyncTime().mapTicks}|rng={map.AsyncTime().randState:X16}", report);
+
         if (!Crate.HasAnyContents && meal.Spawned && meal.Map == map)
             Report("container-open-loot", "PASS", LootEvidence(new[] { meal }), report);
 
