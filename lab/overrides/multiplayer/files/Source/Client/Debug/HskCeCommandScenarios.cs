@@ -255,6 +255,75 @@ internal static partial class HskCommandScenarios
             return new Prepared(steps, pawn.thingIDNumber);
         }
 
+        private Prepared PreparePersonalLoadouts()
+        {
+            var manager = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
+            if (manager == null) return Prepared.Skip("extended-loadout-unavailable");
+            var register = (IDictionary)AccessTools.Field(manager, "assignedLoadoutsMulti").GetValue(null);
+            var owners = fixtures.Formation.Take(2).ToArray();
+            var dialog = Ce("Dialog_ManageLoadouts");
+            var weapon = fixtures.Rifle.def;
+            var generic = ((IEnumerable)AccessTools.Property(typeof(DefDatabase<>).MakeGenericType(Ce("LoadoutGenericDef")),
+                "AllDefsListForReading").GetValue(null)).Cast<Def>().OrderBy(d => d.defName, StringComparer.Ordinal).First();
+            object Personal(int i) => Property(register[owners[i]], "PersonalLoadout");
+            string Slots(object slots) => string.Join(",", ((IList)slots).Cast<object>().Select(s =>
+                $"{((Def)Field(s, "_def")).defName}*{Property(s, "count")}"));
+            string State() => string.Join("|", owners.Select((pawn, i) =>
+                $"{pawn.thingIDNumber}:{Slots(Property(Personal(i), "OwnSlots"))}/{Slots(Property(register[pawn], "Slots"))}"));
+            string Expected(string a, string b) =>
+                $"{owners[0].thingIDNumber}:{a}/{a}|{owners[1].thingIDNumber}:{b}/{b}";
+            if (State() != Expected("", "")) throw new InvalidOperationException("Expected two empty fixture loadouts.");
+            var steps = new Queue<Step>();
+            void Edit(int player, int owner, string name, object[] tail, string first, string second) =>
+                steps.Enqueue(InvokeStep(player, null, Command(dialog, name),
+                    () => new[] { Personal(owner) }.Concat(tail).ToArray(), State, Expected(first, second)));
+            string rifle = weapon.defName + "*2";
+            int defaultCount = Math.Max(1, (int)Field(generic, "defaultCount"));
+            int editedCount = defaultCount == 3 ? 4 : 3;
+            string slot = generic.defName + "*" + defaultCount;
+            string edited = generic.defName + "*" + editedCount;
+            Edit(1, 0, "AddLoadoutSlotSpecific", new object[] { weapon, 2 }, rifle, "");
+            Edit(0, 1, "AddLoadoutSlotGeneric", new object[] { generic }, rifle, slot);
+            Edit(1, 1, "SetSlotCount", new object[] { 0, editedCount }, rifle, edited);
+            Edit(0, 0, "RemoveSlot", new object[] { 0 }, "", edited);
+            Edit(1, 1, "RemoveSlot", new object[] { 0 }, "", "");
+            return new Prepared(steps, owners[0].thingIDNumber);
+        }
+
+        private Prepared PrepareLoadoutColumns()
+        {
+            var extended = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
+            if (extended == null) return Prepared.Skip("extended-loadout-unavailable");
+            var assignments = (IDictionary)AccessTools.Field(extended, "assignedLoadoutsMulti").GetValue(null);
+            var pawns = fixtures.Formation.Take(2).ToArray();
+            IList Columns(int owner) => (IList)Property(assignments[pawns[owner]], "Loadouts");
+            int column = Columns(0).Count - 1;
+            if (column < 0) throw new InvalidOperationException("Fixture has no loadout columns.");
+            var previous = Columns(0)[column];
+            var dialog = Ce("Dialog_ManageLoadouts");
+            var manager = Ce("LoadoutManager");
+            string label = $"HSK column test {pawns[0].thingIDNumber}";
+            object TestList() => ((IList)AccessTools.Property(manager, "Loadouts").GetValue(null)).Cast<object>()
+                .SingleOrDefault(list => (string)Field(list, "label") == label);
+            string Name(object list) => (string)Field(list, "label") + "#" + Field(list, "uniqueID");
+            string ColumnsState(bool expectedChange) => string.Join("|", pawns.Select((pawn, owner) =>
+                pawn.thingIDNumber + ":" + string.Join(",", Columns(owner).Cast<object>().Select((list, i) =>
+                    owner == 0 && i == column && expectedChange || ReferenceEquals(list, TestList()) ? "test" : Name(list)))));
+            if (TestList() != null) throw new InvalidOperationException("Column fixture name already exists.");
+            string original = ColumnsState(false), changed = ColumnsState(true);
+            var steps = new Queue<Step>();
+            steps.Enqueue(InvokeStep(1, null, Command(dialog, "AddLoadoutExpose"),
+                () => new[] { Activator.CreateInstance(Ce("Loadout"), label) }, () => TestList() == null ? "absent" : "present", "present"));
+            var set = Command(extended, "SetLoadout");
+            steps.Enqueue(InvokeStep(1, null, set, () => new[] { pawns[0], TestList(), column },
+                () => ColumnsState(false), changed));
+            steps.Enqueue(InvokeStep(0, null, set, () => new[] { pawns[0], previous, column },
+                () => ColumnsState(false), original));
+            steps.Enqueue(InvokeStep(0, null, Command(dialog, "RemoveLoadout"), () => new[] { TestList() },
+                () => TestList() == null ? ColumnsState(false) : "still-present", original));
+            return new Prepared(steps, pawns[0].thingIDNumber);
+        }
+
         private Prepared PrepareWeaponAttachments()
         {
             var platform = fixtures.Platform;

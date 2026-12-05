@@ -2,6 +2,18 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Milestone 3: ArchitectSense building order regressions
+
+The full suite now exercises both build definitions observed in the rejected commands. The client submits a single-cell designation through the actual ArchitectSense menu item. Both peers observe the normalized build command on the target cell and check the resulting blueprint. The host cancels it through the regular cell designator. The human sleeping spot uses an east-facing footprint to exercise rotation.
+
+Remaining in the two recent regression batches: 0 of 4 scenarios left to implement; all 4 await an in-game pass on both peers in both the initial and rejoin phases (2 Extended Loadout and 2 ArchitectSense cases). There are 29 named queued command scenarios in the full runner, excluding its live and smoke checks. The build passed 239 offline Multiplayer tests and was deployed to Quicktest. Preflight found 0 errors and 41 review items. Next milestone 3 implementation gap: exercise the chance-based drug decision from the actual hauling job entry point; the current smoke test directly queries the pawn. Project-wide remaining action coverage still requires matching passing cases to the runtime inventory.
+
+## Milestone 3: Extended Loadout command regressions
+
+The default full in-game suite now runs `ce-personal-loadout-owners` (five replay steps) and `ce-extended-loadout-columns` (four replay steps) in its initial and rejoin phases. The scenarios invoke the registered handlers used by the loadout controls. Both peers check the resulting state of two fixture pawns. These tests exercise command replay and ownership; opening and rendering the assignment dialog is a separate coverage gap.
+
+The Multiplayer build passed all 239 offline Multiplayer tests and was deployed to Quicktest. Preflight found zero errors and 41 review items across 148 active packages and 209 DLLs. The next verification is a fresh two-peer `--test-all` report showing both named cases passing in both phases. The ArchitectSense building order remains a priority for milestone 3.
+
 ## Offline audit of command replay and visual inputs
 
 Quicktest's 209 DLLs across 148 active packages produced six designator reconstruction candidates, eleven CE loadout command/owner pairs and eighteen visual-input paths to shared writes. The report identifies ArchitectSense category items, the CE personal loadout getter (with the command and worker logged by both peers), and the path from a shooting verb's draw position through both casing helpers to FilthMaker. These are static signatures that remain visible when a compatibility patch intercepts them at runtime.

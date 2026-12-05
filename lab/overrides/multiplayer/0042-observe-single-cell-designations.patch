@@ -1,0 +1,12 @@
+diff --git a/Source/Client/AsyncTime/AsyncTimeComp.cs b/Source/Client/AsyncTime/AsyncTimeComp.cs
+index e6bba5a..887016e 100644
+--- a/Source/Client/AsyncTime/AsyncTimeComp.cs
++++ b/Source/Client/AsyncTime/AsyncTimeComp.cs
+@@ -402,6 +402,7 @@ namespace Multiplayer.Client
+ 
+                     designator.DesignateSingleCell(cell);
+                     designator.Finalize(true);
++                    HskCommandScenarios.ObserveCell(designator, cell);
+                 }
+                 else if (mode == DesignatorMode.MultiCell)
+                 {

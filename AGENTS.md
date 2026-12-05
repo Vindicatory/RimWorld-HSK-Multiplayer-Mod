@@ -1,5 +1,7 @@
 # RimWorld HSK Multiplayer Lab
 
+- After each milestone step, report the remaining work with a named denominator. Count implemented scenarios separately from scenarios verified on both peers, and identify the next item. Keep the latest counts in PROGRESS.md.
+
 - Add an automated regression test with every fix. See [Run and add regression tests](README.md#run-and-add-regression-tests) for test locations and commands.
 - Store new Multiplayer source and test files under `overrides/multiplayer/files/`. Generate patches for edits to existing upstream files with `lab/Lab.cmd ExportPatch`.
 - Keep Markdown and code comments in English.

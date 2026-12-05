@@ -72,6 +72,10 @@ internal static partial class HskCommandScenarios
                 run.PrepareOrderedJob(run.fixtures.MeleeTarget, run.fixtures.Formation[1], JobDefOf.AttackMelee)),
             ("ce-weapon-attachments", run => run.PrepareWeaponAttachments()),
             ("ce-loadout-edits", run => run.PrepareLoadout()),
+            ("ce-personal-loadout-owners", run => run.PreparePersonalLoadouts()),
+            ("ce-extended-loadout-columns", run => run.PrepareLoadoutColumns()),
+            ("architect-sleeping-spot", run => run.PrepareCategoryOrder("SleepingSpot", Rot4.East)),
+            ("architect-animal-sleeping-spot", run => run.PrepareCategoryOrder("AnimalSleepingSpot", Rot4.North)),
             ("ce-assign-command", run => run.PrepareOrderedJob(run.fixtures.Turret, run.fixtures.Operator, JobDefOf.ManTurret)),
             ("container-open-command", run => run.PrepareOrderedJob(run.fixtures.Crate, run.fixtures.Opener, JobDefOf.Open)),
             ("wreck-salvage-designation", run => run.PrepareSalvageDesignation()),
@@ -200,7 +204,8 @@ internal static partial class HskCommandScenarios
         public void Observe(ScheduledCommand command, MemberInfo entry, object target)
         {
             if (active != null && active.Entry.Equals(entry))
-                probe.Observe(command.playerId, command.ticks, ReferenceEquals(active.Target, target));
+                probe.Observe(command.playerId, command.ticks, active.Target is IntVec3 cell
+                    ? target is IntVec3 actual && cell == actual : ReferenceEquals(active.Target, target));
             fixtures?.Observe(command, entry, target);
         }
 
@@ -380,6 +385,46 @@ internal static partial class HskCommandScenarios
             }), thing.thingIDNumber);
         }
 
+        private Prepared PrepareCategoryOrder(string defName, Rot4 rotation)
+        {
+            if (players.Any(player => Multiplayer.GameComp.playerData.GetValueOrDefault(player)?.godMode == true))
+                return Prepared.Skip("disable-god-mode-on-both-peers");
+            var def = DefDatabase<ThingDef>.GetNamed(defName);
+            var category = AccessTools.TypeByName("ArchitectSense.Designator_SubCategory");
+            if (category == null) return Prepared.Skip("architectsense-unavailable");
+            var items = AccessTools.Field(category, "SubDesignators");
+            var build = DefDatabase<DesignationCategoryDef>.AllDefs.SelectMany(c => c.AllResolvedDesignators)
+                .Where(category.IsInstanceOfType).SelectMany(c => ((IEnumerable)items.GetValue(c)).Cast<Designator_Build>())
+                .First(d => d.PlacingDef == def && d.GetType().FullName == "ArchitectSense.Designator_SubCategoryItem");
+            var cancel = new Designator_Cancel();
+            bool CanPlace(IntVec3 c) => GenAdj.OccupiedRect(c, rotation, def.Size).All(p => p.InBounds(map)
+                && !p.Fogged(map) && !p.GetThingList(map).Any() && !cancel.CanDesignateCell(p).Accepted)
+                && GenConstruct.CanPlaceBlueprintAt(def, c, rotation, map).Accepted;
+            var cell = GenRadial.RadialCellsAround(fixtures.Wreck.Position, 24f, false)
+                .FirstOrFallback(CanPlace, IntVec3.Invalid);
+            if (!cell.IsValid) return Prepared.Skip("no-empty-build-site");
+            Blueprint_Build[] Plans() => cell.GetThingList(map).OfType<Blueprint_Build>().ToArray();
+            string State() => string.Join(",", Plans().Select(b =>
+                $"{b.def.entityDefToBuild.defName}/{b.Rotation.AsInt}/{b.stuffToUse?.defName ?? "-"}"));
+            void Place()
+            {
+                var previous = build.placingRot;
+                try
+                {
+                    build.placingRot = rotation;
+                    if (build.CanDesignateCell(cell).Accepted) build.DesignateSingleCell(cell);
+                }
+                finally { build.placingRot = previous; }
+            }
+            return new Prepared(new Queue<Step>(new[]
+            {
+                new Step(players[1], cell, typeof(Designator_Build), () => Place, State,
+                    $"{defName}/{rotation.AsInt}/-", () => $"blueprint={Plans().Single().thingIDNumber}@{cell}"),
+                new Step(players[0], cell, typeof(Designator_Cancel), () => cancel.CanDesignateCell(cell).Accepted
+                    ? () => cancel.DesignateSingleCell(cell) : null, State, ""),
+            }), fixtures.Wreck.thingIDNumber);
+        }
+
         private Prepared PrepareWreck()
         {
             if (players.Any(player => Multiplayer.GameComp.playerData.GetValueOrDefault(player)?.godMode == true))
@@ -432,6 +477,12 @@ internal static partial class HskCommandScenarios
     {
         if (replaying is { type: CommandType.Designator } command)
             current?.Observe(command, designator.GetType(), target);
+    }
+
+    internal static void ObserveCell(Designator designator, IntVec3 cell)
+    {
+        if (replaying is { type: CommandType.Designator } command)
+            current?.Observe(command, designator.GetType(), cell);
     }
 
     [HarmonyPatch]

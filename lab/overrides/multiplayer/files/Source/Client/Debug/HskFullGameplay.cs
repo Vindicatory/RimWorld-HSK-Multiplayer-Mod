@@ -78,6 +78,14 @@ internal sealed class HskFullGameplay
         Opener = opener;
         Salvager = salvager;
         Formation = formation;
+        // GetLoadout creates the pawn-owned list. Initialize it during synchronized fixture setup.
+        var extended = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
+        if (extended != null)
+        {
+            var get = AccessTools.DeclaredMethod(extended, "GetLoadout", new[] { typeof(Pawn), typeof(bool) });
+            foreach (var member in formation)
+                get.Invoke(null, new object[] { member, false });
+        }
         Gate = gate;
         MeleeTarget = meleeTarget;
         targetHitPoints = meleeTarget?.HitPoints ?? 0;
