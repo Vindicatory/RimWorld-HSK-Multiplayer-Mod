@@ -106,6 +106,7 @@ namespace Verse
 
     internal sealed class Pawn : ThingWithComps
     {
+        public object? mindState = new();
         public bool Hostile { get; init; }
         public readonly Verse.AI.Pawn_JobTracker jobs = new();
         public readonly Pawn_InventoryTracker inventory = new();

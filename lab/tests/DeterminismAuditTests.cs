@@ -12,6 +12,15 @@ public class DeterminismAuditTests
     public void ScanFixture() => findings = AssemblyAudit.ScanDeterminism(typeof(AuditFixtures.CacheFixture).Assembly.Location);
 
     [Test]
+    public void FlagsUnparseableLordToilValuesAndAcceptsEncodedReferences()
+    {
+        var rows = findings.Where(row => row.Method.EndsWith("RaidCheckpoint.ExposeData") &&
+            row.Category == "Checkpoint serialization").ToArray();
+        Assert.That(rows.Length, Is.EqualTo(1));
+        Assert.That(rows[0].Evidence, Does.Contain("broken"));
+    }
+
+    [Test]
     public void FindsABranchReadingALocalCacheWithoutAnyRandomCalls()
     {
         var finding = findings.Single(row => row.Method.EndsWith("CacheFixture.ForbiddenPrefix", StringComparison.Ordinal));

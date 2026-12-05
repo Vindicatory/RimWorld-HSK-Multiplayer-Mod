@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 871f80e..ef7f97b 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -75,6 +75,7 @@
+       <Compile Include="../Client/Patches/HskFireCheckpoint.cs" Link="HskFireCheckpoint.cs" />
+       <Compile Include="../Client/Patches/SkyRaidToilReference.cs" Link="SkyRaidToilReference.cs" />
+       <Compile Include="../Client/Desyncs/ThingIdTrace.cs" Link="ThingIdTrace.cs" />
++      <Compile Include="../Client/Patches/HskCeExplosionCheckpoint.cs" Link="HskCeExplosionCheckpoint.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

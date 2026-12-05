@@ -1,0 +1,43 @@
+diff --git a/Source/Client/Desyncs/StackTraceLogItem.cs b/Source/Client/Desyncs/StackTraceLogItem.cs
+index a9159e6..18c901b 100644
+--- a/Source/Client/Desyncs/StackTraceLogItem.cs
++++ b/Source/Client/Desyncs/StackTraceLogItem.cs
+@@ -41,10 +41,11 @@ namespace Multiplayer.Client
+         public ulong rngState;
+         public ThingDef thingDef;
+         public int thingId;
++        public int nextThingId;
+         public string factionName;
+         public string moreInfo;
+ 
+-        public override string AdditionalInfo => $"{ticksGame} {thingDef}{thingId} {factionName} {depth} {rngState} {moreInfo}";
++        public override string AdditionalInfo => $"{ticksGame} {thingDef}{thingId} {factionName} {depth} {rngState} nextThing={nextThingId} {moreInfo}";
+ 
+         private static Dictionary<long, string> methodNameCache = new();
+ 
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index fcd740e..19d440b 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -233,6 +233,9 @@ namespace Multiplayer.Client
+             }
+ 
+             var hash = Gen.HashCombineInt(hashIn, depth, (int)(item.rngState >> 32), (int)item.rngState);
++            int nextThingId = Find.UniqueIDsManager.nextThingID;
++            hash = ThingIdTrace.Hash(hash, item.thingId, nextThingId);
++            item.nextThingId = nextThingId;
+             item.hash = hash;
+ 
+             OpinionInBuilding.desyncStackTraces.Add(item);
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 31c5cd5..871f80e 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -74,6 +74,7 @@
+       <Compile Include="../Client/Debug/HskBattleEligibility.cs" Link="HskBattleEligibility.cs" />
+       <Compile Include="../Client/Patches/HskFireCheckpoint.cs" Link="HskFireCheckpoint.cs" />
+       <Compile Include="../Client/Patches/SkyRaidToilReference.cs" Link="SkyRaidToilReference.cs" />
++      <Compile Include="../Client/Desyncs/ThingIdTrace.cs" Link="ThingIdTrace.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

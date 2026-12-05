@@ -1,0 +1,13 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index c1ab978..31c5cd5 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -72,6 +72,8 @@
+       <Compile Include="../Client/Patches/HskSkyAiWarmup.cs" Link="HskSkyAiWarmup.cs" />
+       <Compile Include="../Client/Patches/HskEmptyMinifiedGraphics.cs" Link="HskEmptyMinifiedGraphics.cs" />
+       <Compile Include="../Client/Debug/HskBattleEligibility.cs" Link="HskBattleEligibility.cs" />
++      <Compile Include="../Client/Patches/HskFireCheckpoint.cs" Link="HskFireCheckpoint.cs" />
++      <Compile Include="../Client/Patches/SkyRaidToilReference.cs" Link="SkyRaidToilReference.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

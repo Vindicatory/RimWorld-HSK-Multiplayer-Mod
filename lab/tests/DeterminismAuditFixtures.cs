@@ -151,6 +151,7 @@ namespace Verse
 
     internal static class Scribe_Collections
     {
+        public static void Look<K,V>(ref Dictionary<K,V> entries, string label, int keyMode, int valueMode) where K : notnull { }
         public static void Look<T>(ref List<T> values, string label, params object[] options) { }
     }
 
@@ -183,5 +184,25 @@ namespace Multiplayer.API
     internal static class MP
     {
         public static void RegisterSyncMethod(Type? type, string name) { }
+    }
+}
+
+namespace Verse.AI.Group
+{
+    internal sealed class LordToil { }
+}
+
+namespace AuditFixtures
+{
+    internal sealed class RaidCheckpoint
+    {
+        private Dictionary<Verse.Pawn, Verse.AI.Group.LordToil> broken = new();
+        private Dictionary<Verse.Pawn, string> encoded = new();
+
+        public void ExposeData()
+        {
+            Verse.Scribe_Collections.Look(ref broken, "broken", 3, 1);
+            Verse.Scribe_Collections.Look(ref encoded, "encoded", 3, 1);
+        }
     }
 }

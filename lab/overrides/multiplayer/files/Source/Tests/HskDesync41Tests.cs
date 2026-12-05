@@ -152,6 +152,17 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void WarmupSkipsAnIncompleteTargetBeforeUpdatingItsCooldown()
+        {
+            var victim = new Pawn { mindState = null };
+            Stance_Warmup? stance = new() { focusTarg = victim };
+            var target = new SkyMind.Patch_Stance_Warmup_StanceTick.Target();
+            SkyMind.Patch_Stance_Warmup_StanceTick.Postfix(ref stance, target, 300, 4);
+            Assert.That(target.Reactions, Is.Zero);
+            Assert.That(target.LastHarmTick, Is.Zero);
+        }
+
+        [Test]
         public void JobTraceRetainsTheAffectedPawnAndThePeerThatKeepsItsToil()
         {
             var trace = new HskJobTraceBuffer();
@@ -265,7 +276,7 @@ namespace Verse
 {
     internal sealed class CreepJoinerFormKindDef : PawnKindDef { }
     internal sealed class Verb { }
-    internal class Stance_Busy { public Verb? verb = new(); }
+    internal class Stance_Busy { public Verb? verb = new(); public LocalTargetInfo focusTarg; }
     internal sealed class Stance_Warmup : Stance_Busy { }
 }
 

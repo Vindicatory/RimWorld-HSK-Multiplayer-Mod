@@ -2,6 +2,18 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Combat and rejoin, archives 48 and 49
+
+Quicktest run `12963-14067-11428` was an ordinary two-peer run. In archive 48 the first visible mismatch in the available context is trace 1618 at sync tick 16154. The blood smear had ID 30863 on the host and 30864 on the client with identical RNG state and stack hash. At trace 1626 the client processed Fire30862 while the host advanced to gas diffusion. An ID-dependent tick schedule can amplify this difference. The originating allocation is unknown. In archive 49 at tick 16925 the host ended Human28157's job and allocated another job ID while the client advanced to the health tick. Its failing toil condition is unknown. Detailed trace hashes now include the shared thing-ID counter and persistent thing ID. Job-end and stance events have a separate bounded history so a busy battle cannot displace them with ordinary tick samples.
+
+Both peers failed to parse SkyAI's saved AssaultColony graph nodes. The installed SkyAI binary writes LordToil objects using LookMode.Value. The override saves the owning lord ID and graph index, resolves references after graph reconstruction, and recovers an old display name when it uniquely identifies a node in the pawn's graph. Missing squad references are removed after cross-reference resolution. SkyAI warmup reactions now require a target pawn's mind and job trackers. The determinism audit flags the invalid dictionary value mode. Of seven mod DLLs containing both LordToil and Scribe_Collections metadata, only SkyAI matched.
+
+Host logs recorded 164 disabled-region warnings. Fire respawn recomputed its spread timer through CE's room-dependent interval and random initialization. Multiplayer checkpoints now retain the spread and smoke timers and skip the spread roll on respawn. Old checkpoints default both counters to zero. Both peers also registered the same damagedThings reference list twice for ExplosionCE32453. The CE override now defers four inherited fields to the base explosion serializer and saves CE height and merge flags.
+
+During both rejoin checkpoints pawn 28251 retained its story tracker, faction, tab definitions including Character, and normal option color. No inspector tab was open at either boundary. Actual rendered colors and restoration of an open Bio tab still need an in-game check. A relationship reference to missing pawn Human23267 was also logged. Its lifetime before the checkpoint remains unknown.
+
+Production build and 233 Multiplayer plus 72 lab regressions passed. Quicktest DLL SHA-256 is `36661FB090AC2B72E0C8E646F84A3125BA9C8662F0F0A925D497F71683895691`. Preflight checked 148 packages and 209 DLLs with zero errors and 41 review items. The next runtime check is a two-peer battle and rejoin with active fire, explosions, and a selected colonist's Bio tab open.
+
 ## Host inspector reload and desync 47
 
 Quicktest run `13708-14222-8690` completed the join. Archive 47 first shows different combat stances for Alien_Dova19815 at sync tick 15192. The client still had two warmup ticks left while the host had a mobile stance. At tick 15194 only the client entered CE's shot warmup completion and Degradation's jam check. The host queued a fresh rejoin checkpoint at tick 15521, after the divergence. The latest full-suite report belongs to an older run.

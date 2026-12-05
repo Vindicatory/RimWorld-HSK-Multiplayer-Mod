@@ -22,6 +22,7 @@ public static partial class AssemblyAudit
         foreach (var method in roots)
         {
             FindLocalCaches(method, findings);
+            FindLordToilValueSaves(method, findings);
             FindUnusedAllocations(method, findings);
         }
 
@@ -63,6 +64,25 @@ public static partial class AssemblyAudit
                 findings.Add(Finding("Local cache", method, instruction.Offset,
                     $"{storage} field {field.FullName} ({field.FieldType}) read on a path with a cache lookup or branch"));
             }
+        }
+    }
+
+    private static void FindLordToilValueSaves(Method method, List<DeterminismFinding> findings)
+    {
+        if (method.Key.Name != "ExposeData") return;
+        var body = method.Details!.Instructions;
+        for (int i = 0; i + 3 < body.Count; i++)
+        {
+            if (body[i].Code != OpCodes.Ldflda || body[i].Symbol is not FieldUse field ||
+                !field.FieldType.Contains("Dictionary", StringComparison.Ordinal) ||
+                !field.FieldType.EndsWith(",Verse.AI.Group.LordToil>", StringComparison.Ordinal) ||
+                body[i + 1].Code != OpCodes.Ldstr || body[i + 3].Code != OpCodes.Ldc_I4_1)
+                continue;
+            // The first call after the dictionary, label, modes and working lists consumes the arguments.
+            var call = body.Skip(i + 4).Take(12).FirstOrDefault(op => op.IsCall);
+            if (call.Symbol is Call { Type: "Verse.Scribe_Collections", Name: "Look" })
+                findings.Add(Finding("Checkpoint serialization", method, body[i].Offset,
+                    $"{field.FullName} saves a LordToil graph node with LookMode.Value"));
         }
     }
 

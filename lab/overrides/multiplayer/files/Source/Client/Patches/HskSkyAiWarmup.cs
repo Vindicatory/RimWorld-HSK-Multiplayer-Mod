@@ -18,7 +18,12 @@ internal static class HskSkyAiWarmup
     static bool Prepare() => usedFlag != null && TargetMethod() != null;
     static MethodBase TargetMethod() => stancePatch == null ? null : AccessTools.DeclaredMethod(stancePatch, "Postfix");
 
-    static bool Prefix(ref Stance_Warmup __0) => __0 != null;
+    static bool Prefix(ref Stance_Warmup __0)
+    {
+        if (__0 == null) return false;
+        var target = __0.focusTarg.Thing as Pawn;
+        return target == null || (target.mindState != null && target.jobs != null);
+    }
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
