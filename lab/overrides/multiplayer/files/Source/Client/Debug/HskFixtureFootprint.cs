@@ -27,3 +27,25 @@ internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepa
     internal static float ImpactRadius(int width, int height, float drawnWidth, float drawnHeight) =>
         2f * Math.Max(Math.Max(width, height), Math.Max(drawnWidth, drawnHeight));
 }
+
+internal sealed class HskFixtureLanding(int startedAt)
+{
+    internal const int RequiredColonists = 3;
+    internal const int QuietTicks = 120;
+    internal const int MaximumTicks = 3600;
+
+    internal enum State { Waiting, Ready, Timeout }
+
+    private int? quietSince;
+
+    internal State Observe(int tick, int colonists, int hazards)
+    {
+        if (colonists < RequiredColonists || hazards > 0)
+            quietSince = null;
+        else
+            quietSince ??= tick;
+        if (quietSince is { } since && tick - since >= QuietTicks)
+            return State.Ready;
+        return tick - startedAt >= MaximumTicks ? State.Timeout : State.Waiting;
+    }
+}

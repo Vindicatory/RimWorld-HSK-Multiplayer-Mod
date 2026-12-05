@@ -23,6 +23,11 @@ public class EquipmentSelectionTests
 
     private sealed record AmmoTarget(bool Spawned, int Count);
 
+    [TestCase(2, 1, 1)]
+    [TestCase(1, 2, 1)]
+    public void ReloadCountStaysWithinTheOrderedAndAvailableAmounts(int stackAfterDrop, int ordered, int expected) =>
+        Assert.That(HskEquipmentSelection.ReloadCount(stackAfterDrop, ordered), Is.EqualTo(expected));
+
     [Test]
     public void ReloadObservationAcceptsAmmoBeforeAndAfterQueueExtraction()
     {

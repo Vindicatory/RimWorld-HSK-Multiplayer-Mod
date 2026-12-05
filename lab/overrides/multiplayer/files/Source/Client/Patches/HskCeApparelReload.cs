@@ -15,7 +15,7 @@ internal static class HskCeApparelReload
     {
         if (pawn?.Map is not { } map || gear?.Wearer != pawn || selectedAmmo == null || selectedAmmo.def != gear.AmmoDef || !gear.NeedsReload(true))
             return null;
-        int count = Math.Min(selectedAmmo.stackCount, gear.MaxAmmoNeeded(true));
+        int count = HskEquipmentSelection.ReloadCount(selectedAmmo.stackCount, gear.MaxAmmoNeeded(true));
         if (count < gear.MinAmmoNeeded(true)) return null;
 
         var ammo = selectedAmmo;
@@ -24,7 +24,10 @@ internal static class HskCeApparelReload
             return null;
         if (ammo?.Spawned != true || ammo.Map != map) return null;
 
-        return JobGiver_Reload.MakeReloadJob(gear, new List<Thing> { ammo });
+        var job = JobGiver_Reload.MakeReloadJob(gear, new List<Thing> { ammo });
+        if (job != null)
+            job.count = HskEquipmentSelection.ReloadCount(job.count, count);
+        return job;
     }
 
     [HarmonyPatch]

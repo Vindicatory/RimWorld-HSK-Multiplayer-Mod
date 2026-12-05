@@ -50,6 +50,27 @@ namespace Multiplayer.Tests
             Assert.That(HskFixtureFootprint<int>.ImpactRadius(width, height, drawnWidth, drawnHeight), Is.EqualTo(radius));
 
         [Test]
+        public void LandingRequiresThreeSpawnedColonistsAndAQuietMapWindow()
+        {
+            var landing = new HskFixtureLanding(2);
+            Assert.That(landing.Observe(400, 2, 0), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(500, 3, 1), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(510, 3, 0), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(605, 3, 1), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(620, 3, 0), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(739, 3, 0), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(740, 3, 0), Is.EqualTo(HskFixtureLanding.State.Ready));
+        }
+
+        [Test]
+        public void LandingTimesOutIfTheThirdColonistNeverSpawns()
+        {
+            var landing = new HskFixtureLanding(25);
+            Assert.That(landing.Observe(3624, 2, 0), Is.EqualTo(HskFixtureLanding.State.Waiting));
+            Assert.That(landing.Observe(3625, 2, 0), Is.EqualTo(HskFixtureLanding.State.Timeout));
+        }
+
+        [Test]
         public void DifferentInsertionOrderProducesTheSameCandidatesAndLeavesTheSourceIntact()
         {
             var first = new List<int> { 48, 10, 29, 10 };

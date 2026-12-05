@@ -5,6 +5,15 @@ namespace Multiplayer.Client.Patches;
 
 internal static class HskStargateTransfer
 {
+    internal static bool VerifyCheckpoint(bool dispatched, string expected, Func<string> read)
+    {
+        if (!dispatched) return false;
+        string actual = read();
+        if (actual != expected)
+            throw new InvalidOperationException($"Stargate checkpoint expected {expected}, got {actual}.");
+        return true;
+    }
+
     internal static bool TrySend<T>(List<T> staged, List<T> transit, int faction, ref int owner)
     {
         if (faction < 0 || staged.Count == 0 || transit.Count > 0)

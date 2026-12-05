@@ -5,6 +5,13 @@ namespace Multiplayer.Tests
     public class HskUnstableModTests
     {
         [Test]
+        public void CheckpointOnlyRequiresCargoAfterAnObservedDispatch()
+        {
+            Assert.That(HskStargateTransfer.VerifyCheckpoint(false, "in-transit", () => throw new InvalidOperationException()), Is.False);
+            Assert.That(HskStargateTransfer.VerifyCheckpoint(true, "in-transit", () => "in-transit"), Is.True);
+            Assert.Throws<InvalidOperationException>(() => HskStargateTransfer.VerifyCheckpoint(true, "in-transit", () => "empty"));
+        }
+        [Test]
         public void ResolvesTheActualInstanceControlsInsteadOfUsingTheLegacyApiVersionGate()
         {
             var assembly = typeof(DefensivePositions.TestManager).Assembly;

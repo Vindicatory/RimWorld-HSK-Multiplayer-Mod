@@ -8,6 +8,7 @@ using Multiplayer.API;
 using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Patches;
 using Multiplayer.Common;
+using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -39,8 +40,14 @@ internal static partial class HskFullQuicktest
     private static float lastActivity = -1;
     private static string status = "Waiting for host and client";
     private static int total;
+    private static HskFixtureLanding landing;
+    private static float landingStarted;
+    private static TimeSpeed? pendingLandingSpeed;
+    private static int landingSampleTick = -1;
+    private static int landingRecoveries;
+    private static HskFixtureLanding.State landingState;
 
-    private static string PhaseName => phase == 0 ? "initial" : "rejoin";
+    private static string PhaseName => phase <= 0 ? "initial" : "rejoin";
     internal static bool Active => token != null && !finished;
     internal static bool ProbeHostInspector => Active && phase == 0 && phaseDone && Multiplayer.LocalServer != null;
     internal static string UiCheckMarker => $"HSK_UI_CHECK {token}";
@@ -77,19 +84,86 @@ internal static partial class HskFullQuicktest
         if (Multiplayer.LocalServer == null && !recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
             RequestRejoin();
 
+        if (attempt == -1 && TwoPlayersReady)
+            status = "Waiting for the starting colonists to land";
+
         if (Multiplayer.LocalServer != null && !requested && Multiplayer.ShouldSync && TwoPlayersReady)
         {
-            if (attempt == -1 && SelectTestMap())
-            {
-                requested = true;
-                StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>());
-            }
-            else if (readyRejoin is { } request && SelectTestMap())
+            if (readyRejoin is { } request && SelectTestMap())
             {
                 readyRejoin = null;
                 ContinueAfterRejoin(request);
             }
+            else if (attempt == -1 && SelectTestMap())
+                WaitForLanding(TestMap);
         }
+    }
+
+    private static (int Colonists, int Hazards) LandingSnapshot(Map map) =>
+        (map.mapPawns.FreeColonistsSpawned.Count,
+            HskCommandFixtures.CoreSkyfallers(map).Count() + map.listerThings.ThingsOfDef(ThingDefOf.Explosion).Count);
+
+    private static void WaitForLanding(Map map)
+    {
+        var mapTime = map.AsyncTime();
+        int tick = mapTime.mapTicks;
+        if (landing == null)
+        {
+            landing = new HskFixtureLanding(tick);
+            landingStarted = Time.realtimeSinceStartup;
+            homeMapId = map.uniqueID;
+        }
+        if (landingSampleTick < 0 || tick - landingSampleTick >= 10)
+        {
+            var (colonists, hazards) = LandingSnapshot(map);
+            landingSampleTick = tick;
+            landingState = landing.Observe(tick, colonists, hazards);
+        }
+
+        ITickable clock = Multiplayer.GameComp.asyncTime ? mapTime : Multiplayer.AsyncWorldTime;
+        if (pendingLandingSpeed == clock.DesiredTimeSpeed)
+            pendingLandingSpeed = null;
+        void SetSpeed(TimeSpeed speed)
+        {
+            if (Multiplayer.GameComp.IsLowestWins || clock.DesiredTimeSpeed == speed || pendingLandingSpeed == speed)
+                return;
+            pendingLandingSpeed = speed;
+            MpTimeControls.SendTimeChange(clock, speed);
+        }
+
+        if (landingState == HskFixtureLanding.State.Timeout || Time.realtimeSinceStartup - landingStarted >= 90f)
+        {
+            SetSpeed(TimeSpeed.Paused);
+            requested = true;
+            StopForLandingTimeout(token);
+        }
+        else if (landingState == HskFixtureLanding.State.Ready)
+        {
+            if (clock.DesiredTimeSpeed != TimeSpeed.Paused)
+                SetSpeed(TimeSpeed.Paused);
+            else
+            {
+                requested = true;
+                StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>());
+            }
+        }
+        else if (clock.DesiredTimeSpeed == TimeSpeed.Paused)
+            SetSpeed(TimeSpeed.Fast);
+    }
+
+    [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
+    private static void StopForLandingTimeout(string launchToken)
+    {
+        if (!Multiplayer.ExecutingCmds || !Active || launchToken != token || attempt != -1 || Multiplayer.MapContext is not { } map)
+            return;
+        LogLanding(map, "timeout");
+        Finish("landing-timeout");
+    }
+
+    private static void LogLanding(Map map, string result)
+    {
+        var (colonists, hazards) = LandingSnapshot(map);
+        Log.Message($"HSK_FULL {token} fixture-landing {result} map-tick={map.AsyncTime().mapTicks} colonists={colonists}/{HskFixtureLanding.RequiredColonists} hazards={hazards}");
     }
 
     internal static bool TwoPlayersReady => Multiplayer.session?.players.Count(
@@ -127,8 +201,8 @@ internal static partial class HskFullQuicktest
 
     internal static void OnDesync(string scenario)
     {
-        if (!Active || phase < 0 || Multiplayer.LocalServer != null) return;
-        interrupted = scenario;
+        if (!Active || Multiplayer.LocalServer != null) return;
+        interrupted = phase < 0 ? HskQuicktestRejoinRequest.LandingDesync : scenario;
         rejoinInFlight = false;
         recovering = true;
         phaseDone = false;
@@ -136,7 +210,7 @@ internal static partial class HskFullQuicktest
         status = "Saving desync diagnostics";
         previousArchives = DesyncArchives().ToHashSet();
         Touch();
-        Log.Warning($"HSK_FULL {token} desync {PhaseName} {attempt} {scenario}");
+        Log.Warning($"HSK_FULL {token} desync {PhaseName} {attempt} {interrupted}");
     }
 
     private static void RequestRejoin()
@@ -235,13 +309,18 @@ internal static partial class HskFullQuicktest
 
     private static void ReadPeerRejoin()
     {
-        if (!Active || attempt < 0 || Multiplayer.LocalServer == null || requested) return;
+        if (!Active || Multiplayer.LocalServer == null || requested && attempt >= 0) return;
         try
         {
             if (!File.Exists(RejoinRequestFile) ||
                 !HskQuicktestRejoinRequest.TryDecode(File.ReadAllText(RejoinRequestFile), attempt, out var request))
                 return;
             readyRejoin = request;
+            if (attempt == -1)
+            {
+                requested = false;
+                File.Delete(RejoinRequestFile);
+            }
             Log.Message($"HSK_FULL {token} world-ready {PhaseName} {attempt}");
             Touch();
         }
@@ -253,6 +332,21 @@ internal static partial class HskFullQuicktest
 
     private static void ContinueAfterRejoin(HskQuicktestRejoinRequest request)
     {
+        if (attempt == -1)
+        {
+            failed = true;
+            if (++landingRecoveries >= 2)
+            {
+                requested = true;
+                Abort(token);
+                return;
+            }
+            landing = null;
+            landingSampleTick = -1;
+            pendingLandingSpeed = null;
+            Log.Message($"HSK_FULL {token} fixture-landing resumed-after-reconnect");
+            return;
+        }
         string failedCase = request.FailedCase;
         int nextPhase = phase;
         string[] keep;
@@ -299,6 +393,20 @@ internal static partial class HskFullQuicktest
             nextPhase < phase || nextPhase > 1 || Multiplayer.MapContext is not { } map || TickPatch.Simulating)
             return;
 
+        if (nextPhase == 0 && nextAttempt == 0)
+        {
+            var (colonists, hazards) = LandingSnapshot(map);
+            if (colonists < HskFixtureLanding.RequiredColonists || hazards != 0)
+            {
+                requested = false;
+                landingSampleTick = map.AsyncTime().mapTicks;
+                if (landing != null)
+                    landingState = landing.Observe(landingSampleTick, colonists, hazards);
+                LogLanding(map, "resumed");
+                return;
+            }
+        }
+
         HskDesyncSmoke.Suspend();
         bool isRecovery = nextPhase == phase;
         if (!isRecovery) covered.Clear();
@@ -324,6 +432,8 @@ internal static partial class HskFullQuicktest
         status = "Preparing fixtures";
         Touch();
         Log.Message(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
+        if (nextPhase == 0 && nextAttempt == 0)
+            LogLanding(map, "ready");
         Log.Message(FormattableString.Invariant($"HSK_FULL {token} fixture-context {PhaseName} {attempt} seed={Find.World.info.seedString} tile={map.Tile} map-tick={map.AsyncTime().mapTicks} map-rng={map.AsyncTime().randState:X16}"));
         try
         {

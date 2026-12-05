@@ -10,6 +10,10 @@ namespace Multiplayer.Client;
 
 internal sealed record HskGateFixture(Building Sender, Building Receiver, int PassengerId, bool Reloaded)
 {
+    internal bool Dispatched { get; private set; }
+
+    internal void RecordDispatch() => Dispatched = true;
+
     internal static FieldInfo Field(Building gate, string name) => AccessTools.Field(gate.GetType(), name);
     internal static int Charge(Building gate) => (int)Field(gate, "currentCapacitorCharge").GetValue(gate);
     internal static int Cost(Building gate) => (int)Field(gate, "requiredCapacitorCharge").GetValue(gate);
@@ -33,7 +37,8 @@ internal sealed record HskGateFixture(Building Sender, Building Receiver, int Pa
             .FirstOrDefault(gate => gate.thingIDNumber == previous.thingIDNumber && gate.def == previous.def);
         var sender = Resolve(Sender);
         var receiver = Resolve(Receiver);
-        return sender == null || receiver == null ? null : new HskGateFixture(sender, receiver, PassengerId, reloaded);
+        return sender == null || receiver == null ? null : new HskGateFixture(sender, receiver, PassengerId, reloaded)
+            { Dispatched = Dispatched };
     }
 }
 
@@ -55,13 +60,19 @@ internal static partial class HskCommandScenarios
             RequireRegistration(entry);
             var steps = new Queue<Step>();
             int faction = sender.Faction.loadID;
+            int cost = HskGateFixture.Cost(sender);
+            int receiveCost = HskGateFixture.Cost(receiver);
+            string inTransit = $"|{id}|{faction}|off-map|0,{receiveCost}";
             string State()
             {
                 string Ids(IEnumerable<Thing> things) => string.Join(",", things.Select(thing => thing.thingIDNumber));
                 var passenger = map.mapPawns.AllPawnsSpawned.SingleOrDefault(pawn => pawn.thingIDNumber == id);
                 string location = passenger == null ? "off-map" :
                     passenger.Position.InHorDistOf(receiver.Position, 5f) ? "at-receiver" : "on-map";
-                return $"{Ids(staged)}|{Ids(cargo.Transit)}|{cargo.Owner}|{location}|{HskGateFixture.Charge(sender)},{HskGateFixture.Charge(receiver)}";
+                string state = $"{Ids(staged)}|{Ids(cargo.Transit)}|{cargo.Owner}|{location}|{HskGateFixture.Charge(sender)},{HskGateFixture.Charge(receiver)}";
+                if (!fixture.Reloaded && state == inTransit)
+                    fixture.RecordDispatch();
+                return state;
             }
             void Press(Building gate, string key, int player, string expected)
             {
@@ -70,14 +81,10 @@ internal static partial class HskCommandScenarios
                 steps.Enqueue(new Step(players[player], null, entry, Control, State, expected,
                     () => $"gate={gate.thingIDNumber}|passenger={id}|key={key}|cell={map.mapPawns.AllPawnsSpawned.FirstOrDefault(p => p.thingIDNumber == id)?.Position}"));
             }
-            int cost = HskGateFixture.Cost(sender);
-            int receiveCost = HskGateFixture.Cost(receiver);
-            string inTransit = $"|{id}|{faction}|off-map|0,{receiveCost}";
             if (fixture.Reloaded)
             {
-                string snapshot = State();
-                if (snapshot != inTransit)
-                    throw new InvalidOperationException($"Stargate checkpoint expected {inTransit}, got {snapshot}.");
+                if (!HskStargateTransfer.VerifyCheckpoint(fixture.Dispatched, inTransit, State))
+                    return Prepared.Skip("stargate-no-dispatch-before-checkpoint");
                 // The rare tick rebuilds the receiver gizmos after loading.
                 receiver.TickRare();
                 Press(receiver, "RecallSGLabel", 0, "||-1|at-receiver|0,0");

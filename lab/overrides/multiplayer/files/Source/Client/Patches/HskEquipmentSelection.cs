@@ -25,6 +25,9 @@ internal static class HskEquipmentSelection
     internal static bool MatchesReloadTarget<T>(T active, IEnumerable<T> queued, Predicate<T> matches) where T : class =>
         (active != null && matches(active)) || queued?.Any(item => item != null && matches(item)) == true;
 
+    // A drop can merge with ground ammunition before vanilla counts the resulting stack.
+    internal static int ReloadCount(int available, int requested) => Math.Min(available, requested);
+
     // CE iterates this newly constructed table when consuming generic slots and choosing excess items.
     internal static void OrderCounts(IDictionary counts, Func<object, string> name)
     {

@@ -34,6 +34,34 @@ public class QuicktestTests
     }
 
     [Test]
+    public void FullReportFinalizesAnIncompleteLandingWithoutAnyTestPhase()
+    {
+        const string token = "9";
+        Directory.CreateDirectory(run);
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string log = $"HSK_FULL {token} fixture-landing timeout map-tick=3602 colonists=2/3 hazards=0\n" +
+            $"HSK_FULL {token} summary INCOMPLETE landing-timeout\n";
+        using var output = new StringWriter();
+
+        Assert.That(SmokeReport.CompleteFull(run, token, log, "", output), Is.Null);
+        Assert.That(SmokeReport.CompleteFull(run, token, log, log, output), Is.EqualTo(2));
+        Assert.That(output.ToString(), Does.Contain("colonists=2/3 hazards=0"));
+    }
+
+    [Test]
+    public void RejoinRequestCanResumeOnlyTheCurrentUnstartedLanding()
+    {
+        const string landing = Multiplayer.Client.HskQuicktestRejoinRequest.LandingDesync;
+        string payload = new Multiplayer.Client.HskQuicktestRejoinRequest(-1, landing, Array.Empty<string>()).Encode();
+
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode(payload, -1, out var request), Is.True);
+        Assert.That(request.FailedCase, Is.EqualTo(landing));
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode(payload, 0, out _), Is.False);
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode("-1\n\n", -1, out _), Is.False);
+        Assert.That(Multiplayer.Client.HskQuicktestRejoinRequest.TryDecode(payload + "some-test", -1, out _), Is.False);
+    }
+
+    [Test]
     public void CommandCoverageKeepsPriorPassesWhenIdsChangeOrScenariosSkip()
     {
         foreach (string role in new[] { "Host", "Client" })

@@ -10,6 +10,14 @@ namespace Multiplayer.Client;
 
 internal static partial class HskCommandFixtures
 {
+    private static readonly Lazy<ThingDef[]> CoreSkyfallerDefs = new(() =>
+        HarmonyLib.AccessTools.TypeByName("SK.SkyfallerFlying") is { } flying
+            ? DefDatabase<ThingDef>.AllDefs.Where(def => flying.IsAssignableFrom(def.thingClass)).ToArray()
+            : Array.Empty<ThingDef>());
+
+    internal static IEnumerable<Thing> CoreSkyfallers(Map map) =>
+        CoreSkyfallerDefs.Value.SelectMany(def => map.listerThings.ThingsOfDef(def));
+
     [DebugAction("HSK Multiplayer Lab", "Place command test fixtures", actionType = DebugActionType.ToolMap,
         allowedGameStates = AllowedGameStates.PlayingOnMap)]
     private static void Place()
@@ -236,10 +244,7 @@ internal static partial class HskCommandFixtures
 
     private static HashSet<IntVec3> PendingImpactCells(Map map)
     {
-        var flying = HarmonyLib.AccessTools.TypeByName("SK.SkyfallerFlying");
-        if (flying == null)
-            return new HashSet<IntVec3>();
-        return map.listerThings.AllThings.Where(flying.IsInstanceOfType).SelectMany(thing =>
+        return CoreSkyfallers(map).SelectMany(thing =>
         {
             var drawSize = thing.def.graphicData?.drawSize ?? UnityEngine.Vector2.one;
             float radius = HskFixtureFootprint<IntVec3>.ImpactRadius(thing.def.size.x, thing.def.size.z, drawSize.x, drawSize.y);
@@ -375,9 +380,9 @@ internal static partial class HskCommandFixtures
             if (map.mapPawns.PawnsInFaction(Faction.OfPlayer).Any(pawn => pawn.Position.InHorDistOf(cell, 3f)))
                 continue;
             var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size);
-            passengerCell = GenRadial.RadialCellsAround(cell, 3f, false)
-                .FirstOrFallback(candidate => !occupied.Contains(candidate) && footprint.TryReserve(occupied.Append(candidate)), IntVec3.Invalid);
-            if (passengerCell.IsValid)
+            var stagingArea = GenRadial.RadialCellsAround(cell, 3f, true).ToArray();
+            passengerCell = stagingArea.FirstOrFallback(candidate => !occupied.Contains(candidate), IntVec3.Invalid);
+            if (passengerCell.IsValid && footprint.TryReserve(occupied.Concat(stagingArea)))
             {
                 origin = cell;
                 break;
