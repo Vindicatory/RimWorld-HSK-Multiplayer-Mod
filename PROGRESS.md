@@ -2,6 +2,12 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## First passing full run after the HSK landing
+
+Run `19153-23950-29971` passed the offline checks and both peers' two phases, each with 150 passes, zero failures, and nine skips. No new desync archive appeared. Both peers started fixture setup after landing at map tick 710 with three colonists and zero hazards. No fixture injury was logged. Worn armor reload, the Stargate checkpoint, wreck salvage, turret burst and reload, Snap Out, and the host UI probe passed. The run confirmed 184 of 643 registrations in both phases, including one first confirmation. Historical coverage is 184 of 643, leaving 459 without a paired pass.
+
+Both phases skipped seven CE scenarios for missing CIWS target, fire arc, attachment platform, mech ammunition, or autoloader fixtures. Dubs Bad Hygiene had no building definition for the kick action. Set Up Camp lacked its caravan fixture. After rejoin, the host logged a `Sequence contains no elements` exception while building pawn gizmos through Simple Sidearms and Performance Optimizer. The stack does not identify the empty collection. Both peers also logged an `/OriginMap` load-ID warning for Burch during checkpoint loading and the existing reflection-only assembly warning. The command assertions still passed. The next review should identify the empty gizmo input and resolve the missing fixtures.
+
 ## Quicktest begins after the HSK landing
 
 Run `32316-6188-24592` started the initial phase at map tick 2. Both peers recorded four fixture casualties around the opening impacts, including the turret operator hit by `DropPodFlying` and the crate opener hit by `ShipWreckFlying`. Placement had excluded 845 impact cells, but workers later moved during the live checks. The initial phase had 144 passes, one failure, and 14 skips. Rejoin had 147 passes, two failures, and ten skips. Both peers passed the host UI check and produced no new desync archive. The run reconfirmed 181 of 643 commands. Historical coverage remains 183 of 643, leaving 460 without a paired pass.
