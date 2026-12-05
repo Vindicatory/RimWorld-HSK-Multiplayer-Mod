@@ -1,0 +1,26 @@
+diff --git a/Source/Client/Patches/Designators.cs b/Source/Client/Patches/Designators.cs
+index f082ce9..2d5970d 100644
+--- a/Source/Client/Patches/Designators.cs
++++ b/Source/Client/Patches/Designators.cs
+@@ -104,7 +104,7 @@ namespace Multiplayer.Client
+         private static void WriteData(ByteWriter data, DesignatorMode mode, Designator designator)
+         {
+             SyncSerialization.WriteSync(data, mode);
+-            SyncSerialization.WriteSync(data, designator);
++            SyncSerialization.WriteSync(data, Patches.HskCommandReplay.ForWire(designator));
+ 
+             // Read at MapAsyncTimeComp.SetDesignatorState
+             // The reading side affects global state so these can't be SyncWorkers
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index d81ee12..6c5d0b8 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -77,6 +77,8 @@
+       <Compile Include="../Client/Desyncs/ThingIdTrace.cs" Link="ThingIdTrace.cs" />
+       <Compile Include="../Client/Patches/HskCeExplosionCheckpoint.cs" Link="HskCeExplosionCheckpoint.cs" />
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
++      <Compile Include="../Client/Patches/HskCommandReplay.cs" Link="HskCommandReplay.cs" />
++      <Compile Include="../Client/Patches/HskLoadoutOwnerKey.cs" Link="HskLoadoutOwnerKey.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

@@ -77,6 +77,7 @@ internal static class HskCombatExtendedSync
         RegisterWorker(nameof(SyncAmmo), ammoType);
         RegisterWorker(nameof(SyncFireModes), fireModesType);
 
+        HskExtendedLoadoutOwners.Register();
         callbacks.Invoke(null, new object[]
         {
             (Func<bool>)(() => Multiplayer.session != null),
@@ -106,31 +107,38 @@ internal static class HskCombatExtendedSync
 
     private static void SyncLoadout<T>(SyncWorker sync, ref T value) where T : class
     {
-        if (sync.isWriting)
-            sync.Write(value == null ? -1 : (int)loadoutId.GetValue(value));
-        else
-            value = ReadLoadout(sync.Read<int>()) as T;
+        if (sync.isWriting) HskExtendedLoadoutOwners.Write(sync, value, GlobalId);
+        else value = HskExtendedLoadoutOwners.Read(sync, ReadLoadout) as T;
     }
 
-    private static object ReadLoadout(int id) => id < 0 ? null : loadoutById.Invoke(null, new object[] { id });
+    private static object ReadLoadout(int id) => loadoutById.Invoke(null, new object[] { id });
+    private static int GlobalId(object value)
+    {
+        int id = (int)loadoutId.GetValue(value);
+        return ReferenceEquals(ReadLoadout(id), value) ? id : -1;
+    }
 
     private static void SyncLoadoutSlot<T>(SyncWorker sync, ref T value) where T : class
     {
         if (sync.isWriting)
         {
-            var key = HskCeCommandRegistration.FindSlot(loadouts.GetValue(null) as IList, value,
-                loadout => (int)loadoutId.GetValue(loadout), loadout => (IList)slots.GetValue(loadout));
-            sync.Write(key.LoadoutId);
-            sync.Write(key.Index);
+            object owner = null;
+            int index = -1;
+            if (value != null)
+                foreach (var candidate in ((IList)loadouts.GetValue(null)).Cast<object>().Concat(HskExtendedLoadoutOwners.PersonalLists()))
+                {
+                    index = ((IList)slots.GetValue(candidate)).IndexOf(value);
+                    if (index >= 0) { owner = candidate; break; }
+                }
+            HskExtendedLoadoutOwners.Write(sync, owner, GlobalId);
+            sync.Write(index);
         }
         else
         {
-            var loadout = ReadLoadout(sync.Read<int>());
-            int index = sync.Read<int>();
-            value = HskCeCommandRegistration.ReadSlot<T>(loadout == null ? null : (IList)slots.GetValue(loadout), index);
+            var owner = HskExtendedLoadoutOwners.Read(sync, ReadLoadout);
+            value = HskCeCommandRegistration.ReadSlot<T>(owner == null ? null : (IList)slots.GetValue(owner), sync.Read<int>());
         }
     }
-
     private static void SyncInventory<T>(SyncWorker sync, ref T value) where T : class { }
 
     private static void RegisterAutoloaderControls()

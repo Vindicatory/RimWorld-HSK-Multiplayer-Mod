@@ -39,6 +39,11 @@ public static class CommandInventory
         }
     }
 
+    internal static ILookup<(string Module, string Token), string> RegisteredPeers(string? run) =>
+        (run == null ? Array.Empty<Peer>() : new[] { ReadPeer(run, "Host"), ReadPeer(run, "Client") })
+            .SelectMany(peer => peer.Registry.Where(row => row.Target.HasMethod)
+                .Select(row => (row.Target.Key, peer.Name))).ToLookup(row => row.Key, row => row.Name);
+
     public static void Write(string run, TextWriter log)
     {
         run = Path.GetFullPath(run);

@@ -1,0 +1,50 @@
+diff --git a/Source/Client/Networking/JoinData.cs b/Source/Client/Networking/JoinData.cs
+index cadce32..4b1928d 100644
+--- a/Source/Client/Networking/JoinData.cs
++++ b/Source/Client/Networking/JoinData.cs
+@@ -220,11 +220,14 @@ namespace Multiplayer.Client
+                 remote.remoteMpVersion == MpVersion.Version,
+                 remote.CompareMods(activeModsSnapshot),
+                 remote.remoteFiles.MatchesForMods(modFilesSnapshot, modIds),
+-                !remote.hasConfigs || remote.remoteModConfigs.Select(ComparableConfig)
+-                    .EqualAsSets(GetSyncableConfigContents(modIds).Select(ComparableConfig)));
++                !remote.hasConfigs || ComparableConfigs(remote.remoteModConfigs)
++                    .EqualAsSets(ComparableConfigs(GetSyncableConfigContents(modIds))));
+         }
+ 
+-        internal static ModConfig ComparableConfig(ModConfig config) => config with
++        internal static IEnumerable<ModConfig> ComparableConfigs(IEnumerable<ModConfig> configs) =>
++            configs.Select(ComparableConfig).Where(config => config.Contents != null);
++
++        private static ModConfig ComparableConfig(ModConfig config) => config with
+         {
+             Contents = Patches.HskJoinConfigPolicy.NormalizeForComparison(config.ModId, config.FileName, config.Contents)
+         };
+diff --git a/Source/Client/Windows/JoinDataWindow.cs b/Source/Client/Windows/JoinDataWindow.cs
+index 42b3e7e..bd8fc10 100644
+--- a/Source/Client/Windows/JoinDataWindow.cs
++++ b/Source/Client/Windows/JoinDataWindow.cs
+@@ -162,9 +162,9 @@ namespace Multiplayer.Client
+ 
+             void AddConfigs(List<ModConfig> one, List<ModConfig> two, NodeStatus notInTwo)
+             {
+-                var oneDict = one.Select(JoinData.ComparableConfig)
++                var oneDict = JoinData.ComparableConfigs(one)
+                     .ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
+-                var twoDict = two.Select(JoinData.ComparableConfig)
++                var twoDict = JoinData.ComparableConfigs(two)
+                     .ToDictionaryPermissive(m => m.ModId + "/" + m.FileName, m => m.Contents);
+ 
+                 foreach (var kv in oneDict){
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index ef7f97b..d81ee12 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -76,6 +76,7 @@
+       <Compile Include="../Client/Patches/SkyRaidToilReference.cs" Link="SkyRaidToilReference.cs" />
+       <Compile Include="../Client/Desyncs/ThingIdTrace.cs" Link="ThingIdTrace.cs" />
+       <Compile Include="../Client/Patches/HskCeExplosionCheckpoint.cs" Link="HskCeExplosionCheckpoint.cs" />
++      <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

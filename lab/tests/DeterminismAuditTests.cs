@@ -12,6 +12,33 @@ public class DeterminismAuditTests
     public void ScanFixture() => findings = AssemblyAudit.ScanDeterminism(typeof(AuditFixtures.CacheFixture).Assembly.Location);
 
     [Test]
+    public void FlagsConcreteOrdersThatNeedConstructorArguments()
+    {
+        var rows = findings.Where(row => row.Category == "Command reconstruction").ToArray();
+        Assert.That(rows.Any(row => row.Method.Contains("CategoryItem.")), Is.True);
+        Assert.That(rows.Any(row => row.Method.Contains("SimpleOrder.") || row.Method.Contains("AbstractOrder.")
+            || row.Method.Contains("Designator_Build.")), Is.False);
+    }
+
+    [Test]
+    public void ConnectsSyncParametersToGlobalLookupAndPersonalOwner()
+    {
+        var rows = findings.Where(row => row.Category == "Command ownership").ToArray();
+        Assert.That(rows.Single(row => row.Method.EndsWith("GearCommands.Equip")).Evidence,
+            Does.Contain("GearCommands.GetById").And.Contain("PersonalGear.get_Personal"));
+        Assert.That(rows.Any(row => row.Method.EndsWith("GearCommands.Inspect")), Is.False);
+    }
+
+    [Test]
+    public void FollowsVisualValuesThroughHelpersToSharedWrites()
+    {
+        var rows = findings.Where(row => row.Category == "Visual simulation input").ToArray();
+        Assert.That(rows.Single(row => row.Method.EndsWith("VisualShooter.Fire")).Evidence,
+            Does.Contain("VisualShooter.Drop").And.Contain("TryMakeFilth"));
+        Assert.That(rows.Any(row => row.Method.EndsWith("VisualShooter.DrawThenSimulate")), Is.False);
+    }
+
+    [Test]
     public void FlagsUnparseableLordToilValuesAndAcceptsEncodedReferences()
     {
         var rows = findings.Where(row => row.Method.EndsWith("RaidCheckpoint.ExposeData") &&

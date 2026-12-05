@@ -57,7 +57,7 @@ public static partial class ProfileAudit
             inputs.Add(new AssemblyInput(vanilla, "ludeon.rimworld", ScanAsRoot: false));
 
         log.WriteLine($"Auditing {modAssemblyCount} DLLs from {activeIds.Length - missing}/{activeIds.Length} active packages.");
-        var (findings, determinism) = ScanProfile(inputs, includeOtherMethods, log.WriteLine);
+        var (findings, determinism) = ScanProfile(inputs, includeOtherMethods, log.WriteLine, runPath);
         string report = Path.Combine(runPath, "rng-audit.tsv");
         using (var writer = File.CreateText(report))
         {

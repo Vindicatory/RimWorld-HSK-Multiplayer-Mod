@@ -134,7 +134,7 @@ namespace Multiplayer.Tests
 
 namespace Verse
 {
-    internal readonly struct IntVec3 { }
+    internal readonly record struct IntVec3(int X);
     internal static class DebugSettings { public static bool godMode; }
 }
 

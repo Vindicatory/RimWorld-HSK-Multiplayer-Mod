@@ -275,7 +275,7 @@ namespace Verse.AI
 namespace Verse
 {
     internal sealed class CreepJoinerFormKindDef : PawnKindDef { }
-    internal sealed class Verb { }
+    internal class Verb { public Thing Caster; }
     internal class Stance_Busy { public Verb? verb = new(); public LocalTargetInfo focusTarg; }
     internal sealed class Stance_Warmup : Stance_Busy { }
 }

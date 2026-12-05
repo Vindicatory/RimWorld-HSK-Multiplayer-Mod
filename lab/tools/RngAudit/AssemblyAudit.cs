@@ -42,10 +42,10 @@ public static partial class AssemblyAudit
         FindRng(ReadAssembly(new AssemblyInput(path, ""), null, collectDetails: false), includeOtherMethods);
 
     internal static (IReadOnlyList<RngFinding> Rng, IReadOnlyList<DeterminismFinding> Determinism) ScanProfile(
-        IReadOnlyList<AssemblyInput> inputs, bool includeOtherMethods, Action<string> warn)
+        IReadOnlyList<AssemblyInput> inputs, bool includeOtherMethods, Action<string> warn, string? runPath = null)
     {
         var methods = inputs.SelectMany(input => ReadAssembly(input, warn, collectDetails: true)).ToArray();
-        return (FindRng(methods, includeOtherMethods), FindDeterminism(methods));
+        return (FindRng(methods, includeOtherMethods), FindDeterminism(methods, runPath));
     }
 
     private static IReadOnlyList<RngFinding> FindRng(Method[] methods, bool includeOtherMethods)
@@ -218,12 +218,14 @@ public static partial class AssemblyAudit
                 }
             }
         }
-        var baseHandle = metadata.GetTypeDefinition(definition.GetDeclaringType()).BaseType;
+        var declaringType = metadata.GetTypeDefinition(definition.GetDeclaringType());
+        var baseHandle = declaringType.BaseType;
         string? baseType = collectDetails && !baseHandle.IsNil ? MemberOwner(metadata, assembly, baseHandle).Type : null;
         MethodDetails? details = instructions == null ? null : new(instructions,
             definition.GetCustomAttributes().Select(attribute => ResolveCall(metadata, assembly,
                 metadata.GetCustomAttribute(attribute).Constructor)?.Type).OfType<string>().ToArray(),
-            hasExceptionHandlers, (definition.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot)) == MethodAttributes.Virtual);
+            hasExceptionHandlers, (definition.Attributes & (MethodAttributes.Virtual | MethodAttributes.NewSlot)) == MethodAttributes.Virtual,
+            (declaringType.Attributes & TypeAttributes.Abstract) != 0);
         return new Method(input, handle, DefinitionKey(metadata, assembly, definition), calls, baseType, details,
             pawnDefAccesses ?? (IReadOnlyList<Instruction>)Array.Empty<Instruction>());
     }

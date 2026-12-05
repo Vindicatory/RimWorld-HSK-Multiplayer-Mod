@@ -1,0 +1,84 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Multiplayer.Client.Patches;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace Multiplayer.Tests
+{
+    public class CombatQueryTests
+    {
+        [Test]
+        public void RangedAutoAttackPreservesGunsAndSkipsOnlyTheDiscardedMeleeRoll()
+        {
+            var harmony = new Harmony("hsk.tests.ranged-probe");
+            try
+            {
+                harmony.CreateClassProcessor(typeof(HskCombatQueries.WaitAttack)).Patch();
+                harmony.CreateClassProcessor(typeof(HskCombatQueries.MeleeFallback)).Patch();
+                var pawn = new Pawn();
+                Client.Multiplayer.Client = new object();
+                var job = new JobDriver_Wait();
+                Assert.That(job.CheckForAutoAttack(pawn), Is.Null);
+                Assert.That(pawn.meleeVerbs.Rolls, Is.Zero);
+                Assert.That(pawn.CurrentEffectiveVerb, Is.Not.Null);
+                pawn.RangedWeapon = new Verb();
+                Assert.That(job.CheckForAutoAttack(pawn), Is.SameAs(pawn.RangedWeapon));
+                Assert.That(pawn.meleeVerbs.Rolls, Is.EqualTo(1));
+                Client.Multiplayer.Client = null;
+                pawn.RangedWeapon = null;
+                Assert.That(job.CheckForAutoAttack(pawn), Is.Not.Null);
+            }
+            finally { Client.Multiplayer.Client = null; harmony.UnpatchAll(harmony.Id); }
+        }
+
+        [Test]
+        public void SharedCasingUsesShooterCellAndRejectsRenderOnlyDrops()
+        {
+            var drawCell = new IntVec3(2);
+            var map = new Map();
+            try
+            {
+                Client.Multiplayer.Client = new object();
+                Assert.That(HskCombatQueries.CasingFilth.Prefix(ref drawCell, map), Is.False);
+                HskCombatQueries.CasingSource = new Thing { Map = map, Position = new IntVec3(7) };
+                Assert.That(HskCombatQueries.CasingFilth.Prefix(ref drawCell, new Map()), Is.False);
+                Assert.That(HskCombatQueries.CasingFilth.Prefix(ref drawCell, map), Is.True);
+                Assert.That(drawCell.X, Is.EqualTo(7));
+            }
+            finally { HskCombatQueries.CasingSource = null; Client.Multiplayer.Client = null; }
+        }
+
+        [Test]
+        public void MapPreviewOnlyLayoutIsEquivalentToMissingSettings()
+        {
+            const string header = "<SettingsBlock><ModSettings Class='MapPreview.MapPreviewSettings'>";
+            const string end = "</ModSettings></SettingsBlock>";
+            const string local = "<PreviewWindowSize>250</PreviewWindowSize><ToolbarWindowPos>(978,50)</ToolbarWindowPos>";
+            string Compare(string contents) => HskJoinConfigPolicy.NormalizeForComparison("m00nl1ght.mappreview", "MapPreviewMod", header + contents + end);
+            Assert.That(Compare(local), Is.Null);
+            Assert.That(Compare(local + "<Generator>true</Generator>"), Is.EqualTo(Compare("<Generator>true</Generator>")));
+            Assert.That(Compare("<Generator>true</Generator>"), Is.Not.EqualTo(Compare("<Generator>false</Generator>")));
+        }
+    }
+}
+
+namespace Verse.AI
+{
+    internal sealed class JobDriver_Wait
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public Verb? CheckForAutoAttack(Pawn pawn) => pawn.CurrentEffectiveVerb;
+    }
+}
+
+namespace RimWorld
+{
+    internal sealed class Pawn_MeleeVerbs
+    {
+        internal int Rolls;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public Verb TryGetMeleeVerb(Thing? target) { Rolls++; return new Verb(); }
+    }
+}

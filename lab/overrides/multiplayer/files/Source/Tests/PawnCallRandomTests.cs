@@ -107,6 +107,9 @@ namespace Verse
     internal sealed class Pawn : ThingWithComps
     {
         public object? mindState = new();
+        public RimWorld.Pawn_MeleeVerbs meleeVerbs = new();
+        public Verb? RangedWeapon;
+        public Verb? CurrentEffectiveVerb => RangedWeapon ?? meleeVerbs.TryGetMeleeVerb(null);
         public bool Hostile { get; init; }
         public readonly Verse.AI.Pawn_JobTracker jobs = new();
         public readonly Pawn_InventoryTracker inventory = new();
@@ -146,6 +149,8 @@ namespace Verse
     internal class Thing
     {
         public static bool allowDestroyNonDestroyable;
+        public IntVec3 Position;
+        public bool Spawned => Map != null && !Destroyed;
         public int thingIDNumber = 42;
         public int stackCount = 1;
         public bool Destroyed { get; init; }

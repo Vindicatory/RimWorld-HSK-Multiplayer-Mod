@@ -7,7 +7,7 @@ namespace HskLab.RngAudit;
 public static partial class AssemblyAudit
 {
     private sealed record MethodDetails(IReadOnlyList<Instruction> Instructions, IReadOnlyList<string> Attributes,
-        bool HasExceptionHandlers, bool OverridesVirtualMethod);
+        bool HasExceptionHandlers, bool OverridesVirtualMethod, bool AbstractType);
 
     private readonly record struct Instruction(int Offset, OpCode Code, int Value = 0, object? Symbol = null)
     {

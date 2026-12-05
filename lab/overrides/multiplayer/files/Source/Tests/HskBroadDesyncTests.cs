@@ -162,7 +162,7 @@ namespace Verse
 
     internal class Zone { }
     internal readonly struct AcceptanceReport(bool accepted) { public bool Accepted => accepted; }
-    internal sealed class Designator
+    internal class Designator
     {
         public bool Accept;
         public int Writes;

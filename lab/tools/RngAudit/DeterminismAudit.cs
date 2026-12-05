@@ -15,7 +15,7 @@ public static partial class AssemblyAudit
     public static IReadOnlyList<DeterminismFinding> ScanDeterminism(string path) =>
         FindDeterminism(ReadAssembly(new AssemblyInput(path, ""), null, collectDetails: true));
 
-    private static IReadOnlyList<DeterminismFinding> FindDeterminism(Method[] methods)
+    private static IReadOnlyList<DeterminismFinding> FindDeterminism(Method[] methods, string? runPath = null)
     {
         var roots = methods.Where(method => method.Details != null).ToArray();
         var findings = new List<DeterminismFinding>();
@@ -26,6 +26,8 @@ public static partial class AssemblyAudit
             FindUnusedAllocations(method, findings);
         }
 
+        FindReplayContracts(methods, roots, findings, runPath);
+        FindVisualMutations(roots, findings);
         FindCommands(methods, roots, findings);
         FindPawnGeneration(methods, findings);
         FindJobInputRisks(methods, roots, findings);

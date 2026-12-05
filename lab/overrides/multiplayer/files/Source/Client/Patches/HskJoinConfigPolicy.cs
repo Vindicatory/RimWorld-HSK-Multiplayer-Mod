@@ -13,8 +13,9 @@ internal static class HskJoinConfigPolicy
 
     internal static string NormalizeForComparison(string packageId, string fileName, string contents)
     {
-        if (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(fileName, "ModSettings", StringComparison.Ordinal) ||
+        bool preview = string.Equals(packageId, "m00nl1ght.mappreview", StringComparison.OrdinalIgnoreCase) && fileName == "MapPreviewMod";
+        if ((!preview && (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(fileName, "ModSettings", StringComparison.Ordinal))) ||
             string.IsNullOrWhiteSpace(contents))
             return contents;
 
@@ -28,6 +29,16 @@ internal static class HskJoinConfigPolicy
                 MaxCharactersInDocument = 8 * 1024 * 1024,
             });
             var settings = XElement.Load(reader);
+            if (preview)
+            {
+                var block = settings.Element("ModSettings");
+                if (settings.Name != "SettingsBlock" || (string)block?.Attribute("Class") != "MapPreview.MapPreviewSettings")
+                    return contents;
+                block.Elements("PreviewWindowSize").Remove();
+                block.Elements("ToolbarWindowPos").Remove();
+                if (block.Attributes().Count() == 1 && block.FirstNode == null) block.Remove();
+                return IsEmpty(settings) ? null : settings.ToString(SaveOptions.DisableFormatting);
+            }
             if (settings.Name != "settings")
                 return contents;
 

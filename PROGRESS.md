@@ -2,6 +2,34 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Offline audit of command replay and visual inputs
+
+Quicktest's 209 DLLs across 148 active packages produced six designator reconstruction candidates, eleven CE loadout command/owner pairs and eighteen visual-input paths to shared writes. The report identifies ArchitectSense category items, the CE personal loadout getter (with the command and worker logged by both peers), and the path from a shooting verb's draw position through both casing helpers to FilthMaker. These are static signatures that remain visible when a compatibility patch intercepts them at runtime.
+
+All 75 offline lab tests passed, including three new regressions covering each rule and safe counterexamples. Next, review the reported designators in ExpandedRoofing, HaulToBuilding and PlanningExtended against their actual wire representation and serializers before promoting them to confirmed defects.
+
+## ArchitectSense orders and personal loadout edits
+
+Run `3132-16970-22505` produced no new desync archive. Both peers logged 25 rejected ArchitectSense building commands and four failed CE loadout slot edits. The inventory recorded SleepingSpot and AnimalSleepingSpot orders and the Extended Loadout management dialog. Both smoke summaries reported six passes and eight skips. The full-suite report is from an older session.
+
+Confirmed command failure: ArchitectSense wraps the normal build action in a category item with no parameterless constructor. Multiplayer tried to instantiate that UI class on receipt. All designation modes now send its underlying build definition, rotation, material and source precept through the standard build serializer.
+
+Confirmed serializer defect and probable cause of the CE errors: a pawn's personal loadout is stored in Extended Loadout's assignment dictionary, outside CE's global registry. Reading only its integer ID can return null or an unrelated global loadout. The worker now identifies global loadouts by object identity and encodes personal and composite loadouts by pawn and role. The same owner encoding applies to slot references. Column assignment is synchronized and slot membership is refreshed after synchronized edits. The failing packets did not record their loadout IDs.
+
+A death-thought calculation also aborted while enumerating a mutable pawn roster. The relation pass now takes a snapshot of that roster before calling opinion and relationship code. The original nested mutation was not identified. Both the reflection-only lookup warning and the isolated sound theme error lack an attributable stack; six destroyed-pawn save warnings also remain open.
+
+The production build passed 239 Multiplayer and 72 lab tests. Deployed Quicktest SHA-256 is `8731ADB55B29DA88B7F820EB8B37D23F936DAE3B4F1B5169699A8F859C6F6A45`. Preflight checked 148 packages and 209 DLLs with zero errors and 41 review items. Verify a category build order and add both a specific and a generic item to a pawn's personal loadout from the client, then inspect the result on the host.
+
+## Group drafting and shell casings, archives 50–52
+
+Quicktest run `9274-15013-1304` produced three archives. In 50 both peers reached trace 2396 with the same stack, RNG and next thing ID (23116). By trace 2397 on sync tick 3982 only the client's counter had advanced to 23117. The interval spans Degradation's burst roll and the completion of a CE shot. CE can create permanent casing filth using a rendered draw position, with allocations inside a pushed RNG state excluded from ordinary stack tracing. Multiplayer now uses the firing thing's map cell for this filth and allows it only inside the completed shot. Animation-only casing drops remain visual. Debug archives now record positive thing-ID allocations inside an isolated RNG scope with their call path. The archive does not prove which method allocated 23116.
+
+Archives 51 and 52 reproduce the same divergence during group drafting at sync ticks 6687 and 7840. Pawn 22191 entered the wait driver's automatic ranged attack check. The client rolled for a melee verb; the host proceeded to the next pawn's job allocation. The ranged check discards any melee result. It now skips that fallback on the queried pawn while preserving the normal ranged getter and actual melee attacks. The reason for the original difference in cache availability remains unknown.
+
+Join logs identified just one config mismatch: the host had saved its Map Preview window size and toolbar position, while the client had no settings file. Both the join comparison and its details now omit layout-only Map Preview files and compare any remaining settings. The two manual smoke logs each reported seven passes and seven skips. The latest full-suite launcher report predates this run. Both peers also logged a reflection-only dependency lookup error without an assembly name or attributable stack.
+
+Production build passed with 236 Multiplayer and 72 lab tests. Quicktest DLL SHA-256 is `F9B3C0FC0D35DF984257BA19A2024984787FD0AFB1CA532AC8B5F5212B26C17F`. Preflight checked 148 packages and 209 DLLs with zero errors and 41 review items. Repeat the group draft and a CE burst with different camera positions to check runtime behavior.
+
 ## Combat and rejoin, archives 48 and 49
 
 Quicktest run `12963-14067-11428` was an ordinary two-peer run. In archive 48 the first visible mismatch in the available context is trace 1618 at sync tick 16154. The blood smear had ID 30863 on the host and 30864 on the client with identical RNG state and stack hash. At trace 1626 the client processed Fire30862 while the host advanced to gas diffusion. An ID-dependent tick schedule can amplify this difference. The originating allocation is unknown. In archive 49 at tick 16925 the host ended Human28157's job and allocated another job ID while the client advanced to the health tick. Its failing toil condition is unknown. Detailed trace hashes now include the shared thing-ID counter and persistent thing ID. Job-end and stance events have a separate bounded history so a busy battle cannot displace them with ordinary tick samples.
