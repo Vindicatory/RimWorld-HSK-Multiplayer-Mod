@@ -2,6 +2,18 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Full Quicktest finishes and exposes three live fixture failures
+
+Run `2124-4984-28622` passed the offline checks and finalized its report. The initial phase ended with 119 passes, three failures, and 37 skips per peer. The rejoin phase ended with 117 passes, one failure, and 41 skips. Both peers recorded the same failures, and the launcher wrote the completion and shutdown signals. No new desync archive was created.
+
+The report parser rejected evidence with spaces, including map coordinates and edited labels. It now preserves and compares the complete evidence string. Regenerating the report from both logs recovered 13 previously pending phase results and verified 141 of 643 player commands on both peers in both phases. The remaining 502 commands lack a paired pass across the full registry. This correction measures existing coverage and adds no new command scenarios.
+
+Both turret reload commands replayed, but both magazines reached zero. CE's reload job searches reachable spawned ammunition, while the fixture stocked only the operator's inventory. The fixture now places permitted ammunition at the gunner's position. Before reloading it confirms a synchronized hold-fire order and verifies the forced target is clear. The full live sequence runs on fresh fixtures even when a previous burst result was retained across recovery.
+
+The landed wreck fixture started with an empty cargo container, and nearby meals could satisfy its old assertion. The fixture now stocks a distinct food item with timed opening deferred and verifies that the exact payload spawns on salvage. Snap Out records the recipient's interaction baseline and compares the changed timestamp against the map's own clock. A timeout includes the counselor's job and distance to the subject. The logs do not show whether a calm attempt occurred in the initial phase.
+
+The Release build passed 249 Multiplayer tests and 82 lab tests. The regressions cover space-containing evidence and peer mismatch detection, the inherited hold-fire binding, the wreck payload, and map-clock timestamps. The build was installed in Quicktest and verified by hash. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs. The next paired run should verify turret reload, wreck salvage, and the live calming attempt in both phases.
+
 ## Full Quicktest completes both phases and stalls at result collection
 
 Run `9778-23797-3686` passed the offline checks. The first phase finished with 118 passes, two failures, and 39 skips per peer. Both peers started the rejoin phase at tick 7158 on map 0 and finished with 121 passes, zero failures, and 38 skips. The launcher received no overall summaries before the run was stopped from the console. The run produced no desync archive. Pick Up And Haul passed order and delivery in both phases. The railgun target test passed after reconnect and lacked its building fixture in the initial phase.

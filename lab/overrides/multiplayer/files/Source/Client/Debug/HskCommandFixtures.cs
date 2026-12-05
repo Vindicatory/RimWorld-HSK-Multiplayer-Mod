@@ -106,6 +106,11 @@ internal static partial class HskCommandFixtures
         {
             var turret = SpawnBuilding(map, turretDef, turretCells.Building, Faction.OfPlayer, created);
             var wreck = SpawnBuilding(map, wreckDef, wreckCells.Building, created: created);
+            // Keep the wreck payload distinct from the crate meal so they cannot merge on release.
+            var wreckMeal = ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("MealNutrientPaste"));
+            created.Add(wreckMeal);
+            if (!Patches.HskLandedPodCargo.StockForSalvage(wreck, wreckMeal))
+                throw new InvalidOperationException("Failed to stock the wreck's test payload.");
             var crate = (Building_Casket)SpawnBuilding(map, crateDef, crateCells.Building, created: created);
             var meal = ThingMaker.MakeThing(ThingDefOf.MealSurvivalPack);
             created.Add(meal);
@@ -130,7 +135,8 @@ internal static partial class HskCommandFixtures
             stage = "stargates";
             var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map, reloadedGate);
             stage = "CE equipment and loadouts";
-            var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager, formation, gate, meleeTarget);
+            var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
+                operatorPawn, opener, salvager, formation, gate, meleeTarget, created);
             foreach (string name in HskCommandScenarios.FixtureTypes)
             {
                 stage = name;

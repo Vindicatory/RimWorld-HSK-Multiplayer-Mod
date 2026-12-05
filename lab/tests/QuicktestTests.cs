@@ -119,6 +119,24 @@ public class QuicktestTests
     }
 
     [Test]
+    public void ReportsEvidenceWithSpacesAndComparesItInBothPhases()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        const string details = "blueprint=(85, 0, 81)|label=HSK Test Fridge";
+        string Phase(string name, int attempt, int tick) => $"HSK_FULL {token} attempt {name} {attempt} {tick}/3\n" +
+            $"HSK_SMOKE {tick}/3 begin RUNNING fixture\nHSK_SMOKE {tick}/3 fixture PASS {details}\n" +
+            $"HSK_SMOKE {tick}/3 summary PASS passed=1,failed=0,skipped=0\n";
+        string log = Phase("initial", 0, 40) + Phase("rejoin", 1, 80);
+        using var output = new StringWriter();
+
+        Assert.That(SmokeReport.CompleteFull(run, token, log, log, output), Is.Zero);
+        Assert.That(output.ToString(), Does.Contain($"PASS fixture {details}").And.Not.Contain("PENDING fixture"));
+        Assert.That(SmokeReport.CompleteFull(run, token, log, log.Replace("HSK Test Fridge", "Other Fridge"), output), Is.EqualTo(1));
+    }
+
+    [Test]
     public void FullReportWaitsForTheSameCompletedRejoinAttemptAndPreservesLateDesyncs()
     {
         PrepareProfile();

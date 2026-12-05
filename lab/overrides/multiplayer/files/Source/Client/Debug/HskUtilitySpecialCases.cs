@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.AsyncTime;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -33,7 +34,8 @@ internal static partial class HskCommandScenarios
             {
                 new Step(players[1], counselor.jobs, entry, Resolve, Read, $"{subject.thingIDNumber}/True", () =>
                 {
-                    fixtures.SnapOutOrderTick = GenTicks.TicksGame;
+                    fixtures.SnapOutAttemptProbe = new HskMapEventProbe(map.AsyncTime().mapTicks,
+                        subject.mindState.lastAssignedInteractTime);
                     return $"snap-out-subject={subject.thingIDNumber}";
                 }),
             }), counselor.thingIDNumber);

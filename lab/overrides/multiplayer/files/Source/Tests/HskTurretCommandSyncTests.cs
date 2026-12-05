@@ -37,6 +37,17 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void ResolvesTheRegisteredPrivateHoldFireControlOnDerivedCeTurret()
+        {
+            HskTurretCommandSync.Register();
+
+            var stopFire = HskTurretCommandSync.ResolveControl(typeof(CombatExtended.Building_CIWS_CE), "ToggleHoldFire", Type.EmptyTypes);
+
+            Assert.That(stopFire.DeclaringType, Is.EqualTo(typeof(CombatExtended.Building_TurretGunCE)));
+            Assert.That(Client.Sync.methodBaseToInternalId.ContainsKey(stopFire), Is.True);
+        }
+
+        [Test]
         public void KeepsTheExistingRegistrationIfAnotherCompatibilityModAlreadySyncedTheOrder()
         {
             var order = AccessTools.DeclaredMethod(typeof(CombatExtended.Building_TurretGunCE), "OrderAttack");

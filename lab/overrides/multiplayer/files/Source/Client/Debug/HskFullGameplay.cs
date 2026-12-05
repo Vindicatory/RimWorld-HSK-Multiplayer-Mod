@@ -26,30 +26,34 @@ internal sealed class HskFullGameplay
 
     private readonly Map map;
     private readonly Thing meal;
+    private readonly Thing wreckMeal;
     private readonly Thing haulItem;
     private readonly IntVec3 stockpileCell;
-    private readonly IntVec3 wreckCell;
     private readonly Pawn hauler;
-    private readonly HashSet<int> previousMeals;
     private readonly HashSet<string> reported = new();
     private readonly ThingComp ammo;
     private readonly MethodInfo attack;
+    private readonly MethodInfo stopFire;
     private readonly MethodInfo reload;
     private readonly FieldInfo forcedTarget;
+    private readonly FieldInfo holdFire;
     private readonly PropertyInfo magazine;
     private readonly int originalRounds;
-    private readonly int magazineSize;
     private HskScenarioReplay replay;
     private MethodInfo expected;
     private object commandTarget;
     private IntVec3 shotCell;
     private int roundsBeforeReload = -1;
+    private TurretStage turretStage;
+
+    private enum TurretStage { Burst, StopFire, Reload }
 
     internal Building Turret { get; }
+    private Thing TurretAmmo { get; }
     internal Dictionary<string, Building> SwitchBuildings { get; } = new();
     internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
     internal RimWorld.Planet.Caravan TestCaravan { get; set; }
-    internal int? SnapOutOrderTick { get; set; }
+    internal HskMapEventProbe SnapOutAttemptProbe { get; set; }
     internal List<int> ExtraIds { get; } = new();
     internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
@@ -69,17 +73,18 @@ internal sealed class HskFullGameplay
     internal ThingWithComps Platform { get; }
     internal HskHaulScenario Haul { get; }
 
-    internal HskFullGameplay(Map map, Building turret, Building wreck, Building_Casket crate, Thing meal,
-        Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager, Pawn[] formation, HskGateFixture gate, Building meleeTarget)
+    internal HskFullGameplay(Map map, Building turret, Building wreck, Building_Casket crate, Thing meal, Thing wreckMeal,
+        Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager, Pawn[] formation,
+        HskGateFixture gate, Building meleeTarget, List<Thing> created)
     {
         this.map = map;
         this.meal = meal;
+        this.wreckMeal = wreckMeal;
         this.hauler = hauler;
         haulItem = item;
         stockpileCell = storage;
         Turret = turret;
         Wreck = wreck;
-        wreckCell = wreck.Position;
         Crate = crate;
         Operator = operatorPawn;
         Opener = opener;
@@ -97,26 +102,25 @@ internal sealed class HskFullGameplay
         MeleeTarget = meleeTarget;
         targetHitPoints = meleeTarget?.HitPoints ?? 0;
         Haul = HskHaulScenario.For(map, hauler, item, storage);
-        previousMeals = map.listerThings.ThingsOfDef(meal.def).Select(thing => thing.thingIDNumber).ToHashSet();
-
         var type = turret.GetType();
         attack = HskTurretCommandSync.ResolveControl(type, "OrderAttack", new[] { typeof(LocalTargetInfo) });
+        stopFire = HskTurretCommandSync.ResolveControl(type, "ToggleHoldFire", Type.EmptyTypes);
         forcedTarget = AccessTools.Field(type, "forcedTarget");
+        holdFire = AccessTools.Field(type, "holdFire");
         ammo = (ThingComp)AccessTools.Property(type, "CompAmmo").GetValue(turret);
         var ammoClass = ammo.GetType();
         magazine = AccessTools.Property(ammoClass, "CurMagCount");
-        magazineSize = (int)AccessTools.Property(ammoClass, "MagSize").GetValue(ammo);
+        int magazineSize = (int)AccessTools.Property(ammoClass, "MagSize").GetValue(ammo);
         var definition = DefDatabase<ThingDef>.GetNamed("Ammo_145x114mm_FMJ");
         AccessTools.Method(ammoClass, "ResetAmmoCount", new[] { definition.GetType() }).Invoke(ammo, new object[] { definition });
         reload = HskTurretCommandSync.ResolveControl(ammoClass, "SyncedTryForceReload", Type.EmptyTypes);
         originalRounds = Rounds;
         var spare = ThingMaker.MakeThing(definition);
         spare.stackCount = Math.Min(definition.stackLimit, magazineSize);
-        if (!Operator.inventory.innerContainer.TryAdd(spare))
-            throw new InvalidOperationException("Failed to stock the test gunner's ammunition.");
-        var inventoryType = type.Assembly.GetType("CombatExtended.CompInventory");
-        var inventory = Operator.AllComps.Find(inventoryType.IsInstanceOfType);
-        AccessTools.Method(inventoryType, "UpdateInventory", Type.EmptyTypes)?.Invoke(inventory, null);
+        // CE's turret reload scanner searches reachable map stacks.
+        created.Add(spare);
+        TurretAmmo = GenSpawn.Spawn(spare, Operator.Position, map);
+        TurretAmmo.SetForbidden(false, false);
         ThingWithComps MakeWeapon(ThingDef def) => (ThingWithComps)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
         Rifle = MakeWeapon(DefDatabase<ThingDef>.GetNamed("Gun_AssaultRifle"));
         formation[0].equipment.AddEquipment(Rifle);
@@ -147,7 +151,8 @@ internal sealed class HskFullGameplay
         var ids = new HashSet<int>
         {
             hauler.thingIDNumber, Operator.thingIDNumber, Opener.thingIDNumber, Salvager.thingIDNumber,
-            Turret.thingIDNumber, Wreck.thingIDNumber, Crate.thingIDNumber, meal.thingIDNumber, haulItem.thingIDNumber,
+            Turret.thingIDNumber, TurretAmmo.thingIDNumber, Wreck.thingIDNumber, Crate.thingIDNumber,
+            meal.thingIDNumber, wreckMeal.thingIDNumber, haulItem.thingIDNumber,
         };
         if (MeleeTarget != null) ids.Add(MeleeTarget.thingIDNumber);
         ids.UnionWith(Formation.Select(pawn => pawn.thingIDNumber));
@@ -204,16 +209,20 @@ internal sealed class HskFullGameplay
 
         if (Wreck.Destroyed && !reported.Contains("wreck-food-loot"))
         {
-            var loot = map.listerThings.ThingsOfDef(meal.def).Where(thing => thing != meal &&
-                !previousMeals.Contains(thing.thingIDNumber) && thing.Position.DistanceToSquared(wreckCell) <= 100).ToArray();
-            Report("wreck-food-loot", loot.Length == 0 ? "FAIL" : "PASS", LootEvidence(loot), report);
+            bool deployed = wreckMeal.Spawned && wreckMeal.Map == map;
+            Report("wreck-food-loot", deployed ? "PASS" : "FAIL",
+                deployed ? LootEvidence(new[] { wreckMeal }) : $"cargo-not-deployed:{wreckMeal.thingIDNumber}", report);
         }
 
-        if (SnapOutOrderTick is not int before || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
+        if (SnapOutAttemptProbe is not { } probe || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
             Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);
-        else if (!reported.Contains(SnapOutAttempt) && subject.mindState.lastAssignedInteractTime >= before)
+        else if (!reported.Contains(SnapOutAttempt) && probe.Observed(subject.mindState.lastAssignedInteractTime))
             Report(SnapOutAttempt, "PASS",
                 $"pawn={subject.thingIDNumber}|attempt={subject.mindState.lastAssignedInteractTime}|job={subject.CurJobDef?.defName}|mental={subject.MentalState?.def.defName}|rng={map.AsyncTime().randState:X16}",
+                report);
+        else if (timedOut && ExtraFixtures.GetValueOrDefault("snap-out-counselor") is Pawn counselor)
+            Report(SnapOutAttempt, "FAIL",
+                $"live-test-timeout|order-map-tick={probe.StartedAt}|attempt={subject.mindState.lastAssignedInteractTime}|mental={subject.MentalState?.def.defName ?? "none"}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|distance={counselor.Position.DistanceToSquared(subject.Position)}",
                 report);
 
         if (!timedOut && actor >= 0)
@@ -254,7 +263,7 @@ internal sealed class HskFullGameplay
         if (reported.Contains(Reload) || (replay == null && Turret.GetComp<CompMannable>()?.ManningPawn != Operator))
             return;
 
-        if (!reported.Contains(Burst))
+        if (turretStage == TurretStage.Burst)
         {
             if (replay == null)
             {
@@ -266,8 +275,7 @@ internal sealed class HskFullGameplay
                             point.GetThingList(map).Any(thing => thing is Pawn pawn && pawn != Operator)), IntVec3.Invalid);
                 if (!shotCell.IsValid)
                 {
-                    Report(Burst, "FAIL", "no-clear-turret-target", report);
-                    Report(Reload, "SKIP", "burst-failed", report);
+                    TurretBurstFailed("no-clear-turret-target", report);
                     return;
                 }
                 Start(actor, Turret, attack, () => attack.Invoke(Turret, new object[] { new LocalTargetInfo(shotCell) }));
@@ -279,15 +287,36 @@ internal sealed class HskFullGameplay
                 return;
             if (result != "replayed" || forcedTarget.GetValue(Turret) is not LocalTargetInfo target || target.Cell != shotCell)
             {
-                Report(Burst, "FAIL", result == "replayed" ? "wrong-turret-target" : result, report);
-                Report(Reload, "SKIP", "burst-failed", report);
+                TurretBurstFailed(result == "replayed" ? "wrong-turret-target" : result, report);
                 return;
             }
             if (originalRounds - Rounds < 2)
                 return;
 
             Report(Burst, "PASS", TurretEvidence(replay.Tick), report);
+            turretStage = TurretStage.StopFire;
             replay = null;
+            return;
+        }
+
+        if (turretStage == TurretStage.StopFire)
+        {
+            if (replay == null)
+            {
+                Start(actor, Turret, stopFire, () => stopFire.Invoke(Turret, null));
+                return;
+            }
+            string result = replay.Result(TickPatch.Timer);
+            if (result == null)
+                return;
+            if (result != "replayed" || holdFire.GetValue(Turret) is not true ||
+                forcedTarget.GetValue(Turret) is LocalTargetInfo { IsValid: true })
+                Report(Reload, "FAIL", result == "replayed" ? "hold-fire-did-not-clear-target" : $"hold-fire:{result}", report);
+            else
+            {
+                turretStage = TurretStage.Reload;
+                replay = null;
+            }
             return;
         }
 
@@ -305,10 +334,17 @@ internal sealed class HskFullGameplay
             Report(Reload, "PASS", TurretEvidence(replay.Tick), report);
     }
 
+    private void TurretBurstFailed(string evidence, Action<string, string, string> report)
+    {
+        bool retainedBurst = reported.Contains(Burst);
+        Report(Burst, "FAIL", evidence, report);
+        Report(Reload, retainedBurst ? "FAIL" : "SKIP", $"burst-failed:{evidence}", report);
+    }
+
     private void Start(int actor, object target, MethodInfo entry, Action dispatch)
     {
         if (entry == null || !Sync.methodBaseToInternalId.ContainsKey(entry))
-            throw new InvalidOperationException($"Missing synchronized turret control {(ReferenceEquals(target, Turret) ? "OrderAttack" : "SyncedTryForceReload")}.");
+            throw new InvalidOperationException($"Missing synchronized turret control for {turretStage}.");
         expected = entry;
         commandTarget = target;
         replay = new HskScenarioReplay(TickPatch.Timer, actor);
@@ -344,6 +380,6 @@ internal sealed class HskFullGameplay
         var gunner = Turret.GetComp<CompMannable>()?.ManningPawn;
         string command = replay == null ? "not-queued" : replay.Result(TickPatch.Timer) ?? "pending";
         return FormattableString.Invariant(
-            $"live-test-timeout|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-tick={map.AsyncTime().mapTicks}");
+            $"live-test-timeout|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}");
     }
 }

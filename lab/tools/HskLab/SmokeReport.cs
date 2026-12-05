@@ -4,7 +4,7 @@ namespace HskLab;
 
 internal static class SmokeReport
 {
-    private static readonly Regex Row = new(@"^HSK_SMOKE (\d+/-?\d+) ([\w.-]+) (RUNNING|PASS|FAIL|SKIP|INCOMPLETE) (\S+)$", RegexOptions.Compiled);
+    private static readonly Regex Row = new(@"^HSK_SMOKE (\d+/-?\d+) ([\w.-]+) (RUNNING|PASS|FAIL|SKIP|INCOMPLETE) (\S.*)$", RegexOptions.Compiled);
     private static readonly string[] Baseline = { "pawns", "buildings", "drug-policy", "wreck-eligibility", "turret-mode", "after-ticks" };
     private sealed record Result(string Status, string Evidence)
     {

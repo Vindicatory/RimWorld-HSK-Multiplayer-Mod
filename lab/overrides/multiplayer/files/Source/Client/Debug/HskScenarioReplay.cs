@@ -1,5 +1,10 @@
 namespace Multiplayer.Client;
 
+internal sealed record HskMapEventProbe(int StartedAt, int PreviousTimestamp)
+{
+    internal bool Observed(int timestamp) => timestamp != PreviousTimestamp && timestamp >= StartedAt;
+}
+
 internal sealed class HskScenarioReplay(int startedAt, int expectedPlayer)
 {
     private const int Timeout = 180;

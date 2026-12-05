@@ -4,6 +4,16 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [TestCase(-1000, 66, true)]
+    [TestCase(-1000, -1000, false)]
+    [TestCase(61, 61, false)]
+    [TestCase(-1000, 59, false)]
+    public void ChecksTheChangedInteractionTimeAgainstTheMapClock(int previous, int observed, bool succeeds)
+    {
+        var probe = new HskMapEventProbe(60, previous);
+        Assert.That(probe.Observed(observed), Is.EqualTo(succeeds));
+    }
+
     [Test]
     public void ReportsMissingCommandAtTheDeadline()
     {

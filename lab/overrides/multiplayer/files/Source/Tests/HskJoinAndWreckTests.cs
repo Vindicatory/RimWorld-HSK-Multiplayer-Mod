@@ -68,6 +68,19 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void StocksTheExactSalvagePayloadAndPreventsItsTimedOpening()
+        {
+            var pod = new SK.DropPodLanded();
+            pod.SpawnSetup(new Map(), false);
+            var meal = new Thing();
+
+            Assert.That(HskLandedPodCargo.StockForSalvage(pod, meal), Is.True);
+            Assert.That(pod.cargo!.innerContainer.Items.Single(), Is.SameAs(meal));
+            Assert.That(pod.cargo.openDelay, Is.EqualTo(int.MaxValue));
+            Assert.That(HskLandedPodCargo.StockForSalvage(new Building(), meal), Is.False);
+        }
+
+        [Test]
         public void LocalQuickstartAndPublishingPreferencesDoNotCauseAJoinWarning()
         {
             var host = "<settings><HugsLib><quickstartSettings>ScenarioToGen=Crashlanded</quickstartSettings><logPublisherSettings>Host</logPublisherSettings></HugsLib><AllowTool><enabled>True</enabled></AllowTool></settings>";
@@ -110,7 +123,24 @@ namespace Multiplayer.Tests
 namespace RimWorld
 {
     internal sealed class Faction { }
-    internal sealed class ActiveDropPodInfo { public readonly object innerContainer = new(); }
+    internal sealed class ActiveDropPodInfo
+    {
+        public readonly CargoContainer innerContainer = new();
+        public int openDelay;
+    }
+
+    internal sealed class CargoContainer
+    {
+        public readonly List<Thing> Items = new();
+
+        public bool TryAdd(Thing thing, bool canMergeWithExistingStacks)
+        {
+            if (canMergeWithExistingStacks)
+                return false;
+            Items.Add(thing);
+            return true;
+        }
+    }
 
     internal sealed class BuildingProperties
     {

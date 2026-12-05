@@ -11,6 +11,15 @@ internal static class HskLandedPodCargo
     private static readonly Type landed = AccessTools.TypeByName("SK.DropPodLanded");
     private static readonly FieldInfo cargo = landed == null ? null : AccessTools.DeclaredField(landed, "cargo");
 
+    internal static bool StockForSalvage(Building pod, Thing item)
+    {
+        if (landed?.IsInstanceOfType(pod) != true || cargo?.GetValue(pod) is not ActiveDropPodInfo payload ||
+            !payload.innerContainer.TryAdd(item, canMergeWithExistingStacks: false))
+            return false;
+        payload.openDelay = int.MaxValue;
+        return true;
+    }
+
     [HarmonyPatch]
     private static class Spawn
     {
