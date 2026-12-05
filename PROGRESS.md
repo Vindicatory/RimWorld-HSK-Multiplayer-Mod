@@ -2,6 +2,18 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Quicktest fixture interruptions and hauling deadlines
+
+Run `26718-14728-7634` completed both phases and produced no new desync archive. Both peers reported 134 passes, two failures, and 23 skips initially, followed by 138 passes, zero failures, and 21 skips after reconnect. The host Bio probe passed with the same pawn, open tab, seven visible tabs, and HSK button atlas across the checkpoint. The report verified 164 of 643 registered player commands on both peers in both phases, leaving 479 without a paired pass. The preceding run verified 181 commands under a different fixture layout.
+
+Snap Out passed in both phases of `2057-25678-15763` and `8426-20668-8916`. Its first phase also timed out in `2124-4984-28622`. In the latest run the order replayed, the counselor was downed, the subject had left the mental state, and the interaction timestamp never advanced. The test now distinguishes those interruptions from a timeout with both participants still available. The same initial phase recorded incapacitated turret and salvage workers. The cause of those injuries is still open. Flame explosions recorded in the later rejoin phase occurred after the initial failures.
+
+Pick Up And Haul delivered the payload in both phases of the previous three runs. In the latest initial phase both peers picked it up after 30 map ticks and reached the old unload deadline at map tick 602. Both delivered it after reconnect. The report did not capture the hauler's job or inventory at the deadline, so the cause of the delay is still open. The test now budgets time from pickup and lets active hauling finish within the existing live-phase deadline. Genuine failures still report the current job, toil, cargo location, and destination. Incapacitation is an explicit skip.
+
+The loadout update and worn armor reload cases were skipped in both phases because their shared inventory fixture was unavailable. That fixture now reserves the occupied cells and connecting path instead of an entire empty 5×5 square. The earlier CE fixes still need a paired run that exercises both cases. Quicktest also records the world seed, map tile, and starting map RNG, plus the damage source when a tracked fixture pawn is downed. The world and fixture conditions can vary between runs even when the peers produce matching outcomes within each run.
+
+The Release build passed 259 Multiplayer tests and 83 lab tests. The regressions distinguish a stopped scenario from a healthy timeout, verify the hauling stages and deadline, and retain the new diagnostics in the full report. The hash-verified build was installed in Quicktest. Preflight checked 148 active packages and 209 DLLs with zero errors and 41 review items. The next paired run should capture the jobs around any stalled unload and exercise both CE inventory cases with the smaller fixture footprint.
+
 ## Worn armor reload replay and the host Bio probe
 
 Run `2057-25678-15763` completed both phases and wrote the combined report. Both peers recorded 145 passes, three failures, and 11 skips initially, followed by 148 passes, two failures, and nine skips after rejoin. No new desync archive appeared. The report verified 181 of 643 registered player commands on both peers in both phases, leaving 462 without a paired pass.

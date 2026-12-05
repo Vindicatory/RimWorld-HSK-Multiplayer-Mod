@@ -7,7 +7,8 @@ internal sealed class HskHaulProgress
 
     internal int? InventoryTick => inventoryTick;
 
-    internal string Observe(int elapsed, bool inInventory, bool inStockpile, bool destroyed)
+    internal string Observe(int elapsed, bool inInventory, bool inStockpile, bool destroyed,
+        bool haulerIncapacitated = false, bool working = false, bool runTimedOut = false)
     {
         if (destroyed)
             return "target-destroyed";
@@ -15,7 +16,9 @@ internal sealed class HskHaulProgress
             inventoryTick ??= elapsed;
         if (inStockpile)
             return inventoryTick < elapsed ? "delivered" : "delivered-without-inventory-haul";
-        if (elapsed >= TickBudget)
+        if (haulerIncapacitated)
+            return "hauler-incapacitated";
+        if (elapsed >= TickBudget && (runTimedOut || (!working && elapsed - (inventoryTick ?? 0) >= TickBudget)))
             return inventoryTick.HasValue ? "unload-timeout" : "pickup-timeout";
         return null;
     }

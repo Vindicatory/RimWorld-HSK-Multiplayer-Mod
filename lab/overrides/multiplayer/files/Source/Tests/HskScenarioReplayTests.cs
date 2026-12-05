@@ -15,6 +15,16 @@ public class HskScenarioReplayTests
     }
 
     [Test]
+    public void ACalmingTimeoutRequiresAnAvailableCounselorAndAValidSubject()
+    {
+        var probe = new HskMapEventProbe(2, -99999);
+        Assert.That(probe.ObserveCalming(-99999, true, false, false, true), Is.EqualTo(("SKIP", "counselor-incapacitated")));
+        Assert.That(probe.ObserveCalming(-99999, false, false, false, true), Is.EqualTo(("SKIP", "subject-no-longer-in-mental-state")));
+        Assert.That(probe.ObserveCalming(-99999, false, false, true, true), Is.EqualTo(("FAIL", "attempt-timeout")));
+        Assert.That(probe.ObserveCalming(34, true, false, false, true), Is.EqualTo(("PASS", "attempt-observed")));
+    }
+
+    [Test]
     public void ReportsMissingCommandAtTheDeadline()
     {
         var replay = new HskScenarioReplay(100, 2);

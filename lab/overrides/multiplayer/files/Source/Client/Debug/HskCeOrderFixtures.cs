@@ -11,8 +11,8 @@ internal static partial class HskCommandFixtures
 {
     private static void PrepareCeOrders(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
     {
-        var site = CandidateCells(map).FirstOrFallback(cell =>
-            footprint.TryReserve(new CellRect(cell.x - 2, cell.z - 2, 5, 5).Cells), IntVec3.Invalid);
+        var site = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(
+            new CellRect(cell.x - 2, cell.z, 5, 1).Cells.Concat(new CellRect(cell.x - 1, cell.z + 1, 3, 2).Cells)), IntVec3.Invalid);
         if (!site.IsValid) return;
         var worker = SpawnPawn(map, site, p => !p.WorkTypeIsDisabled(WorkTypeDefOf.Doctor) &&
             !p.WorkTagIsDisabled(WorkTags.Violent), created);

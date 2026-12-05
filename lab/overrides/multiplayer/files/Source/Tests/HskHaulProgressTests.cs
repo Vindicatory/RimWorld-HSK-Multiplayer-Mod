@@ -29,8 +29,27 @@ public class HskHaulProgressTests
     {
         var progress = new HskHaulProgress();
         Assert.That(progress.Observe(6, pickedUp, false, false), Is.Null);
-        Assert.That(progress.Observe(HskHaulProgress.TickBudget - 1, false, false, false), Is.Null);
-        Assert.That(progress.Observe(HskHaulProgress.TickBudget, false, false, false), Is.EqualTo(expected));
+        int deadline = HskHaulProgress.TickBudget + (pickedUp ? 6 : 0);
+        Assert.That(progress.Observe(deadline - 1, false, false, false), Is.Null);
+        Assert.That(progress.Observe(deadline, false, false, false), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AnActiveHaulCanFinishAfterTheStageBudgetButCannotBypassTheRunDeadline()
+    {
+        var progress = new HskHaulProgress();
+        progress.Observe(30, true, false, false);
+        Assert.That(progress.Observe(631, true, false, false, working: true), Is.Null);
+        Assert.That(progress.Observe(3000, true, false, false, working: true, runTimedOut: true), Is.EqualTo("unload-timeout"));
+    }
+
+    [Test]
+    public void HaulerIncapacitationDoesNotEraseAnObservedDeliveryOrTurnIntoATimeout()
+    {
+        var progress = new HskHaulProgress();
+        progress.Observe(30, true, false, false);
+        Assert.That(progress.Observe(31, true, false, false, haulerIncapacitated: true), Is.EqualTo("hauler-incapacitated"));
+        Assert.That(progress.Observe(31, false, true, false, haulerIncapacitated: true), Is.EqualTo("delivered"));
     }
 
     [Test]

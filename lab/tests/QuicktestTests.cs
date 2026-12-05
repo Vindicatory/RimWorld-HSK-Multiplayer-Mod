@@ -191,6 +191,8 @@ public class QuicktestTests
         string Log(bool host) => string.Join("\n", new[]
         {
             $"HSK_FULL {token} attempt initial 0 40/3",
+            $"HSK_FULL {token} fixture-context initial 0 seed=seed-one tile=17 map-tick=2 map-rng=01",
+            $"HSK_FULL {token} fixture-injury initial 0 tick=45 role=counselor pawn=7 damage=Burn",
             "HSK_SMOKE 40/3 begin RUNNING first,broken,last",
             "HSK_SMOKE 40/3 first PASS paired",
             host ? "HSK_SMOKE 40/3 last PASS host-ran-ahead" : "HSK_SMOKE 40/3 broken FAIL multiplayer-desynced",
@@ -206,7 +208,9 @@ public class QuicktestTests
         using var output = new StringWriter();
         Assert.That(SmokeReport.CompleteFull(run, token, Log(true), Log(false), output), Is.EqualTo(1));
         Assert.That(output.ToString(), Does.Contain("FAIL broken").And.Contain("PASS last after-reconnect")
-            .And.Contain("world-ready initial 0").And.Contain("rejoin-stage initial 0").And.Not.Contain("host-ran-ahead"));
+            .And.Contain("world-ready initial 0").And.Contain("rejoin-stage initial 0")
+            .And.Contain("seed=seed-one tile=17").And.Contain("role=counselor pawn=7 damage=Burn")
+            .And.Not.Contain("host-ran-ahead"));
     }
 
     [TestCase("")]

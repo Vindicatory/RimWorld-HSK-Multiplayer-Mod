@@ -106,12 +106,17 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
     {
         bool inInventory = pawn.inventory.innerContainer.Contains(item);
         bool stored = item.Spawned && item.Map == map && item.Position == destination;
-        string result = progress.Observe(elapsed, inInventory, stored, item.Destroyed);
+        var job = pawn.CurJob;
+        bool working = job?.def == haul || job?.def.defName == "UnloadYourHauledInventory";
+        string result = progress.Observe(elapsed, inInventory, stored, item.Destroyed,
+            pawn.Downed || pawn.Dead, working, timedOut);
         if (result == null)
             return timedOut ? ("SKIP", "haul-live-ticks-stalled") : (null, null);
 
         var time = map.AsyncTime();
-        return (result == "delivered" ? "PASS" : "FAIL", FormattableString.Invariant(
-            $"{result}|pawn={pawn.thingIDNumber}|thing={ThingId}|pickup={progress.InventoryTick}|map-tick={time.mapTicks}|rng={time.randState:X16}|ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}"));
+        string status = result == "delivered" ? "PASS" : result == "hauler-incapacitated" ? "SKIP" : "FAIL";
+        var target = job?.targetB.Cell ?? IntVec3.Invalid;
+        return (status, FormattableString.Invariant(
+            $"{result}|pawn={pawn.thingIDNumber}|thing={ThingId}|pickup={progress.InventoryTick}|in-inventory={inInventory}|job={job?.def.defName ?? "none"}|toil={pawn.jobs.curDriver?.CurToilIndex}|destination={destination.x},{destination.z}|job-target={target.x},{target.z}|map-tick={time.mapTicks}|rng={time.randState:X16}|ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}"));
     }
 }

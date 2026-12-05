@@ -223,14 +223,15 @@ internal sealed class HskFullGameplay
 
         if (SnapOutAttemptProbe is not { } probe || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
             Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);
-        else if (!reported.Contains(SnapOutAttempt) && probe.Observed(subject.mindState.lastAssignedInteractTime))
-            Report(SnapOutAttempt, "PASS",
-                $"pawn={subject.thingIDNumber}|attempt={subject.mindState.lastAssignedInteractTime}|job={subject.CurJobDef?.defName}|mental={subject.MentalState?.def.defName}|rng={map.AsyncTime().randState:X16}",
-                report);
-        else if (timedOut && ExtraFixtures.GetValueOrDefault("snap-out-counselor") is Pawn counselor)
-            Report(SnapOutAttempt, "FAIL",
-                $"live-test-timeout|order-map-tick={probe.StartedAt}|attempt={subject.mindState.lastAssignedInteractTime}|mental={subject.MentalState?.def.defName ?? "none"}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|distance={counselor.Position.DistanceToSquared(subject.Position)}",
-                report);
+        else if (!reported.Contains(SnapOutAttempt) && ExtraFixtures.GetValueOrDefault("snap-out-counselor") is Pawn counselor)
+        {
+            int timestamp = subject.mindState.lastAssignedInteractTime;
+            var (result, reason) = probe.ObserveCalming(timestamp, counselor.Downed || counselor.Dead,
+                subject.Downed || subject.Dead, subject.InMentalState, timedOut);
+            if (result != null)
+                Report(SnapOutAttempt, result,
+                    $"{reason}|pawn={subject.thingIDNumber}|order-map-tick={probe.StartedAt}|attempt={timestamp}|mental={subject.MentalState?.def.defName ?? "none"}|counselor={counselor.thingIDNumber}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|rng={map.AsyncTime().randState:X16}", report);
+        }
 
         if (Operator.Downed || Operator.Dead)
         {
@@ -374,6 +375,11 @@ internal sealed class HskFullGameplay
         foreach (var name in LiveNames)
             Report(name, status, reason, report);
     }
+
+    internal string FixtureRole(Pawn pawn) =>
+        pawn == hauler ? "hauler" : pawn == Operator ? "turret-operator" : pawn == Salvager ? "salvager" :
+        pawn == Opener ? "container-opener" : pawn == ExtraFixtures.GetValueOrDefault("snap-out-counselor") ? "counselor" :
+        pawn == ExtraFixtures.GetValueOrDefault("snap-out-pawn") ? "calming-subject" : null;
 
     private void Report(string name, string status, string evidence, Action<string, string, string> report)
     {

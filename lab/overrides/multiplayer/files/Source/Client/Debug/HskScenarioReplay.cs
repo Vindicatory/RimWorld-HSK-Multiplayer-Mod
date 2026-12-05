@@ -3,6 +3,16 @@ namespace Multiplayer.Client;
 internal sealed record HskMapEventProbe(int StartedAt, int PreviousTimestamp)
 {
     internal bool Observed(int timestamp) => timestamp != PreviousTimestamp && timestamp >= StartedAt;
+
+    internal (string Status, string Reason) ObserveCalming(int timestamp, bool counselorIncapacitated,
+        bool subjectIncapacitated, bool subjectInMentalState, bool timedOut)
+    {
+        if (Observed(timestamp)) return ("PASS", "attempt-observed");
+        if (counselorIncapacitated) return ("SKIP", "counselor-incapacitated");
+        if (subjectIncapacitated) return ("SKIP", "subject-incapacitated");
+        if (!subjectInMentalState) return ("SKIP", "subject-no-longer-in-mental-state");
+        return timedOut ? ("FAIL", "attempt-timeout") : (null, null);
+    }
 }
 
 internal sealed class HskScenarioReplay(int startedAt, int expectedPlayer)

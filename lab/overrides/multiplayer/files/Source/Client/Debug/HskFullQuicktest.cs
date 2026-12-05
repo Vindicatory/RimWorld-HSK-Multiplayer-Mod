@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using HarmonyLib;
 using Multiplayer.API;
+using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Patches;
 using Multiplayer.Common;
 using UnityEngine;
@@ -323,6 +324,7 @@ internal static partial class HskFullQuicktest
         status = "Preparing fixtures";
         Touch();
         Log.Message(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
+        Log.Message(FormattableString.Invariant($"HSK_FULL {token} fixture-context {PhaseName} {attempt} seed={Find.World.info.seedString} tile={map.Tile} map-tick={map.AsyncTime().mapTicks} map-rng={map.AsyncTime().randState:X16}"));
         try
         {
             foreach (var player in Multiplayer.GameComp.playerData.Where(pair => pair.Value.godMode).OrderBy(pair => pair.Key))
@@ -340,6 +342,22 @@ internal static partial class HskFullQuicktest
     }
 
     private static HskFullGameplay fixtures;
+
+    [HarmonyPatch]
+    private static class CaptureFixtureInjury
+    {
+        static System.Reflection.MethodBase TargetMethod() => AccessTools.DeclaredMethod(typeof(Pawn_HealthTracker), "MakeDowned",
+            new[] { typeof(DamageInfo?), typeof(Hediff) });
+
+        static bool Prepare() => TargetMethod() != null;
+
+        static void Prefix(Pawn ___pawn, DamageInfo? __0, Hediff __1)
+        {
+            if (!Active || phaseDone || recovering || fixtures?.FixtureRole(___pawn) is not { } role) return;
+            Log.Message(FormattableString.Invariant(
+                $"HSK_FULL {token} fixture-injury {PhaseName} {attempt} tick={TickPatch.Timer} role={role} pawn={___pawn.thingIDNumber} job={___pawn.CurJobDef?.defName ?? "none"} damage={__0?.Def?.defName ?? "none"} weapon={__0?.Weapon?.defName ?? "none"} instigator={__0?.Instigator?.thingIDNumber} hediff={__1?.def?.defName ?? "none"}"));
+        }
+    }
 
     private static void CompletePhase(string result)
     {
