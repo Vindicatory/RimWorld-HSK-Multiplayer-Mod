@@ -109,12 +109,30 @@ internal static class SmokeReport
         writer.WriteLine(hostSummary.Value.Trim());
         writer.WriteLine(clientSummary.Value.Trim());
         foreach (string log in new[] { host, client })
-            if (Quicktest.Lines(log).FirstOrDefault(line => line.Contains("Desynced after last valid tick", StringComparison.Ordinal)) is { } desync)
-                writer.WriteLine(desync);
+            foreach (string line in Quicktest.Lines(log).Where(line =>
+                line.Contains("Desynced after last valid tick", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} desync ", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} archive ", StringComparison.Ordinal)))
+                writer.WriteLine(line);
         bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Groups[1].Value == "FAIL" || clientSummary.Groups[1].Value == "FAIL";
         bool pending = (!failed && !offline.Contains("Offline result: PASS")) ||
             hostSummary.Groups[1].Value == "INCOMPLETE" || clientSummary.Groups[1].Value == "INCOMPLETE";
-        foreach (string phase in new[] { "initial", "rejoin" })
+        var attempts = ReadAttempts(host, prefix);
+        var peerAttempts = ReadAttempts(client, prefix);
+        Dictionary<string, HashSet<string>>? paired = null;
+        if (attempts.Count != 0 || peerAttempts.Count != 0)
+        {
+            paired = new();
+            foreach (string phase in new[] { "initial", "rejoin" })
+            {
+                writer.WriteLine($"=== {phase} ===");
+                var (code, passes) = CompareAttempts(phase, attempts, peerAttempts, host, client, writer);
+                paired.Add(phase, passes);
+                failed |= code == 1;
+                pending |= code == 2;
+            }
+        }
+        else foreach (string phase in new[] { "initial", "rejoin" })
         {
             writer.WriteLine($"=== {phase} ===");
             string pattern = $@"(?m)^{prefix} {phase} (\d+/-?\d+)\r?$";
@@ -137,14 +155,80 @@ internal static class SmokeReport
                 pending |= comparison == 2;
             }
         }
-        writer.WriteLine(CoverageSummary(run, token, host, client));
+        writer.WriteLine(CoverageSummary(run, token, host, client, paired));
         File.AppendAllText(report, writer.ToString());
         output.Write(writer.ToString());
         output.WriteLine($"Full Quicktest report: {report}");
         return failed ? 1 : pending ? 2 : 0;
     }
 
-    internal static string CoverageSummary(string run, string token, string host, string client)
+    private static Dictionary<(string Phase, int Attempt), string> ReadAttempts(string log, string prefix) =>
+        Regex.Matches(log, $@"(?m)^{prefix} attempt (initial|rejoin) (\d+) (\d+/-?\d+)\r?$")
+            .GroupBy(m => (m.Groups[1].Value, int.Parse(m.Groups[2].Value)))
+            .ToDictionary(group => group.Key, group => group.Last().Groups[3].Value);
+
+    private static (int Code, HashSet<string> Passed) CompareAttempts(string phase,
+        Dictionary<(string Phase, int Attempt), string> host, Dictionary<(string Phase, int Attempt), string> client,
+        string hostLog, string clientLog, TextWriter output)
+    {
+        var attempted = new HashSet<string>();
+        var passed = new HashSet<string>();
+        var final = new Dictionary<string, Result>();
+        bool failed = false;
+        foreach (var key in host.Keys.Union(client.Keys).Where(key => key.Phase == phase).OrderBy(key => key.Attempt))
+        {
+            if (!host.TryGetValue(key, out var hostId) || !client.TryGetValue(key, out var clientId) || hostId != clientId)
+            {
+                output.WriteLine($"FAIL attempt {key.Attempt} does not share a tick and map");
+                failed = true;
+                continue;
+            }
+            var a = Read(hostLog, hostId);
+            var b = Read(clientLog, clientId);
+            if (a?.Plan != b?.Plan)
+            {
+                output.WriteLine($"FAIL attempt {key.Attempt} has different plans");
+                failed = true;
+            }
+            foreach (string name in (a?.Plan ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                         .Union((b?.Plan ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)))
+            {
+                attempted.Add(name);
+                var left = a?.Checks.GetValueOrDefault(name);
+                var right = b?.Checks.GetValueOrDefault(name);
+                if (left?.Status == "FAIL" || right?.Status == "FAIL" || (left != null && right != null && left != right))
+                {
+                    failed = true;
+                    final[name] = new Result("FAIL", $"attempt={key.Attempt} host={left} client={right}");
+                    passed.Remove(name);
+                }
+                else if (left != null && left == right && final.GetValueOrDefault(name)?.Status != "FAIL")
+                {
+                    final[name] = left;
+                    if (left.Status == "PASS") passed.Add(name);
+                }
+            }
+        }
+
+        bool pending = attempted.Count == 0;
+        foreach (string name in attempted)
+        {
+            if (!final.TryGetValue(name, out var result))
+            {
+                output.WriteLine($"PENDING {name}");
+                pending = true;
+            }
+            else
+            {
+                output.WriteLine($"{result.Status} {name} {result.Evidence}");
+                pending |= result.Status == "SKIP";
+            }
+        }
+        return (failed ? 1 : pending ? 2 : 0, passed);
+    }
+
+    internal static string CoverageSummary(string run, string token, string host, string client,
+        Dictionary<string, HashSet<string>>? paired = null)
     {
         HashSet<string>? registry = null, verified = null;
         foreach (string phase in new[] { "initial", "rejoin" })
@@ -152,7 +236,7 @@ internal static class SmokeReport
             var marker = $@"(?m)^HSK_FULL {Regex.Escape(token)} {phase} (\d+/-?\d+)\r?$";
             var h = Regex.Match(host, marker);
             var c = Regex.Match(client, marker);
-            if (!h.Success || !c.Success || h.Groups[1].Value != c.Groups[1].Value)
+            if (paired == null && (!h.Success || !c.Success || h.Groups[1].Value != c.Groups[1].Value))
                 return "Player command coverage pending: missing matching phase.";
             var left = Read(host, h.Groups[1].Value);
             var right = Read(client, c.Groups[1].Value);
@@ -169,7 +253,8 @@ internal static class SmokeReport
                 registry ??= keys;
                 if (keys.Count != rows.Length || !registry.SetEquals(keys))
                     return "Player command coverage pending: registry mismatch.";
-                var passed = rows.Where(row => left?.Checks.GetValueOrDefault(row[3]) is { Status: "PASS" } check &&
+                var passed = rows.Where(row => paired != null ? paired[phase].Contains(row[3]) :
+                    left?.Checks.GetValueOrDefault(row[3]) is { Status: "PASS" } check &&
                     right?.Checks.GetValueOrDefault(row[3]) == check).Select(Key).ToHashSet();
                 if (verified == null) verified = passed;
                 else verified.IntersectWith(passed);

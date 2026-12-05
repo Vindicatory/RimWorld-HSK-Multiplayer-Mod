@@ -18,6 +18,7 @@
         <ProjectReference Include="../tools/HskLab/HskLab.Cli.csproj" />
         <ProjectReference Include="fixtures/RngDependency/RngDependency.csproj" />
         <Compile Remove="fixtures/**/*.cs" />
+        <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestResumePlan.cs" Link="HskQuicktestResumePlan.cs" />
         <None Include="../../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Test-HSK.cmd" Link="Test-HSK.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Lab.cmd" Link="Lab.cmd" CopyToOutputDirectory="PreserveNewest" />

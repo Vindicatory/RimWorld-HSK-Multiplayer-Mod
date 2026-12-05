@@ -28,7 +28,7 @@ internal static partial class HskCommandScenarios
         private Prepared PrepareCeClearTarget()
         {
             var turret = fixtures.Turret;
-            var type = turret.GetType();
+            var type = turretType;
             var attack = Command(type, "OrderAttack");
             var cancel = Command(type, "SyncedResetForcedTarget");
             var verb = ((CompEquippable)Property(turret, "GunCompEq")).PrimaryVerb;
@@ -66,8 +66,8 @@ internal static partial class HskCommandScenarios
             {
                 var list = (IList)records.Invoke(null, new object[] { pawn });
                 return list == null ? "" : string.Join(",", list.Cast<object>()
-                    .OrderBy(r => ((ThingDef)Field(r, "thingDef")).defName, StringComparer.Ordinal)
-                    .Select(r => $"{((ThingDef)Field(r, "thingDef")).defName}*{Field(r, "count")}"));
+                    .OrderBy(r => ((ThingDef)Property(r, "thingDef")).defName, StringComparer.Ordinal)
+                    .Select(r => $"{((ThingDef)Property(r, "thingDef")).defName}*{Field(r, "count")}"));
             }
             string State(Thing thing) => $"{ReadJob(pawn)}|{thing.IsForbidden(pawn)}|{Held()}";
             string Record(Thing thing, int count) => $"{thing.def.defName}*{count}";
@@ -100,11 +100,20 @@ internal static partial class HskCommandScenarios
             var manager = Ce("LoadoutManager");
             var loadouts = (IList)AccessTools.Property(manager, "Loadouts").GetValue(null);
             var assigned = (IDictionary)AccessTools.Property(manager, "AssignedLoadouts").GetValue(null);
+            object Assigned()
+            {
+                var extended = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
+                var multi = extended == null ? null : ((IDictionary)AccessTools.Field(extended, "assignedLoadoutsMulti").GetValue(null))[pawn];
+                if (multi != null && ((IList)Property(multi, "Loadouts"))[0] is { } first &&
+                    first != AccessTools.Property(manager, "DefaultLoadout").GetValue(null))
+                    return first;
+                return assigned[pawn] ?? AccessTools.Property(manager, "DefaultLoadout").GetValue(null);
+            }
             int count = loadouts.Count;
             int nextId = loadouts.Cast<object>().Select(l => (int)Field(l, "uniqueID")).DefaultIfEmpty(0).Max() + 1;
             string Read()
             {
-                if (assigned[pawn] is not { } entry || !loadouts.Contains(entry)) return "no-assigned-loadout";
+                if (Assigned() is not { } entry || !loadouts.Contains(entry)) return "no-assigned-loadout";
                 var slots = ((IList)Property(entry, "OwnSlots")).Cast<object>();
                 var weaponSlot = slots.Where(s => ReferenceEquals(Field(s, "_def"), weapon.def)).Select(s => (int)Property(s, "count"));
                 return $"{Field(entry, "uniqueID")}/{loadouts.Count}/{string.Join(",", weaponSlot)}";
@@ -119,8 +128,8 @@ internal static partial class HskCommandScenarios
                     return $"generated-for={pawn.thingIDNumber}";
                 },
             };
-            var remove = InvokeStep(0, null, Command(dialog, "RemoveLoadout"), () => new[] { assigned[pawn] },
-                () => $"{loadouts.Count}/{ReferenceEquals(assigned[pawn], AccessTools.Property(manager, "DefaultLoadout").GetValue(null))}",
+            var remove = InvokeStep(0, null, Command(dialog, "RemoveLoadout"), () => new[] { Assigned() },
+                () => $"{loadouts.Count}/{ReferenceEquals(Assigned(), AccessTools.Property(manager, "DefaultLoadout").GetValue(null))}",
                 $"{count}/True");
             return new Prepared(new Queue<Step>(new[] { generate, remove }), pawn.thingIDNumber);
         }
@@ -197,7 +206,10 @@ internal static partial class HskCommandScenarios
             if (pawn == null || apparel == null || ammo == null) return Prepared.Skip("no-reloadable-apparel-fixture");
             var order = Command(Ce("ITab_Inventory"), "SyncedReloadApparel");
             string Read() => pawn.CurJob is { } job && job.def == JobDefOf.Reload &&
-                job.targetA.Thing == apparel && job.targetB.Thing == ammo ? "ordered" : ReadJob(pawn);
+                job.targetA.Thing == apparel && job.count > 0 &&
+                (job.targetB.Thing?.def == ammo.def ||
+                    job.targetQueueB?.Any(t => t.Thing?.def == ammo.def && t.Thing.Spawned) == true)
+                ? "ordered" : ReadJob(pawn);
             return new Prepared(new Queue<Step>(new[]
             {
                 InvokeStep(0, null, order, () => new object[] { pawn, apparel, ammo }, Read, "ordered"),

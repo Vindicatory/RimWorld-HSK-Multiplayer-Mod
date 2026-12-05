@@ -168,9 +168,9 @@ internal static partial class HskCommandScenarios
         {
             var steps = new Queue<Step>();
             if (fixtures.ExtraFixtures.GetValueOrDefault("negotiator") is not Pawn pawn || pawn.CurJobDef != JobDefOf.Wait) return steps;
-            var job = pawn.CurJob;
+            int job = pawn.CurJob.loadID;
             steps.Enqueue(InvokeStep(1, null, Command(type, "EndJob"), () => new object[] { pawn },
-                () => ReferenceEquals(pawn.CurJob, job).ToString(), "False"));
+                () => (pawn.CurJob?.loadID == job).ToString(), "False"));
             return steps;
         });
 

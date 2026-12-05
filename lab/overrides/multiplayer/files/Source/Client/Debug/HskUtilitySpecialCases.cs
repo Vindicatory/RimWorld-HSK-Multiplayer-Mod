@@ -33,7 +33,7 @@ internal static partial class HskCommandScenarios
             {
                 new Step(players[1], counselor.jobs, entry, Resolve, Read, $"{subject.thingIDNumber}/True", () =>
                 {
-                    fixtures.SnapOutOrderTick = subject.mindState.lastAssignedInteractTime;
+                    fixtures.SnapOutOrderTick = GenTicks.TicksGame;
                     return $"snap-out-subject={subject.thingIDNumber}";
                 }),
             }), counselor.thingIDNumber);

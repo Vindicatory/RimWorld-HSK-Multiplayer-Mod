@@ -76,6 +76,9 @@ internal static class HskCombatExtendedSync
         RegisterWorker(nameof(SyncInventory), inventory, shouldConstruct: true);
         RegisterWorker(nameof(SyncAmmo), ammoType);
         RegisterWorker(nameof(SyncFireModes), fireModesType);
+        var genericDef = ce.GetType("CombatExtended.LoadoutGenericDef");
+        if (genericDef != null)
+            RegisterWorker(nameof(SyncGenericLoadoutDef), genericDef);
 
         HskExtendedLoadoutOwners.Register();
         callbacks.Invoke(null, new object[]
@@ -140,6 +143,18 @@ internal static class HskCombatExtendedSync
         }
     }
     private static void SyncInventory<T>(SyncWorker sync, ref T value) where T : class { }
+
+    // CE constructs generic slots at runtime. Their short hashes are not reliable on the wire.
+    private static void SyncGenericLoadoutDef<T>(SyncWorker sync, ref T value) where T : Def, new()
+    {
+        if (sync.isWriting)
+        {
+            sync.Write(value?.defName ?? "");
+            return;
+        }
+        string name = sync.Read<string>();
+        value = name.Length == 0 ? null : DefDatabase<T>.GetNamed(name);
+    }
 
     private static void RegisterAutoloaderControls()
     {

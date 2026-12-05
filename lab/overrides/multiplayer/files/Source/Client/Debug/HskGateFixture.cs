@@ -27,11 +27,13 @@ internal sealed record HskGateFixture(Building Sender, Building Receiver, int Pa
         return new HskGateFixture(sender, receiver, passenger.thingIDNumber, false);
     }
 
-    internal HskGateFixture AfterReload(Map map)
+    internal HskGateFixture AfterReload(Map map, bool reloaded)
     {
         Building Resolve(Building previous) => map.listerThings.AllThings.OfType<Building>()
-            .Single(gate => gate.thingIDNumber == previous.thingIDNumber && gate.def == previous.def);
-        return new HskGateFixture(Resolve(Sender), Resolve(Receiver), PassengerId, true);
+            .FirstOrDefault(gate => gate.thingIDNumber == previous.thingIDNumber && gate.def == previous.def);
+        var sender = Resolve(Sender);
+        var receiver = Resolve(Receiver);
+        return sender == null || receiver == null ? null : new HskGateFixture(sender, receiver, PassengerId, reloaded);
     }
 }
 

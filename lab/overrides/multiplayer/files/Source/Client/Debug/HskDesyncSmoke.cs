@@ -34,6 +34,7 @@ internal static class HskDesyncSmoke
     private sealed record Run(Game Game, Map Map, int Start, TimeSpeed OriginalSpeed, Action<string> Completed)
     {
         public List<Outcome> Results { get; } = new();
+        public HashSet<string> Plan { get; set; }
         public bool CommandsStarted { get; set; }
         public int LiveStart { get; set; } = -1;
         public int MapTick { get; set; }
@@ -63,6 +64,12 @@ internal static class HskDesyncSmoke
         var names = checks.Select(check => check.Name).Concat(HskCommandScenarios.Names(fixtures != null)).Append(AfterTicks);
         if (fixtures != null)
             names = names.Append("inventory-haul-no-unload");
+        if (completed != null)
+        {
+            names = names.Where(name => !HskFullQuicktest.Retained.Contains(name));
+            run.Plan = names.ToHashSet();
+            HskFullQuicktest.Plan(run.Plan.Count);
+        }
         Write(run, "begin", "RUNNING", string.Join(",", names));
         foreach (var check in checks)
             Sample(run, check.Name, () => check.Name == "drug-policy" && fixtures != null
@@ -92,6 +99,13 @@ internal static class HskDesyncSmoke
         {
             if (pending is not { } run)
                 return;
+            if (run.Completed != null)
+            {
+                if (!HskFullQuicktest.TwoPlayersReady)
+                    HskFullQuicktest.WaitForPeer();
+                if (HskFullQuicktest.AwaitingRecovery || Current.Game != run.Game || !Find.Maps.Contains(run.Map))
+                    return;
+            }
             if (Current.Game != run.Game || !Find.Maps.Contains(run.Map))
             {
                 Finish(() => Skip("map-unavailable"));
@@ -114,6 +128,8 @@ internal static class HskDesyncSmoke
                 }
 
                 run.LiveStart = TickPatch.Timer;
+                if (run.Completed != null)
+                    HskFullQuicktest.LiveChecks();
                 run.MapTick = mapTime.mapTicks;
                 if (CanControlTime && clock.DesiredTimeSpeed == TimeSpeed.Paused &&
                     mapTime.ActualRateMultiplier(TimeSpeed.Normal) > 0f)
@@ -137,7 +153,27 @@ internal static class HskDesyncSmoke
     [HarmonyPatch(typeof(SyncCoordinator), "HandleDesync")]
     private static class FinishOnDesync
     {
-        static void Prefix() => Finish(() => new Outcome("FAIL", "multiplayer-desynced"), desynced: true);
+        static void Prefix()
+        {
+            if (HskFullQuicktest.Active && Multiplayer.LocalServer == null)
+            {
+                string name = HskCommandScenarios.ActiveCaseName ?? AfterTicks;
+                if (pending != null)
+                    Sample(pending, name, () => new Outcome("FAIL", "multiplayer-desynced"));
+                HskFullQuicktest.OnDesync(name);
+                Suspend();
+                return;
+            }
+            if (pending?.Completed == null)
+                Finish(() => new Outcome("FAIL", "multiplayer-desynced"), desynced: true);
+        }
+    }
+
+    internal static void Suspend()
+    {
+        if (pending?.Completed == null) return;
+        pending = null;
+        HskCommandScenarios.Suspend();
     }
 
     [HarmonyPatch(typeof(Multiplayer), nameof(Multiplayer.StopMultiplayer))]
@@ -277,8 +313,13 @@ internal static class HskDesyncSmoke
             outcome = new Outcome("FAIL", exception.GetType().Name);
             Log.Error($"HSK smoke {check}: {exception}");
         }
-        run.Results.Add(outcome);
-        Write(run, check, outcome.Status, outcome.Evidence);
+        if (run.Plan == null || run.Plan.Contains(check))
+        {
+            run.Results.Add(outcome);
+            Write(run, check, outcome.Status, outcome.Evidence);
+            if (run.Plan != null)
+                HskFullQuicktest.CaseFinished(check);
+        }
         return outcome;
     }
 

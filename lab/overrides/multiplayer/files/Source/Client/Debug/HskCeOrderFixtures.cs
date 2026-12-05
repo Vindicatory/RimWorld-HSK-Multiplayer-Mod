@@ -61,6 +61,8 @@ internal static partial class HskCommandFixtures
                 worker.apparel.Wear(apparel);
                 Inventory("ce-order-reload-ammo", props.ammoDef,
                     Math.Max(1, Math.Max(props.ammoCountToRefill, props.ammoCountPerCharge)));
+                Inventory("ce-order-reload-extra", props.ammoDef,
+                    Math.Max(1, Math.Max(props.ammoCountToRefill, props.ammoCountPerCharge)));
                 Keep("ce-order-reload-apparel", apparel);
             }
             else apparel.Destroy();

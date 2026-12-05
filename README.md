@@ -67,9 +67,11 @@ The Quicktest console stays open during and after startup. Type `kill` and press
 Start-HSK-Host+Client.cmd --test-all
 ```
 
-Prepare Quicktest with the current build first. The .NET launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts two clients with a temporary colony. The host places the test fixtures and replays the complete suite after both players have joined. Quicktest requests a fresh Multiplayer join point, reconnects the client, and repeats the suite with fresh fixtures in that colony.
+Prepare Quicktest with the current build first. The .NET launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts the host and client with a temporary colony. The host places fixtures and starts the suite once both players join. The in-game bar shows the current phase, scenario, and completed count. Quicktest creates a fresh Multiplayer join point before the planned rejoin, then repeats the suite on the restored colony.
 
-The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed. On a desync, Quicktest uses the same single rejoin attempt to continue with fresh test fixtures and keeps the first phase's failed result.
+After a desync, Quicktest waits for the diagnostic archive and reconnects automatically. It keeps the interrupted result and resumes the remaining scenarios in the same phase. It rebuilds fixtures and repeats successful setup commands only when a remaining scenario needs them. Repeated failures without progress stop recovery. The report records each desync and archive name.
+
+The console prints the combined result and the path to `TestAll-<token>.txt` in `.lab/r/HSK-quicktest/`. After the launcher writes the report, the host offers to close both test instances. Exit code `0` requires both game phases and every declared check to pass. Exit code `1` indicates a failure. Exit code `2` indicates an incomplete game run, including a skipped required scenario or a blocked phase. A preflight failure blocks startup. An audit or offline test failure stays in the report while the game checks proceed.
 
 Use the regular launcher for manual sessions. The **Run all desync tests** debug action and `Test-HSK.cmd smoke` remain available for existing saves and logs.
 

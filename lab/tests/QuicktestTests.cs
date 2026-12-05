@@ -115,6 +115,48 @@ public class QuicktestTests
         var report = File.ReadAllText(Directory.GetFiles(run, "TestAll-*.txt").Single());
         Assert.That(report, Does.Contain($"Offline result: {offlineResult}").And.Contain("initial-check").And.Contain("rejoin-check"));
         Assert.That(report, Does.Not.Contain("stale-run"));
+        Assert.That(File.ReadAllText(Directory.GetFiles(run, "Quicktest-Done-*.txt").Single()),
+            Is.EqualTo(expectedCode == 0 ? "PASS" : expectedCode == 1 ? "FAIL" : "INCOMPLETE"));
+    }
+
+    [Test]
+    public void RecoveredReportKeepsTheDesyncAndComparesOnlyPairedAttempts()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string Log(bool host) => string.Join("\n", new[]
+        {
+            $"HSK_FULL {token} attempt initial 0 40/3",
+            "HSK_SMOKE 40/3 begin RUNNING first,broken,last",
+            "HSK_SMOKE 40/3 first PASS paired",
+            host ? "HSK_SMOKE 40/3 last PASS host-ran-ahead" : "HSK_SMOKE 40/3 broken FAIL multiplayer-desynced",
+            $"HSK_FULL {token} attempt initial 1 80/3",
+            "HSK_SMOKE 80/3 begin RUNNING last",
+            "HSK_SMOKE 80/3 last PASS after-reconnect",
+            $"HSK_FULL {token} attempt rejoin 2 120/3",
+            "HSK_SMOKE 120/3 begin RUNNING rejoin-check",
+            "HSK_SMOKE 120/3 rejoin-check PASS checkpoint",
+            $"HSK_FULL {token} summary FAIL completed",
+        });
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.CompleteFull(run, token, Log(true), Log(false), output), Is.EqualTo(1));
+        Assert.That(output.ToString(), Does.Contain("FAIL broken").And.Contain("PASS last after-reconnect")
+            .And.Not.Contain("host-ran-ahead"));
+    }
+
+    [Test]
+    public void RecoveryRetainsOnlyMutuallyFinishedCasesAndRebuildsPreviouslySuccessfulSetup()
+    {
+        var retained = Multiplayer.Client.HskQuicktestResumePlan.Retained(
+            new[] { "first", "ce-melee-equipment", "host-ahead" },
+            new[] { "first", "ce-melee-equipment" }, new[] { "broken" }).ToHashSet();
+        var failed = new HashSet<string> { "broken" };
+        Assert.That(retained, Is.EquivalentTo(new[] { "first", "broken", "ce-melee-equipment" }));
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand("first", retained, failed), Is.False);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand("broken", retained, failed), Is.False);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand("ce-melee-equipment", retained, failed), Is.True);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand("host-ahead", retained, failed), Is.True);
     }
 
     [Test]

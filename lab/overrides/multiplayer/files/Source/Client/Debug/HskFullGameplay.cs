@@ -180,6 +180,10 @@ internal sealed class HskFullGameplay
 
     internal bool Advance(int actor, bool timedOut, Action<string, string, string> report)
     {
+        if (HskFullQuicktest.Active)
+            foreach (string name in LiveNames)
+                if (HskFullQuicktest.Retained.Contains(name))
+                    reported.Add(name);
         if (!RifleReloadOrdered)
             Report("ce-rifle-magazine-refilled", "SKIP", "reload-order-unconfirmed", report);
         else if (!reported.Contains("ce-rifle-magazine-refilled"))
@@ -207,7 +211,7 @@ internal sealed class HskFullGameplay
 
         if (SnapOutOrderTick is not int before || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
             Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);
-        else if (!reported.Contains(SnapOutAttempt) && subject.mindState.lastAssignedInteractTime != before)
+        else if (!reported.Contains(SnapOutAttempt) && subject.mindState.lastAssignedInteractTime >= before)
             Report(SnapOutAttempt, "PASS",
                 $"pawn={subject.thingIDNumber}|attempt={subject.mindState.lastAssignedInteractTime}|job={subject.CurJobDef?.defName}|mental={subject.MentalState?.def.defName}|rng={map.AsyncTime().randState:X16}",
                 report);

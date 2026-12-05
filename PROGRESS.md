@@ -2,6 +2,16 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Full Quicktest recovery and desync 54
+
+Run `18681-12171-457` reported 134 initial passes, 13 failures and 12 skips on each peer. The launcher was stopped before the rejoin phase finished. The client began replaying older commands after the planned rejoin and threw on missing fixtures and unspawned pawns starting at tick 847. Archive 54 records a map RNG mismatch at tick 7770. At the first retained trace, tick 7741, the peers already had different pawns in the health tick and different next thing IDs (14776 host, 14055 client). The archive does not establish an independent RNG source before the stale replay.
+
+Full Quicktest now requests a current join point for the planned rejoin. On a desync, it waits for the archive, preserves the current failure, and continues the same phase with the scenarios that did not finish on both peers. It restores fixture dependencies and stops when recovery repeatedly makes no progress. The final report compares each matched attempt, retains earlier failures, and supplies the result for the host's close prompt. Both instances show in-game progress.
+
+Confirmed additional fixes cover static synchronized fields registered by attributes, CE generic loadout definition serialization, the CE worn-apparel inventory reload job, and test assertions for inherited turret methods, extended loadout ownership, hold records, Snap Out interaction time, and the ended negotiation job ID. The latest logs also contain a missing Pick Up And Haul order, railgun target rejection, salvage timeout, and a reflection preload warning. Their causes remain open. The next paired run should validate fresh checkpoint recovery and narrow those failures.
+
+The Release build, 242 Multiplayer tests, and 78 lab tests passed. The lab regressions cover retained results, fixture prerequisites, the merged attempt report, and the completion signal. The hash-verified build was installed in Quicktest. Preflight reported zero errors and 41 review items across 148 packages and 209 DLLs.
+
 ## Milestone 4: Remaining captured HSK player commands
 
 Added scenarios for 25 more registrations across Locks, Rename Everything, Packable Containers, Tech Advancing, Set Up Camp, Defensive Positions, RimFridge, Armor Racks, and CE autoloaders. Lock checks exercise wanted settings, the lock designation, and owner transfer between doors. The rename checks cover grouped and single-object edits. Rename Everything registered four instance callbacks whose target types had no dedicated serializer. The bridge reconstructs these callback targets from their explicit operands or from the rename dialog's list of selected comps.

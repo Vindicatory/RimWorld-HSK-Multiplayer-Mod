@@ -85,7 +85,7 @@ internal static partial class HskCommandFixtures
         Log.Message($"HSK_FIXTURE map={map.uniqueID} hauler={colonist.thingIDNumber} haul-item={item.thingIDNumber}");
     }
 
-    internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous)
+    internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous, bool reloadedGate)
     {
         var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
         var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
@@ -113,7 +113,7 @@ internal static partial class HskCommandFixtures
                 throw new InvalidOperationException("Failed to stock the test crate.");
 
             var (hauler, item) = SpawnHaul(map, haulCell, haulDef, created, zone => stockpile = zone);
-            var operatorPawn = SpawnPawn(map, turretCells.Worker, created: created);
+            var operatorPawn = SpawnPawn(map, turretCells.Worker, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created);
             var opener = SpawnPawn(map, crateCells.Worker, created: created);
             var salvager = SpawnPawn(map, wreckCells.Worker,
                 pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction), created);
@@ -128,7 +128,7 @@ internal static partial class HskCommandFixtures
                     footprint.TryReserve(GenAdj.OccupiedRect(cell, Rot4.North, targetDef.Size)), IntVec3.Invalid);
             var meleeTarget = targetCell.IsValid ? SpawnBuilding(map, targetDef, targetCell, created: created) : null;
             stage = "stargates";
-            var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map);
+            var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map, reloadedGate);
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, hauler, item, haulCell, operatorPawn, opener, salvager, formation, gate, meleeTarget);
             foreach (string name in HskCommandScenarios.FixtureTypes)

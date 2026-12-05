@@ -125,7 +125,7 @@ internal static partial class HskCommandScenarios
         {
             var pawn = OrderWorker;
             if (pawn == null || OrderFixture("ce-order-reload-apparel") is not Apparel apparel ||
-                OrderFixture("ce-order-reload-ammo") is not { } ammo)
+                OrderFixture("ce-order-reload-extra") is not { } ammo)
                 return Prepared.Skip("missing-worn-armor-reload-fixture");
             var comp = apparel.GetComp<CompApparelReloadable>();
             if (comp == null || comp.RemainingCharges >= comp.MaxCharges || !pawn.inventory.innerContainer.Contains(ammo))
@@ -137,10 +137,10 @@ internal static partial class HskCommandScenarios
                 .FirstOrDefault(c => gizmo.IsInstanceOfType(c) && !c.Disabled)?.action;
             string Read() => pawn.CurJob is { } job && job.def == JobDefOf.Reload && job.targetA.Thing == apparel &&
                 job.targetQueueB?.Count == 1 && job.targetQueueB[0].Thing is { } stack && stack.Spawned && stack.def == ammo.def
-                ? $"{job.count}/{stack.stackCount}" : "missing-worn-armor-reload-order";
+                && stack.stackCount >= count ? job.count.ToString() : "missing-worn-armor-reload-order";
             return new Prepared(new Queue<Step>(new[]
             {
-                new Step(players[0], null, action, Control, Read, $"{count}/{count}"),
+                new Step(players[0], null, action, Control, Read, count.ToString()),
             }), apparel.thingIDNumber);
         }
     }

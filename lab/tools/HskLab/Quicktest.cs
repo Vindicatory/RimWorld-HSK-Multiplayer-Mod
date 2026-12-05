@@ -144,6 +144,8 @@ internal static class Quicktest
         var readyPath = Path.Combine(run, "Quicktest-Ready.txt");
         var layoutUntil = TimeSpan.FromMinutes(4);
         var nextCheck = TimeSpan.Zero;
+        var lastTestProgress = TimeSpan.Zero;
+        int progressRows = 0;
         bool ready = false;
         bool timeoutPrinted = false;
         bool clientLoaded = false;
@@ -201,12 +203,24 @@ internal static class Quicktest
 
             if (full)
             {
+                int rows = Lines(host).Concat(Lines(client)).Count(line =>
+                    line.StartsWith("HSK_SMOKE ", StringComparison.Ordinal) ||
+                    line.StartsWith($"HSK_FULL {token} ", StringComparison.Ordinal));
+                if (rows > progressRows)
+                {
+                    progressRows = rows;
+                    lastTestProgress = clock.Elapsed;
+                }
                 int? status = SmokeReport.CompleteFull(run, token, host, client, output);
                 if (status != null)
-                    return status.Value;
-                if (clock.Elapsed >= TimeSpan.FromMinutes(12))
                 {
-                    var message = "BLOCKED Full Quicktest timed out. See both Player.log files for the last completed phase.";
+                    File.WriteAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt"),
+                        status == 0 ? "PASS" : status == 1 ? "FAIL" : "INCOMPLETE");
+                    return status.Value;
+                }
+                if (clock.Elapsed - lastTestProgress >= TimeSpan.FromMinutes(12))
+                {
+                    var message = "BLOCKED Full Quicktest reported no progress for 12 minutes. See both Player.log files.";
                     File.AppendAllText(ReportPath(run, token), message + Environment.NewLine);
                     output.WriteLine(message);
                     return 2;

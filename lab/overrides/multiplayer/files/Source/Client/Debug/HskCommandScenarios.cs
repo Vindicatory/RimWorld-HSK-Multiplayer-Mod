@@ -26,6 +26,12 @@ internal static partial class HskCommandScenarios
     internal static void Begin(Map map, Action<string, string, string> report, HskFullGameplay fixtures) =>
         current = new Run(map, report, fixtures);
     internal static bool Advance() => current == null || current.Advance();
+    internal static string ActiveCaseName => current?.ActiveCaseName;
+    internal static void Suspend()
+    {
+        current?.WriteCoverage();
+        current = null;
+    }
     internal static bool AdvanceLive(int elapsed, bool timedOut) => current == null || current.AdvanceLive(elapsed, timedOut);
     internal static void End(string reason, bool desynced)
     {
@@ -151,12 +157,20 @@ internal static partial class HskCommandScenarios
         private HskHaulScenario haul;
         private bool liveReported;
 
+        internal string ActiveCaseName => caseIndex < cases.Length ? cases[caseIndex].Name : null;
+        internal void WriteCoverage()
+        {
+            if (fixtures != null)
+                HskFullQuicktest.RecordCoverage(assertedCommands);
+        }
+
         public Run(Map map, Action<string, string, string> report, HskFullGameplay fixtures)
         {
             this.map = map;
             this.report = report;
             this.fixtures = fixtures;
-            cases = fixtures == null ? standardCases : FullCases().ToArray();
+            cases = fixtures == null ? standardCases : FullCases().Where(test => HskQuicktestResumePlan.RunCommand(
+                test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases)).ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }
@@ -298,6 +312,8 @@ internal static partial class HskCommandScenarios
 
         public bool AdvanceLive(int elapsed, bool timedOut)
         {
+            if (fixtures != null && HskFullQuicktest.Retained.Contains(HskHaulScenario.LiveName))
+                liveReported = true;
             if (haul != null && !liveReported)
             {
                 var (status, details) = haul.Sample(elapsed, timedOut);
@@ -330,8 +346,8 @@ internal static partial class HskCommandScenarios
             if (status == "PASS")
                 foreach (int id in caseCommands) assertedCommands[id] = name;
             caseCommands.Clear();
-            if (fixtures != null && caseIndex == cases.Length && HskFullQuicktest.CoverageFile is { } file)
-                HskCommandInventory.WriteCoverage(file, assertedCommands);
+            if (caseIndex == cases.Length)
+                WriteCoverage();
             if (name == "ce-rifle-unload-reload") fixtures.RifleReloadOrdered = status == "PASS";
             if (name == "ce-melee-attack-order") fixtures.MeleeAttackOrdered = status == "PASS";
             report(name, status, details);
