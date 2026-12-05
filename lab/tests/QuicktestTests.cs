@@ -119,6 +119,23 @@ public class QuicktestTests
     }
 
     [Test]
+    public void IncludesTheHostInspectorRegressionInTheFullResult()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        static string Phase(string phase, int attempt, int tick) => $"HSK_FULL {token} attempt {phase} {attempt} {tick}/3\n" +
+            $"HSK_SMOKE {tick}/3 begin RUNNING after-ticks\nHSK_SMOKE {tick}/3 after-ticks PASS same\n" +
+            $"HSK_SMOKE {tick}/3 summary PASS passed=1,failed=0,skipped=0\n";
+        string log = Phase("initial", 0, 40) + Phase("rejoin", 1, 80);
+        using var output = new StringWriter();
+
+        Assert.That(SmokeReport.CompleteFull(run, token, log + "HSK_UI_CHECK stale FAIL old\n", log, output), Is.Zero);
+        Assert.That(SmokeReport.CompleteFull(run, token, log + $"HSK_UI_CHECK {token} FAIL missing-bio\n", log, output), Is.EqualTo(1));
+        Assert.That(output.ToString(), Does.Contain("FAIL missing-bio").And.Not.Contain("FAIL old"));
+    }
+
+    [Test]
     public void ReportsEvidenceWithSpacesAndComparesItInBothPhases()
     {
         PrepareProfile();

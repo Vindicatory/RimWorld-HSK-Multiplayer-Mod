@@ -225,7 +225,13 @@ internal sealed class HskFullGameplay
                 $"live-test-timeout|order-map-tick={probe.StartedAt}|attempt={subject.mindState.lastAssignedInteractTime}|mental={subject.MentalState?.def.defName ?? "none"}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|distance={counselor.Position.DistanceToSquared(subject.Position)}",
                 report);
 
-        if (!timedOut && actor >= 0)
+        if (Operator.Downed || Operator.Dead)
+        {
+            string reason = $"operator-incapacitated:{Operator.thingIDNumber}|stage={turretStage}|job={Operator.CurJobDef?.defName ?? "none"}";
+            Report(Burst, "SKIP", reason, report);
+            Report(Reload, "SKIP", reason, report);
+        }
+        else if (!timedOut && actor >= 0)
         {
             try
             {

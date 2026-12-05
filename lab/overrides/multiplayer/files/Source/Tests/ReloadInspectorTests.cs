@@ -6,6 +6,28 @@ namespace Multiplayer.Tests;
 
 public class ReloadInspectorTests
 {
+    [TestCase(true, false, false, true)]
+    [TestCase(true, true, true, true)]
+    [TestCase(true, true, false, false)]
+    [TestCase(false, false, true, false)]
+    public void RequestsTheThemeAfterMenuBypassOrAssetReset(bool initialized, bool saved, bool changed, bool expected) =>
+        Assert.That(ReloadInspector.NeedsThemeApplication(initialized, saved, changed), Is.EqualTo(expected));
+
+    [Test]
+    public void ReopensTheNewVisibleTabWithItsOpenCallback()
+    {
+        var hidden = new Tab(false);
+        var current = new Tab(true);
+        var reopened = new List<Tab>();
+
+        Assert.That(ReloadInspector.Reopen(new[] { hidden, current }, typeof(Tab), tab => tab.Visible, reopened.Add), Is.True);
+        Assert.That(reopened, Is.EqualTo(new[] { current }));
+        Assert.That(ReloadInspector.Reopen(new[] { hidden }, typeof(Tab), tab => tab.Visible, reopened.Add), Is.False);
+        Assert.That(reopened, Has.Count.EqualTo(1));
+    }
+
+    private sealed record Tab(bool Visible);
+
     [TestCase(true)]
     [TestCase(false)]
     public void RestoreSelectsResolvedItemsInOrderBeforeCheckingTab(bool tabVisible)

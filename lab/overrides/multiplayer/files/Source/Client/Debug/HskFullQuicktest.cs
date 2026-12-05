@@ -41,6 +41,8 @@ internal static partial class HskFullQuicktest
 
     private static string PhaseName => phase == 0 ? "initial" : "rejoin";
     internal static bool Active => token != null && !finished;
+    internal static bool ProbeHostInspector => Active && phase == 0 && phaseDone && Multiplayer.LocalServer != null;
+    internal static string UiCheckMarker => $"HSK_UI_CHECK {token}";
     internal static bool AwaitingRecovery => recovering;
     internal static HashSet<string> Retained => retained;
     internal static HashSet<string> FailedCases => failedCases;

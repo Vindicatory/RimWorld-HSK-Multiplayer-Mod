@@ -20,4 +20,19 @@ internal static class ReloadInspector
 
     internal static bool NeedsThemeLoader(bool reloading, bool cameraExists, bool loaderExists) =>
         !reloading || (cameraExists && !loaderExists);
+
+    internal static bool NeedsThemeApplication(bool initialized, bool savedVanilla, bool changedDuringReload) =>
+        initialized && (!savedVanilla || changedDuringReload);
+
+    internal static bool Reopen<T>(IEnumerable<T> tabs, Type previousTab, Predicate<T> visible, Action<T> open)
+    {
+        if (tabs == null || previousTab == null) return false;
+        foreach (var tab in tabs)
+        {
+            if (tab.GetType() != previousTab || !visible(tab)) continue;
+            open(tab);
+            return true;
+        }
+        return false;
+    }
 }

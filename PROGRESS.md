@@ -2,6 +2,18 @@
 
 Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Host theme and inspector after an in-place reload
+
+Run `8426-20668-8916` completed both phases and wrote the combined report and close signal. No new desync appeared. Both peers recorded 138 passes, one failure, and 20 skips initially, followed by 131 passes, zero failures, and 28 skips after rejoin. Wreck cargo and the Snap Out attempt passed in both phases. The report verified 156 of 643 registered player commands on both peers in both phases, leaving 487 without a paired pass.
+
+Quicktest starts the host directly in play, while RimThemesLite normally applies its theme from the main menu on its first draw. The Multiplayer compatibility patch now applies the local theme on the first eligible play frame when that initialization is still pending. On host reloads it checks the selected theme, button atlas, and option color and schedules a reapply if the state changed. Both paths use isolated random state.
+
+A checkpoint rebuilds the UI root and its main tab windows. The restore path now reopens the previous main tab where applicable and runs the selected pawn tab's open callback on the rebuilt interface. The old UI log had an empty selection at both checkpoints, so it could not establish why most tabs disappeared during manual play. The planned Quicktest checkpoint now opens Bio for a test colonist when the host inspector is free. The report checks the same selection, visible tabs, open tab, and local theme assets on the first play frame after reload.
+
+The single gameplay failure was the initial turret reload. The command replayed on both peers and the nearby ammo remained available, but the operator was downed. That interrupted fixture now produces a named skip. The logs do not establish what downed the operator.
+
+The Release build passed 254 Multiplayer tests and 83 lab tests. The regressions cover theme initialization after menu bypass, reopening a fresh visible inspector tab, and carrying the interface result into the report. The hash-verified build was installed in Quicktest. Preflight found zero errors and 41 review items across 148 active packages and 209 DLLs. The next in-game pass should verify the host's rendered buttons and the Bio tab across the planned reload.
+
 ## Full Quicktest finishes and exposes three live fixture failures
 
 Run `2124-4984-28622` passed the offline checks and finalized its report. The initial phase ended with 119 passes, three failures, and 37 skips per peer. The rejoin phase ended with 117 passes, one failure, and 41 skips. Both peers recorded the same failures, and the launcher wrote the completion and shutdown signals. No new desync archive was created.

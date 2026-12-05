@@ -67,7 +67,7 @@ The Quicktest console stays open during and after startup. Type `kill` and press
 Start-HSK-Host+Client.cmd --test-all
 ```
 
-Prepare Quicktest with the current build first. The .NET launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts the host and client with a temporary colony. The host places fixtures and starts the suite once both players join. The in-game bar shows the current phase, scenario, and completed count. Quicktest creates a fresh Multiplayer join point before the planned rejoin, then repeats the suite on the restored colony.
+Prepare Quicktest with the current build first. The .NET launcher runs profile preflight, the gameplay determinism audit, and both offline test projects. It then starts the host and client with a temporary colony. The host places fixtures and starts the suite once both players join. The in-game bar shows the current phase, scenario, and completed count. Quicktest creates a fresh Multiplayer join point before the planned rejoin, then repeats the suite on the restored colony. When the host inspector is free, Quicktest opens Bio on a colonist and checks the visible tabs and local theme after the checkpoint. The combined report includes the `HSK_UI_CHECK` result.
 
 After a desync, Quicktest waits for the diagnostic archive and reconnects automatically. It keeps the interrupted result and resumes the remaining scenarios in the same phase. It rebuilds fixtures and repeats successful setup commands only when a remaining scenario needs them. Repeated failures without progress stop recovery. The report records each desync and archive name.
 

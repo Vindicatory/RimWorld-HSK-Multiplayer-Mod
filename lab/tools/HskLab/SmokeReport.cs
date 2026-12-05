@@ -121,9 +121,14 @@ internal static class SmokeReport
                 line.StartsWith($"HSK_FULL {token} world-ready ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} phase-queued ", StringComparison.Ordinal)))
                 writer.WriteLine(line);
+        string uiPrefix = $"HSK_UI_CHECK {token} ";
+        var uiChecks = Quicktest.Lines(host).Where(line => line.StartsWith(uiPrefix, StringComparison.Ordinal)).ToArray();
+        foreach (string line in uiChecks)
+            writer.WriteLine(line);
         string desyncMarker = $@"(?m)^{prefix} desync ";
         bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Status == "FAIL" || clientSummary.Status == "FAIL" ||
-            Regex.IsMatch(host, desyncMarker) || Regex.IsMatch(client, desyncMarker);
+            Regex.IsMatch(host, desyncMarker) || Regex.IsMatch(client, desyncMarker) ||
+            uiChecks.Any(line => line.StartsWith(uiPrefix + "FAIL ", StringComparison.Ordinal));
         bool pending = (!failed && !offline.Contains("Offline result: PASS")) ||
             hostSummary.Status == "INCOMPLETE" || clientSummary.Status == "INCOMPLETE";
         var attempts = ReadAttempts(host, prefix);
