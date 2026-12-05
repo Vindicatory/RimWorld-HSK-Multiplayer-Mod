@@ -136,7 +136,7 @@ internal static partial class HskCommandScenarios
 
         private Prepared PrepareCeUpdateLoadout()
         {
-            var pawn = OrderWorker;
+            var pawn = OrderFixture("ce-loadout-worker") as Pawn;
             var stack = OrderFixture("ce-loadout-request");
             var extended = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
             if (pawn == null || stack == null || extended == null) return Prepared.Skip("no-personal-loadout-fixture");

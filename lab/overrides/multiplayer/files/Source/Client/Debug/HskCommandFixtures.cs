@@ -121,7 +121,10 @@ internal static partial class HskCommandFixtures
             var operatorPawn = SpawnPawn(map, turretCells.Worker, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created);
             var opener = SpawnPawn(map, crateCells.Worker, created: created);
             var salvager = SpawnPawn(map, wreckCells.Worker,
-                pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction), created);
+                pawn => !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction) &&
+                    pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation), created);
+            salvager.skills.GetSkill(SkillDefOf.Construction).Level = 16;
+            wreck.SetForbidden(false, false);
             var formation = CandidateCells(map)
                 .Where(cell => footprint.TryReserve(new[] { cell }))
                 .Distinct().Take(2).Select(cell => SpawnPawn(map, cell, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created)).ToArray();

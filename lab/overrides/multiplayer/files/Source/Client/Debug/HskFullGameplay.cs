@@ -213,6 +213,13 @@ internal sealed class HskFullGameplay
             Report("wreck-food-loot", deployed ? "PASS" : "FAIL",
                 deployed ? LootEvidence(new[] { wreckMeal }) : $"cargo-not-deployed:{wreckMeal.thingIDNumber}", report);
         }
+        else if (timedOut && !reported.Contains("wreck-food-loot"))
+        {
+            bool incapacitated = Salvager.Downed || Salvager.Dead;
+            bool marked = map.designationManager.DesignationOn(Wreck, DesignationDefOf.Deconstruct) != null;
+            Report("wreck-food-loot", incapacitated ? "SKIP" : "FAIL",
+                $"salvage-{(incapacitated ? "worker-incapacitated" : "not-completed")}|job={Salvager.CurJobDef?.defName ?? "none"}|designated={marked}|worker={Salvager.thingIDNumber}|wreck={Wreck.thingIDNumber}", report);
+        }
 
         if (SnapOutAttemptProbe is not { } probe || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
             Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);

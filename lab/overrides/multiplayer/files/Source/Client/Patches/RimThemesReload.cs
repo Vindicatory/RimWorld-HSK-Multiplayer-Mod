@@ -18,23 +18,28 @@ internal static class RimThemesReload
     private static readonly FieldInfo cursorFirstSet = themes == null ? null : AccessTools.Field(themes, "cursorFirstSet");
     private static readonly MethodInfo apply = themes == null ? null : AccessTools.DeclaredMethod(themes, "changeThemeNow",
         new[] { typeof(string), typeof(bool) });
+    private static readonly MethodInfo getThemeTexture = themes == null ? null : AccessTools.DeclaredMethod(themes,
+        "getThemeTex", new[] { typeof(string), typeof(string), typeof(string) });
     private static string restoreKey;
     private static bool triedInitialization;
 
-    internal sealed record State(string Key, bool SavedVanilla, Color OptionColor, string Atlas);
+    internal sealed record State(string Key, bool SavedVanilla, Color OptionColor, string Atlas, string ThemeAtlas);
 
     internal static State Capture()
     {
         if (themeKey?.GetValue(null) is not string key) return null;
-        var atlas = Widgets.ButtonBGAtlas;
-        string button = "missing";
-        if (atlas != null)
-        {
-            button = $"{atlas.name}/{atlas.width}x{atlas.height}";
-            if (atlas.isReadable)
-                button += $"/{atlas.GetPixel(atlas.width / 4, atlas.height / 4)}:{atlas.GetPixel(atlas.width / 2, atlas.height / 2)}";
-        }
-        return new State(key, savedVanilla?.GetValue(null) is true, Widgets.NormalOptionColor, button);
+        var themed = getThemeTexture?.Invoke(null, new object[] { "Widgets", nameof(Widgets.ButtonBGAtlas), key }) as Texture2D;
+        return new State(key, savedVanilla?.GetValue(null) is true, Widgets.NormalOptionColor,
+            DescribeAtlas(Widgets.ButtonBGAtlas), DescribeAtlas(themed));
+    }
+
+    private static string DescribeAtlas(Texture2D atlas)
+    {
+        if (atlas == null) return "missing";
+        string shape = $"{atlas.name}/{atlas.width}x{atlas.height}";
+        if (!atlas.isReadable) return shape;
+        try { return $"{shape}/{atlas.GetPixel(atlas.width / 4, atlas.height / 4)}:{atlas.GetPixel(atlas.width / 2, atlas.height / 2)}"; }
+        catch (UnityException) { return shape; }
     }
 
     internal static void Restore(State before)

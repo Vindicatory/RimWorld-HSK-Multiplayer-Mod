@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Client.Saving;
 
@@ -23,6 +24,9 @@ internal static class ReloadInspector
 
     internal static bool NeedsThemeApplication(bool initialized, bool savedVanilla, bool changedDuringReload) =>
         initialized && (!savedVanilla || changedDuringReload);
+
+    internal static T ProbeSubject<T>(IEnumerable<T> candidates, Func<T, bool> hasBio, Func<T, int> id) =>
+        candidates == null ? default : candidates.Where(hasBio).OrderBy(id).FirstOrDefault();
 
     internal static bool Reopen<T>(IEnumerable<T> tabs, Type previousTab, Predicate<T> visible, Action<T> open)
     {

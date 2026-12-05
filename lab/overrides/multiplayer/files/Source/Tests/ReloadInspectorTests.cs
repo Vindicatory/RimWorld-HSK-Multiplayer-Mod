@@ -6,6 +6,14 @@ namespace Multiplayer.Tests;
 
 public class ReloadInspectorTests
 {
+    [Test]
+    public void ChoosesTheSameEligibleBioSubjectFromEitherPawnOrder()
+    {
+        var colonists = new[] { (Id: 8, HasBio: true), (Id: 2, HasBio: false), (Id: 4, HasBio: true) };
+        Assert.That(ReloadInspector.ProbeSubject(colonists, pawn => pawn.HasBio, pawn => pawn.Id).Id, Is.EqualTo(4));
+        Assert.That(ReloadInspector.ProbeSubject(colonists.Reverse(), pawn => pawn.HasBio, pawn => pawn.Id).Id, Is.EqualTo(4));
+    }
+
     [TestCase(true, false, false, true)]
     [TestCase(true, true, true, true)]
     [TestCase(true, true, false, false)]

@@ -15,6 +15,13 @@ internal static class HskEquipmentSelection
     internal static T Primary<T>(bool ready, IEnumerable<T> inventory, Func<T, bool> eligible, Func<T, int> id) where T : class =>
         ready && inventory != null ? inventory.Where(eligible).OrderBy(id).FirstOrDefault() : null;
 
+    internal static List<T> ReloadTargets<T>(IEnumerable<T> candidates, Predicate<T> usable, Func<T, int> quantity,
+        int minimum) where T : class
+    {
+        var targets = candidates?.Where(item => item != null && usable(item)).Distinct().ToList();
+        return targets is { Count: > 0 } && targets.Sum(quantity) >= minimum ? targets : null;
+    }
+
     // CE iterates this newly constructed table when consuming generic slots and choosing excess items.
     internal static void OrderCounts(IDictionary counts, Func<object, string> name)
     {

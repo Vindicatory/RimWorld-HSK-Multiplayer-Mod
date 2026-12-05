@@ -6,6 +6,23 @@ namespace Multiplayer.Tests;
 
 public class EquipmentSelectionTests
 {
+    [Test]
+    public void ReloadTargetsRejectFailedDropsAndPreserveEnoughDistinctSpawnedAmmo()
+    {
+        var first = new AmmoTarget(true, 2);
+        var second = new AmmoTarget(true, 3);
+        var unreachable = new AmmoTarget(false, 50);
+        AmmoTarget[] mixed = { null!, first, unreachable, first, second };
+
+        Assert.That(HskEquipmentSelection.ReloadTargets(mixed, target => target.Spawned, target => target.Count, 5),
+            Is.EqualTo(new[] { first, second }));
+        Assert.That(HskEquipmentSelection.ReloadTargets(mixed, target => target.Spawned, target => target.Count, 6), Is.Null);
+        Assert.That(HskEquipmentSelection.ReloadTargets(new[] { null!, unreachable }, target => target.Spawned,
+            target => target.Count, 1), Is.Null);
+    }
+
+    private sealed record AmmoTarget(bool Spawned, int Count);
+
     private class Component { }
     private sealed class Derived : Component { }
 

@@ -1,6 +1,16 @@
 # HSK Multiplayer work log
 
-Updated 2026-12-05. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
+Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
+
+## Worn armor reload replay and the host Bio probe
+
+Run `2057-25678-15763` completed both phases and wrote the combined report. Both peers recorded 145 passes, three failures, and 11 skips initially, followed by 148 passes, two failures, and nine skips after rejoin. No new desync archive appeared. The report verified 181 of 643 registered player commands on both peers in both phases, leaving 462 without a paired pass.
+
+The worn armor control reached the same exception on both peers at ticks 1702 and 9332. CE tried to drop inventory ammunition directly on the wearer's cell and passed the null drop result to vanilla's reload job constructor. The worn control now uses the same checked drop path as the inventory order and can use reachable ground ammunition. The shared reload job constructor rejects missing, mismatched, unspawned, duplicate, and insufficient targets before allocating a job. The loadout update test previously observed the preceding pickup job on the same fixture pawn. It now uses a dedicated pawn with an empty inventory beside the requested stack. The initial wreck test timed out before deconstruction completed. Its fixture now uses a trained salvager with manipulation capacity, and the timeout distinguishes an incapacitated worker from unfinished ordered work. The exact cause of the earlier timeout is still open.
+
+The host log confirmed initialization of the local HSK theme. The Bio probe skipped because it depended on the preexisting UI selection and window state. The planned Quicktest checkpoint now selects an eligible colonist on the test map and opens Bio explicitly. A setup failure gets its own result. The theme snapshot now includes the atlas returned by RimThemes plus the vanilla widget field. Visual confirmation of the host buttons and restored tabs remains pending the next in-game run.
+
+The Release build passed 256 Multiplayer tests and 83 lab tests. The new regressions cover missing and invalid ammunition, minimum reload counts, duplicate targets, and stable selection of a colonist for the Bio probe. The hash-verified build was installed in Quicktest. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
 
 ## Host theme and inspector after an in-place reload
 

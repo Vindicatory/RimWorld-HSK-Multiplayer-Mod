@@ -3,6 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using Multiplayer.Client.Patches;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
@@ -23,6 +24,31 @@ internal static class HskReloadUi
     private static string[] VisibleTabs(MainTabWindow_Inspect pane) => pane.CurTabs?
         .Where(tab => tab.IsVisible && !tab.Hidden).Select(tab => tab.GetType().Name).ToArray() ?? Array.Empty<string>();
 
+    private static bool PrepareProbe()
+    {
+        var map = HskFullQuicktest.TestMap;
+        var pawn = ReloadInspector.ProbeSubject(map?.mapPawns.AllPawnsSpawned,
+            candidate => candidate.Faction?.IsPlayer == true && candidate.RaceProps.Humanlike && candidate.story != null,
+            candidate => candidate.thingIDNumber);
+        if (pawn == null)
+        {
+            Log.Message($"{HskFullQuicktest.UiCheckMarker} SKIP no-probe-colonist map={map?.uniqueID ?? -1}");
+            return false;
+        }
+
+        if (Find.CurrentMap != map) Current.Game.CurrentMap = map;
+        Find.World.renderer.wantedMode = WorldRenderMode.None;
+        Find.Selector.ClearSelection();
+        Find.Selector.Select(pawn, false, false);
+        Find.MainTabsRoot.SetCurrentTab(MainButtonDefOf.Inspect, false);
+        InspectPaneUtility.OpenTab(typeof(ITab_Pawn_Character));
+        bool prepared = Find.Selector.SingleSelectedThing == pawn && Inspector.OpenTabType == typeof(ITab_Pawn_Character);
+        if (!prepared)
+            Log.Message($"{HskFullQuicktest.UiCheckMarker} FAIL could-not-open-bio pawn={pawn.thingIDNumber} selection={Selection()} " +
+                $"main-tab={Find.MainTabsRoot.OpenTab?.defName} tabs=[{string.Join(",", VisibleTabs(Inspector))}]");
+        return prepared;
+    }
+
     [HarmonyPatch(typeof(SaveLoad), nameof(SaveLoad.SaveAndReload))]
     private static class CaptureReload
     {
@@ -35,21 +61,10 @@ internal static class HskReloadUi
             Rand.PushState();
             try
             {
-                var mainTab = Find.MainTabsRoot.OpenTab;
-                if (probe && Find.Selector.NumSelected == 0 && (mainTab == null || mainTab == MainButtonDefOf.Inspect) &&
-                    Find.CurrentMap?.mapPawns.FreeColonistsSpawned.OrderBy(pawn => pawn.thingIDNumber)
-                        .FirstOrDefault(pawn => !pawn.Downed && pawn.story != null) is { } pawn)
-                {
-                    Find.Selector.Select(pawn, false, false);
-                    InspectPaneUtility.OpenTab(typeof(ITab_Pawn_Character));
-                }
+                bool inspectProbe = probe && PrepareProbe();
                 var pane = Inspector;
-                bool inspectProbe = probe && Find.Selector.SingleSelectedThing is Pawn { story: not null } &&
-                    Find.MainTabsRoot.OpenTab == MainButtonDefOf.Inspect;
                 __state = new State(Find.MainTabsRoot.OpenTab, pane.OpenTabType, Selection(),
                     inspectProbe ? VisibleTabs(pane) : null, RimThemesReload.Capture(), inspectProbe);
-                if (probe && !inspectProbe)
-                    Log.Message($"{HskFullQuicktest.UiCheckMarker} SKIP no-active-colonist-inspector");
             }
             catch (Exception error)
             {

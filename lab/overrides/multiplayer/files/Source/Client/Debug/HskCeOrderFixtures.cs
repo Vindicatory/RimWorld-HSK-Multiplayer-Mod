@@ -17,12 +17,19 @@ internal static partial class HskCommandFixtures
         var worker = SpawnPawn(map, site, p => !p.WorkTypeIsDisabled(WorkTypeDefOf.Doctor) &&
             !p.WorkTagIsDisabled(WorkTags.Violent), created);
         var patient = SpawnPawn(map, site + new IntVec3(-2, 0, 0), created: created);
+        var loadoutWorker = SpawnPawn(map, site + new IntVec3(2, 0, 0),
+            p => p.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation), created);
+        loadoutWorker.inventory.innerContainer.ClearAndDestroyContents();
         Keep("ce-orders-worker", worker);
         Keep("ce-orders-patient", patient);
+        Keep("ce-loadout-worker", loadoutWorker);
         var multi = AccessTools.TypeByName("CombatExtended.ExtendedLoadout.LoadoutMulti_Manager");
         if (multi != null)
-            AccessTools.DeclaredMethod(multi, "GetLoadout", new[] { typeof(Pawn), typeof(bool) })
-                .Invoke(null, new object[] { worker, false });
+        {
+            var getLoadout = AccessTools.DeclaredMethod(multi, "GetLoadout", new[] { typeof(Pawn), typeof(bool) });
+            getLoadout.Invoke(null, new object[] { worker, false });
+            getLoadout.Invoke(null, new object[] { loadoutWorker, false });
+        }
 
         var knife = (ThingWithComps)Make(game.Knife.def);
         worker.equipment.AddEquipment(knife);

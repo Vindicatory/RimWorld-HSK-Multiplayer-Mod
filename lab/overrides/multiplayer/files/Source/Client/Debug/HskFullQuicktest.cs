@@ -164,13 +164,15 @@ internal static partial class HskFullQuicktest
 
     private static bool SelectTestMap()
     {
-        var map = homeMapId < 0 ? Find.CurrentMap ?? Find.Maps.FirstOrDefault() :
-            Find.Maps.FirstOrDefault(m => m.uniqueID == homeMapId);
+        var map = TestMap;
         if (map == null) return false;
         if (Find.CurrentMap != map)
             Current.Game.CurrentMap = map;
         return true;
     }
+
+    internal static Map TestMap => homeMapId < 0 ? Find.CurrentMap ?? Find.Maps.FirstOrDefault() :
+        Find.Maps.FirstOrDefault(map => map.uniqueID == homeMapId);
 
     private static void ObserveRejoinStage()
     {
