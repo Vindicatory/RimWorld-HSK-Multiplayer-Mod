@@ -242,6 +242,7 @@ internal static partial class HskCommandFixtures
             PrepareUtilityFixtures(gameplay, map, footprint, created);
             stage = "trade and transport fixtures";
             PrepareMultiplayerSessionFixtures(gameplay, map, footprint, created);
+            PrepareCaravanRosterFixtures(gameplay, map, footprint, created);
             stage = "DLC command fixtures";
             PrepareMultiplayerDlcFixtures(gameplay, map, footprint, created);
             stage = "Combat Extended controls";

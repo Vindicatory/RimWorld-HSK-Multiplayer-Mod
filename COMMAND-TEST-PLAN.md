@@ -138,6 +138,19 @@ This batch adds 12 scenarios and extends the existing portal scenario. It addres
 
 All 17 passed in the retained paired reports.
 
+### Caravan roster and settlement actions
+
+Ten scenarios cover 11 additional Multiplayer registrations. Both peers must observe the registered command and agree on the resulting state.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Formation roster | 3 | Join an existing roster, remove the same pawn, and cancel formation while keeping both pawns on the map. |
+| Caravan cargo | 4 | Abandon one item or a grouped cargo entry, each in full and by amount. The grouped partial case crosses a stack boundary and preserves unrelated cargo. |
+| Caravan banishment | 1 | Banish a fixture pawn and verify their cargo stays with the other caravan member. |
+| Settlement interactions | 3 | Open trade sessions with and without negotiator filters, open a gift session and fulfill a trade request. Check the session type, deducted goods and goodwill reward. |
+
+The next paired run will verify all 11 registrations. Settling and abandoning a loaded map remain in the backlog.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

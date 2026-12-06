@@ -13,13 +13,34 @@ internal static partial class HskCommandScenarios
     {
         if (action == SessionFixtureAction.RemoveActionCaravans)
         {
+            ClearCaravanSettlement(fixtures);
             RemoveFixtureCaravans(fixtures.ActionCaravanPawns);
             fixtures.ActionCaravanPawns = null;
             fixtures.ActionCaravanWeapon = null;
+            fixtures.ActionCaravanCargo = null;
+            StopCaravanRoster(fixtures);
+            return;
+        }
+
+        if (action == SessionFixtureAction.BeginCaravanRoster)
+        {
+            BeginCaravanRoster(fixtures, map);
+            return;
+        }
+
+        if (action is SessionFixtureAction.CreateTradingCaravan or SessionFixtureAction.CreateRequestCaravan)
+        {
+            SetCaravanSettlement(fixtures, map, action);
             return;
         }
 
         if (fixtures.ActionCaravanPawns != null) return;
+        if (action == SessionFixtureAction.CreateSupplyCaravan)
+        {
+            CreateCargoCaravan(fixtures, map.Tile, twoPawns: true);
+            return;
+        }
+
         bool needsGear = action == SessionFixtureAction.CreateGearCaravan;
         fixtures.ActionCaravanPawns = Enumerable.Range(0, action == SessionFixtureAction.CreateActionCaravanPair ? 2 : 1)
             .Select(_ => PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
@@ -49,6 +70,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-caravan-move-and-pause", run => run.CaravanMoveAndPause());
             yield return ("mp-caravan-gear-transfer", run => run.CaravanGearTransfer());
             yield return ("mp-caravan-merge-selected", run => run.CaravanMergeSelected());
+            foreach (var scenario in WorldCaravanCases()) yield return scenario;
         }
 
         private Caravan ActionCaravan => fixtures.ActionCaravanPawns?[0].GetCaravan();
@@ -110,15 +132,15 @@ internal static partial class HskCommandScenarios
 
         private Prepared PrepareCaravanAction(SessionFixtureAction create, Func<bool> ready, params Step[] actions)
         {
-            if (fixtures.ActionCaravanPawns != null) return Prepared.Skip("existing-action-caravans");
-            colonyCleanup.Add((() => fixtures.ActionCaravanPawns != null,
+            if (HasActionCaravanFixture(fixtures)) return Prepared.Skip("existing-action-caravans");
+            colonyCleanup.Add((() => HasActionCaravanFixture(fixtures),
                 () => SetCaravanActionFixture(fixtures, map, SessionFixtureAction.RemoveActionCaravans)));
             var steps = new Queue<Step>();
             steps.Enqueue(SessionFixtureStep(create, () => ready().ToString(), "True"));
             foreach (var step in actions)
                 steps.Enqueue(step);
             steps.Enqueue(SessionFixtureStep(SessionFixtureAction.RemoveActionCaravans,
-                () => (fixtures.ActionCaravanPawns == null).ToString(), "True"));
+                () => (!HasActionCaravanFixture(fixtures)).ToString(), "True"));
             return new Prepared(steps, -1);
         }
 

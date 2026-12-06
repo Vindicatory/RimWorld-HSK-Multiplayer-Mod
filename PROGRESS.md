@@ -17,15 +17,17 @@ Updated 2026-12-07. Estimated project readiness is 60%, with combat and recovery
 | Facility, storage and growing-zone actions | 15 / 15 have scenarios, 12 verified | 3 awaiting a paired pass |
 | Pawn orders, treatment and containment | 27 / 27 have scenarios | 27 awaiting a paired pass |
 | Colony utility and equipment controls | 20 / 20 have scenarios | 20 awaiting a paired pass |
+| Caravan roster, cargo, banishment and settlement interactions | 11 / 11 have scenarios | 11 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- The six recent batches cover 121 registrations. Of the 212 remaining in the retained paired reports, 61 have a scenario in these batches and 151 fall outside them. [Test plan](COMMAND-TEST-PLAN.md#map-actions)
+- The seven recent batches cover 132 registrations. Of the 212 remaining in the retained paired reports, 72 have a scenario in these batches and 140 fall outside them. [Test plan](COMMAND-TEST-PLAN.md#caravan-roster-and-settlement-actions)
+- Caravan replay now accepts the unused null pawn capture when discarding an item and the optional filters when opening trade. The new cargo and trade scenarios exercise both paths.
 - Run `9322-25817-28853` verified 433/651 registrations before and after rejoin. The final phase had eight failures. Quicktest now observes the outer planting command, reads the effective work priority, allows the vat effect to expire on its normal tick, and verifies the exact union of cells when a beacon creates multiple zones. The assignment tests send the registered unassignment handler explicitly. Trap, fuel, firefoam and assignment cases still need a paired retest.
 - The 63 settings passed in both phases of run `25807-30466-3176`. That run hit RimWorld's logging limit before the summary could be written. Quicktest now reopens logging when it reaches that limit. [Scenario groups](COMMAND-TEST-PLAN.md#synchronized-settings)
 - CE turret reload no longer resolves the interaction cell while rebuilding toils before map spawn. Quicktest stops fixture jobs before discarding their targets and retires unused faction-test pawns before saving.
-- Quicktest has the work-giver fix and both coverage batches installed. All 327 Multiplayer tests and 99 lab tests passed. Preflight found zero errors across 148 packages. The audit also found the speculative allocation in the pinned Core SK DLL.
+- The caravan build passed all 327 Multiplayer tests and awaits deployment after both RimWorld windows close. The installed work-giver build passed 327 Multiplayer tests, 99 lab tests and preflight across 148 packages.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.
 - The compatibility inventory now records paired results for work priorities, loadouts, defensive positions, hygiene, reactor controls, hospitality, and other Quicktest scenarios. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence)
 

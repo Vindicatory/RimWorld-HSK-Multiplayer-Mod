@@ -62,6 +62,9 @@ internal sealed class HskFullGameplay
     internal Pawn[] SplitCaravanPawns { get; set; }
     internal Pawn[] ActionCaravanPawns { get; set; }
     internal Thing ActionCaravanWeapon { get; set; }
+    internal Thing[] ActionCaravanCargo { get; set; }
+    internal Settlement ActionCaravanSettlement { get; set; }
+    internal int? ActionCaravanGoodwill { get; set; }
     internal Quest ScenarioQuest { get; set; }
     internal Dialog_NodeTree ScenarioDialog { get; set; }
     internal PersistentDialog ScenarioPersistentDialog { get; set; }
@@ -209,6 +212,7 @@ internal sealed class HskFullGameplay
             HskCommandScenarios.RemoveFixtureCaravans(Find.WorldPawns.AllPawnsAliveOrDead
                 .Where(pawn => caravanIds.Contains(pawn.thingIDNumber)).ToArray());
         }
+        HskCommandScenarios.ClearCaravanSettlement(this);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
