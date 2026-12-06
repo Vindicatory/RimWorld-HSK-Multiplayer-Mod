@@ -46,6 +46,14 @@ To join automatically on startup, run `.\Start-HSK.cmd client menu --connect` af
 
 The launcher defaults to `menu` when that run exists and to `ready` otherwise. Pass an explicit run name to select a different setup. The loopback address is for two clients on one PC. A remote player needs the same game build, DLC, mods, load order, and gameplay settings, plus a host address reachable from their PC.
 
+### Closed co-op playtest
+
+Start with two players on separate PCs and one new shared colony. Use the same pinned [build and profile](#prepare-a-fresh-workspace) on both PCs and keep a separate playtest save. Use a reachable host address for the manual connection above.
+
+- Play for 30–60 minutes. Have both players issue work orders and interact with equipment, workstations, containers, fires, and combat. Record the game day and any interruptions.
+- Save, reload on the host, have the guest rejoin, and continue playing. If a desync occurs during ordinary play, choose **Try to resync** and record whether both players could continue and whether the same action triggered it again. Full Quicktest exercises automatic recovery in its own sessions.
+- Report the build or manifest, game day, last action and player, the outcome of rejoining, and both `Player.log` files. Include the newest desync archive if one was created. [Collect diagnostics](#diagnose-and-verify-a-run)
+
 ## One-click multiplayer Quicktest
 
 Double-click `Start-HSK-Host+Client.cmd` to open the client on the left and the host on the right of the primary Windows monitor. The windows use the monitor's work area, leaving the taskbar visible. The host uses RimWorld's `-quicktest` flag to generate a temporary colony. The client loads its mods in parallel and waits at the main menu until the server has received the colony, then connects to `127.0.0.1:30502`. Select **Ignore** if either instance displays the Steam API startup message.

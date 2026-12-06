@@ -22,7 +22,7 @@ internal static class HskSnapOutTestObservation
     {
         static IEnumerable<MethodBase> TargetMethods()
         {
-            foreach (var type in new[] { "JobDriver_CalmDown", "JobDriver_GoToSafety", "JobDriver_SnappingOut" })
+            foreach (var type in new[] { "JobDriver_CalmDown", "JobDriver_GoToSafety", "JobDriver_SnappingOut", "JobDriver_ActuallyRecover" })
                 if (Method(type, "MakeNewToils") is { } method)
                     yield return method;
         }

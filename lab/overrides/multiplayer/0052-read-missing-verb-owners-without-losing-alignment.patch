@@ -1,0 +1,113 @@
+diff --git a/Source/Client/Persistent/RitualPatches.cs b/Source/Client/Persistent/RitualPatches.cs
+index 0555a37..3289bdc 100644
+--- a/Source/Client/Persistent/RitualPatches.cs
++++ b/Source/Client/Persistent/RitualPatches.cs
+@@ -163,7 +163,7 @@ namespace Multiplayer.Client.Persistent
+ 
+         [SyncMethod]
+         static void SyncedOpenDialog(Ability ability, LocalTargetInfo target, LocalTargetInfo destination)
+-            => ability.QueueCastingJob(target, destination);
++            => ability?.QueueCastingJob(target, destination);
+     }
+ 
+     // Fixes the issue where the pawn list gets reset to default every time you re-open the dialog.
+diff --git a/Source/Client/Syncing/Dict/SyncDictRimWorld.cs b/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
+index c103579..c043a78 100644
+--- a/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
++++ b/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
+@@ -320,9 +320,8 @@ namespace Multiplayer.Client
+                     var pawn = ReadSync<Pawn>(data);
+                     var abilityId = data.ReadInt32();
+ 
+-                    // Note there exist temporary abilities which might get removed by the time this data is read
+-                    // The returned ability can be null
+-                    return pawn.abilities.allAbilitiesCached.Find(ab => ab.Id == abilityId);
++                    // Refresh an invalidated cache even when no ability gizmos have been drawn yet.
++                    return pawn?.abilities?.AllAbilitiesForReading.Find(ab => ab.Id == abilityId);
+                 }, true
+             },
+             {
+@@ -353,26 +352,19 @@ namespace Multiplayer.Client
+ 
+             #region Verb
+             {
+-                (SyncWorker sync, ref Verb verb)  => {
+-                    if (sync.isWriting) {
+-
+-                        sync.Write(verb.DirectOwner);
+-                        if (verb.DirectOwner != null)
+-                            sync.Write(verb.loadID);
+-                    }
+-                    else
+-                    {
+-                        var owner = sync.Read<IVerbOwner>();
+-                        if (owner == null)
+-                            return;
+-                        var loadID = sync.Read<string>();
+-
+-                        verb = owner.VerbTracker.AllVerbs.Find(ve => ve.loadID == loadID);
+-
+-                        if (verb == null) {
+-                            Log.Error($"Multiplayer :: SyncDictionary.Verb: Unknown verb {loadID}");
+-                        }
+-                    }
++                (ByteWriter data, Verb verb) => {
++                    var owner = verb?.DirectOwner;
++                    WriteSync<IVerbOwner>(data, owner);
++                    if (owner != null)
++                        WriteSync(data, verb.loadID);
++                },
++                (ByteReader data) => {
++                    var owner = (IVerbOwner)Multiplayer.serialization.ReadSyncWithImplementation(data, typeof(IVerbOwner), out bool ownerSent);
++                    if (!ownerSent)
++                        return null;
++                    // An owner sent over the wire can cease to exist before the command replays.
++                    var loadID = ReadSync<string>(data);
++                    return owner?.VerbTracker.AllVerbs.Find(ve => ve.loadID == loadID);
+                 }, true // implicit
+             },
+             #endregion
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index 827ef17..0ad3c6e 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -713,6 +713,8 @@ namespace Multiplayer.Client
+         [SyncMethod]
+         static void SyncTargeterInterruptingSelfCast(Verb verb, Pawn casterPawn)
+         {
++            if (verb?.Caster == null || casterPawn?.jobs == null)
++                return;
+             var job = JobMaker.MakeJob(JobDefOf.UseVerbOnThing, verb.Caster);
+             job.verbToUse = verb;
+             casterPawn.jobs.StartJob(job, JobCondition.InterruptForced);
+diff --git a/Source/Common/Syncing/SyncSerialization.cs b/Source/Common/Syncing/SyncSerialization.cs
+index 2aecbfe..5a820ac 100644
+--- a/Source/Common/Syncing/SyncSerialization.cs
++++ b/Source/Common/Syncing/SyncSerialization.cs
+@@ -102,6 +102,13 @@ namespace Multiplayer.Common
+             return (T?)ReadSyncObject(data, typeof(T));
+         }
+ 
++        public object? ReadSyncWithImplementation(ByteReader data, Type type, out bool implementationSent)
++        {
++            ushort implementation = data.ReadUShort();
++            implementationSent = implementation != ushort.MaxValue;
++            return implementationSent ? ReadSyncObject(data, TypeHelper.GetImplementationByIndex(type, implementation)) : null;
++        }
++
+         // Serialization order:
+         // object is null
+         // byref is null
+@@ -288,11 +295,7 @@ namespace Multiplayer.Common
+                 }
+ 
+                 if (syncWithImplTypes.Contains(type))
+-                {
+-                    ushort impl = data.ReadUShort();
+-                    return impl == ushort.MaxValue ? null :
+-                        ReadSyncObject(data, TypeHelper.GetImplementationByIndex(type, impl));
+-                }
++                    return ReadSyncWithImplementation(data, type, out _);
+ 
+                 // Where the magic happens
+                 if (syncTree != null && syncTree.TryGetValue(type, out var syncWorkerEntry))

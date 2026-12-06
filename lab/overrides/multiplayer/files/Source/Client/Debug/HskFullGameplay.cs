@@ -36,6 +36,7 @@ internal sealed class HskFullGameplay
     private readonly MethodInfo attack;
     private readonly MethodInfo stopFire;
     private readonly MethodInfo reload;
+    private readonly MethodInfo canReloadTurret;
     private readonly FieldInfo forcedTarget;
     private readonly FieldInfo holdFire;
     private readonly PropertyInfo magazine;
@@ -47,6 +48,7 @@ internal sealed class HskFullGameplay
     private IntVec3 shotCell = IntVec3.Invalid;
     private int nextShotSearch;
     private int roundsBeforeReload = -1;
+    private int nextReloadCheck;
     private TurretStage turretStage;
 
     private enum TurretStage { Burst, StopFire, Reload }
@@ -132,6 +134,8 @@ internal sealed class HskFullGameplay
         var definition = DefDatabase<ThingDef>.GetNamed("Ammo_145x114mm_FMJ");
         AccessTools.Method(ammoClass, "ResetAmmoCount", new[] { definition.GetType() }).Invoke(ammo, new object[] { definition });
         reload = HskTurretCommandSync.ResolveControl(ammoClass, "SyncedTryForceReload", Type.EmptyTypes);
+        canReloadTurret = AccessTools.Method(ammoClass.Assembly.GetType("CombatExtended.CombatExtended.Jobs.Utils.JobGiverUtils_Reload", true),
+            "CanReload", new[] { typeof(Pawn), typeof(Thing), typeof(bool), typeof(bool) });
         originalRounds = Rounds;
         var spare = ThingMaker.MakeThing(definition);
         spare.stackCount = Math.Min(definition.stackLimit, magazineSize);
@@ -392,6 +396,12 @@ internal sealed class HskFullGameplay
 
         if (replay == null)
         {
+            if (TickPatch.Timer < nextReloadCheck)
+                return;
+            nextReloadCheck = TickPatch.Timer + 30;
+            if (AccessTools.Property(Turret.GetType(), "AttackVerb").GetValue(Turret) is Verb { Bursting: true } ||
+                canReloadTurret.Invoke(null, new object[] { Operator, Turret, false, false }) is not true)
+                return;
             roundsBeforeReload = Rounds;
             Start(actor, ammo, reload, () => ammo.CompGetGizmosExtra().OfType<Command_Action>()
                 .FirstOrDefault(gizmo => !gizmo.Disabled && gizmo.action?.Method.Equals(reload) == true)?.action?.Invoke());
@@ -460,7 +470,7 @@ internal sealed class HskFullGameplay
         string command = replay == null ? "not-queued" : replay.Result(TickPatch.Timer) ?? "pending";
         string reason = turretStage == TurretStage.Burst && nextShotSearch > 0 && !shotCell.IsValid
             ? "no-clear-turret-target"
-            : "live-test-timeout";
+            : turretStage == TurretStage.Reload && replay == null ? "reload-not-eligible" : "live-test-timeout";
         return FormattableString.Invariant(
             $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}");
     }

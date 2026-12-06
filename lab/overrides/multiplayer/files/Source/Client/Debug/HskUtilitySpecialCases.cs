@@ -61,20 +61,21 @@ internal static partial class HskCommandScenarios
                 OrderFixture("snap-out-recovery-driver") is not Pawn recovery)
                 return Prepared.Skip("no-snap-out-driver-fixtures");
             var entry = Command(typeof(Pawn_JobTracker), "TryTakeOrderedJob");
-            Step Start(int actor, Pawn pawn, string name)
+            Step Start(int actor, Pawn pawn, string name, bool requiresSelfTarget = true)
             {
                 var def = DefDatabase<JobDef>.GetNamed(name);
                 var driver = AccessTools.DeclaredMethod(def.driverClass, "MakeNewToils");
-                string Read() => pawn.CurJobDef == def && pawn.CurJob.targetB.Thing == pawn &&
+                string Read() => pawn.CurJobDef == def && (!requiresSelfTarget || pawn.CurJob.targetB.Thing == pawn) &&
                     fixtures.SnapOutDriverObservations.Contains((pawn, driver)) ? name : "missing-driver-toils";
                 return new Step(players[actor], pawn.jobs, entry,
                     () => () => pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(def), JobTag.Misc),
-                    Read, name, ObservedSimulation: driver);
+                    Read, name, ObservedSimulation: requiresSelfTarget ? driver : null);
             }
             return new Prepared(new Queue<Step>(new[]
             {
                 Start(1, safety, "SnapOut_GoToSafetyJob"),
                 Start(0, recovery, "SnapOut_SnappingOutJob"),
+                Start(1, recovery, "SnapOut_ActuallyRecoverJob", requiresSelfTarget: false),
             }), safety.thingIDNumber);
         }
 
