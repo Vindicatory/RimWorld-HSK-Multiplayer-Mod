@@ -47,6 +47,21 @@ internal static partial class HskCommandFixtures
             game.ColonyStockpile = zone;
         }
 
+        if (DefDatabase<ThingDef>.GetNamedSilentFail("HandTailoringBench") is { } tailor &&
+            tailor.AllRecipes.FirstOrDefault(recipe => !recipe.IsSurgery &&
+                recipe.products?.Any(product => product.thingDef.IsApparel && product.thingDef.MadeFromStuff) == true) is { } apparel &&
+            AddBuilding("mp-colony-bill-settings", tailor) is Building_WorkTable settingsTable)
+            settingsTable.BillStack.AddBill(new Bill_Production(apparel) { suspended = true });
+
+        var guestFaction = Find.FactionManager.AllFactionsVisible.Where(faction =>
+                !faction.IsPlayer && !faction.defeated && faction.def.humanlikeFaction && !faction.HostileTo(Faction.OfPlayer))
+            .OrderBy(faction => faction.loadID).FirstOrDefault();
+        if (guestFaction != null)
+        {
+            AddGuest("mp-colony-prisoner", GuestStatus.Prisoner);
+            if (ModsConfig.IdeologyActive) AddGuest("mp-colony-slave", GuestStatus.Slave);
+        }
+
         Building AddBuilding(string key, ThingDef def)
         {
             var site = FindBuildingSite(map, footprint, def);
@@ -54,6 +69,20 @@ internal static partial class HskCommandFixtures
             var building = SpawnBuilding(map, def, site.Building, Faction.OfPlayer, created);
             Keep(key, building);
             return building;
+        }
+
+        void AddGuest(string key, GuestStatus status)
+        {
+            var cell = cells.FirstOrFallback(candidate => footprint.TryReserve(new[] { candidate }), IntVec3.Invalid);
+            if (!cell.IsValid) return;
+            var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, guestFaction,
+                forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowFood: false, allowAddictions: false,
+                validatorPreGear: candidate => candidate.DevelopmentalStage.Adult() && candidate.guest != null,
+                dontGiveWeapon: true));
+            created.Add(pawn);
+            GenSpawn.Spawn(pawn, cell, map);
+            pawn.guest.SetGuestStatus(Faction.OfPlayer, status);
+            Keep(key, pawn);
         }
 
         void Keep(string key, Thing thing)

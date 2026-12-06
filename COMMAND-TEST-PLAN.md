@@ -93,7 +93,24 @@ The full suite also includes 15 new scenarios for 45 registrations that lacked a
 | Areas, stockpiles and designations | 10 | Create, rename, invert, assign and delete an area, set or copy storage settings, delete the stockpile, and add and remove a haul designation. |
 | Beds, bills, research, heating and gathering | 13 | Toggle medical use, assign a bed, paste and reorder bills, change bill storage, start and stop research, set and reset temperature, and toggle a gathering spot. |
 
-All 45 await paired verification. The other 327 of 372 registrations without a paired pass in that run fall outside this batch. Use the next paired reports to distinguish newly verified, skipped and failing registrations.
+All 45 await paired verification. Another 63 of the 372 registrations without a paired pass in that run have synchronized settings scenarios.
+
+### Synchronized settings
+
+All 63 pending base-game and DLC fields have separate full-suite scenarios. Each scenario submits an edit through the native Multiplayer field watcher, verifies local rollback before replay, checks the exact target and value on each peer, and restores the starting value from the other peer. The initial and rejoin phases both exercise these cases.
+
+| Group | Fields | Checks |
+| --- | ---: | --- |
+| Pawn settings | 11 | Medical care, self-tend, hostility response, follow toggles, slave interaction, prisoner conversion and execution flags, caravan carry, entropy limit and target psyfocus. |
+| Quest and faction settings | 3 | Quest dismissal and the royal-favor and goodwill reward preferences. |
+| Production bill settings | 18 | Pause, suspend, search radius, skill and product ranges, worker restrictions, repeat and target counts, pause thresholds and product inclusion flags. |
+| Drug policy entries | 7 | Addiction and recreation permissions, scheduled use, inventory count, frequency, and mood and recreation thresholds. |
+| Auto-slaughter | 6 | Total and age- and sex-specific limits, and the pregnancy exemption. |
+| Ideology and pen automation | 4 | Dryad caste, desired connection strength, automatic cutting, and neural-supercharger use. |
+| Biotech | 8 | Hemogen and gene-bank settings, mechanitor recharge thresholds, auto-repair, and carrier fill levels. |
+| Anomaly | 6 | Study, containment mode, bioferrite extraction, and activity and suppression settings. |
+
+The indexed cases check a second row for unintended changes. The DLC fixture buildings and pawns are retired before live tests. Paired verification is pending for all 63 settings. The 45 colony-management registrations and 63 settings account for 108 of the 372 previously unverified registrations. The other 264 fall outside these batches.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

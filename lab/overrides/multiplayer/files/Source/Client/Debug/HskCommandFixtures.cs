@@ -247,6 +247,8 @@ internal static partial class HskCommandFixtures
             PrepareMultiplayerCombatFixtures(gameplay, map, footprint, created);
             stage = "colony management fixtures";
             PrepareColonyManagementFixtures(gameplay, map, footprint, created, zone => colonyStockpile = zone);
+            stage = "DLC settings fixtures";
+            PrepareDlcSettingFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
