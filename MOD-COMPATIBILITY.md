@@ -4,7 +4,7 @@ This inventory covers the pinned HSK snapshot at `5012010` and the lab's Quickte
 
 **181 packages** · **148 enabled in Quicktest** · **1 excluded from Quicktest** · **32 optional HSK packages**
 
-Status snapshot dated 2026-12-05. [Packages with evidence](#packages-with-compatibility-evidence) · [Other Quicktest packages](#other-quicktest-packages) · [Optional HSK packages](#optional-packages-shipped-with-hsk)
+Status snapshot dated 2026-12-06. Paired results below come from Quicktest run `12022-9397-12596`. [Latest verification](PROGRESS.md#latest-verification) · [Packages with evidence](#packages-with-compatibility-evidence) · [Other Quicktest packages](#other-quicktest-packages) · [Optional HSK packages](#optional-packages-shipped-with-hsk)
 
 | Status | Evidence needed |
 | --- | --- |
@@ -21,21 +21,38 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Package | Package ID | Status | Quicktest | Evidence |
 | --- | --- | --- | --- | --- |
 | RocketMan - Performance Mod | `krkr.rocketman` | 🔴 Unstable | Excluded | Soyuz bases pawn tick frequency on the local camera. Cosmodrome also caches mutable stats and reachability. The catalog audit includes its plugin DLLs. [Profile notes](README.md#diagnose-and-verify-a-run) |
-| Core SK | `skyarkhangel.hsk` | 🟠 Fix awaiting retest | Enabled | Stargate uses synced commands and save-backed transit. Fishing, earthquakes, strikes, and storm waves use shared RNG and preserve progress after reload. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
-| Common Sense | `avilmask.commonsense` | 🟠 Fix awaiting retest | Enabled | Wander jobs use shared RNG for their delay. Verify pawn wandering on both peers after reconnect. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
-| Defensive Positions | `unlimitedhugs.defensivepositions` | 🟠 Fix awaiting retest | Enabled | The lab replaces the legacy API version gate and registers the position and squad commands. Test saving, recalling, and clearing positions from both peers. [Findings](PROGRESS.md#stargate-and-defensive-positions) |
-| AssortedTweaks | `thelonetec.assortedtweaks` | 🟠 Fix awaiting retest | Enabled | The multiplayer guard for the spawn-time ingredient rewrite covers Desync-18. Repeat the food-loot scenario. [Findings](PROGRESS.md#latest-desync-evidence) |
+| Core SK | `skyarkhangel.hsk` | 🟡 Partially verified | Enabled | Stargate transfer and wreck salvage passed before and after rejoin. Fishing and environmental events still need longer sessions. |
+| Common Sense | `avilmask.commonsense` | 🟠 Fix awaiting retest | Enabled | Wander jobs use shared RNG for their delay. Verify pawn wandering on both peers after reconnect. |
+| Defensive Positions | `unlimitedhugs.defensivepositions` | 🟡 Partially verified | Enabled | Formation placement, squad edits, and advanced controls passed before and after rejoin. |
+| AssortedTweaks | `thelonetec.assortedtweaks` | 🟡 Partially verified | Enabled | Food-loot scenarios passed before and after rejoin with the spawn-time ingredient rewrite disabled in multiplayer. |
 | Misc. Robots | `haplo.miscellaneous.robots` | 🟠 Fix awaiting retest | Enabled | Battery and missing-robot visual effects now use isolated RNG. Verify the robot lifecycle in co-op. [Audit notes](README.md#audit-random-calls-in-mod-dlls) |
-| Pick Up And Haul | `mehni.pickupandhaul` | 🟠 Fix awaiting retest | Enabled | The unload job now gets an ID only when needed. Quicktest checks a client order, reservations, and delivery through pawn inventory. [Hauling fixture](README.md#in-game-desync-smoke-suite) |
+| Pick Up And Haul | `mehni.pickupandhaul` | 🟡 Partially verified | Enabled | The order and no-unload checks passed in both phases. Delivery passed initially and was skipped in the rejoin phase when the test hauler was incapacitated. |
 | While You're Up (with add-on for PUAH) | `codeoptimist.jobsofopportunity` | 🟠 Fix awaiting retest | Hooks disabled with Multiplayer | Its opportunistic hauling changes job selection using render frames and transient caches. Ordinary Pick Up And Haul remains available. [Desync 59](PROGRESS.md#latest-desync-and-open-evidence) |
-| Work Tab | `fluffy.worktab` | 🟠 Fix awaiting retest | Enabled | Work type and individual task priorities replay on both peers. The local preset menu is disabled during co-op. [Test plan](COMMAND-TEST-PLAN.md) |
-| Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | 🟠 Fix awaiting retest | Enabled | The replacement picker synchronizes specific and generic additions and refreshes combined requirements. [Test plan](COMMAND-TEST-PLAN.md) |
-| Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | Multiplayer bypasses the forbidden-state and drug-policy caches. The in-game suite checks the latter with repeatable RNG probes. The door reachability cache remains an audit candidate. [Findings](PROGRESS.md#drug-policy-cache-and-in-game-regression-coverage) |
-| Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
-| Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
-| RimThemesLite | `skyarkhangel.rimthemeslite` | 🟠 Fix awaiting retest | Enabled | The lab patched menu order and filtered appearance settings from the join comparison. Verify a fresh join. [Findings](PROGRESS.md#latest-desync-evidence) |
-| Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Both peers registered 51 commands and five serializers. Switching fire mode worked in a manual run. The latest fixes cover shared artillery spread and smoke diffusion after reconnect. [RNG review](PROGRESS.md#gameplay-rng-and-reconnect-audit) |
-| Multiplayer | `rwmt.multiplayer` | 🟡 Partially verified | Enabled | Two-peer join and play worked in earlier runs. Registry and tick-boundary regressions pass. The new handshake still needs an in-game run. [Network review](PROGRESS.md#multiplayer-network-model-review) |
+| Work Tab | `fluffy.worktab` | 🟡 Partially verified | Enabled | Work type and individual task priority edits passed in both phases. The local preset menu is disabled during co-op. |
+| Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | 🟡 Partially verified | Enabled | The item picker and loadout column edits passed before and after rejoin. |
+| Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | The pinned profile permits only seasonal plant tint caching and plant sway shaders. Preflight verifies the optimizer binary and both peers' settings. [Allowlist](lab/PERFORMANCE-OPTIMIZER.md) |
+| Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. |
+| Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. |
+| RimThemesLite | `skyarkhangel.rimthemeslite` | 🟡 Partially verified | Enabled | The host's local theme and pawn inspector passed the reload check. |
+| Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Fire modes, ammo selection, CIWS, attachments, and live turret bursts passed in both phases. Manual turret reload timed out initially and passed after rejoin. |
+| Multiplayer | `rwmt.multiplayer` | 🟡 Partially verified | Enabled | Both peers joined and resumed simulation after the planned reload. Trade, transport, and caravan scenarios passed in both phases. |
+| RimWorld Core | `ludeon.rimworld` | 🟡 Partially verified | Enabled | Colonist orders, item filters, and live map checks passed before and after rejoin. |
+| RimWorld - Anomaly | `ludeon.rimworld.anomaly` | 🟡 Partially verified | Enabled | Map portal loading and psychic ritual session controls passed in both phases. |
+| RimWorld - Biotech | `ludeon.rimworld.biotech` | 🟡 Partially verified | Enabled | Baby food policies, genepack loading, implantation bills, and pregnancy preferences passed in both phases. |
+| RimWorld - Ideology | `ludeon.rimworld.ideology` | 🟡 Partially verified | Enabled | Styling and ritual session controls passed in both phases. The ritual ability replay fix awaits an in-game retest. |
+| RimWorld - Royalty | `ludeon.rimworld.royalty` | 🟠 Fix awaiting retest | Enabled | The Invisibility self-cast replay failed in both phases. The ability decoder fix awaits an in-game retest. |
+| [XND] Rename Everything! (Continued) | `mlie.xndrenameeverything` | 🟡 Partially verified | Enabled | Rename, recolor, and stack policy scenarios passed in both phases. |
+| Armor Racks | `khamenman.armorracks` | 🟡 Partially verified | Enabled | Armor rack assignment and ownership transfer passed before and after rejoin. |
+| Core SK - RimFridge | `rimfridge.kv.rw` | 🟡 Partially verified | Enabled | Refrigerator rename and reset passed in both phases. |
+| Dubs Bad Hygiene | `dubwise.dubsbadhygiene` | 🟡 Partially verified | Enabled | Temperature, septic thresholds, fixture assignment, and irrigation controls passed before and after rejoin. |
+| Hospitality | `orion.hospitality` | 🟡 Partially verified | Enabled | Guest settings, recruitment, bed fees, and vending settings passed in both phases. |
+| Locks | `avius.locks` | 🟡 Partially verified | Enabled | Lock controls and owner changes passed in both phases. |
+| Packable Containers | `andromeda.packablecontainers` | 🟡 Partially verified | Enabled | Packing controls replayed before and after rejoin. |
+| Performance Fish | `bs.performance` | 🟠 Fix awaiting retest | Enabled | The prepared profile disables its six `ListerThings` replacements after a Fishery type-index failure. [Profile settings](README.md#one-click-multiplayer-quicktest) |
+| Rimatomics | `dubwise.rimatomics` | 🟡 Partially verified | Enabled | Reactor controls, auto-throttle, weapon targets, and research settings passed in both phases. |
+| Set Up Camp | `syrchalis.setupcamp` | 🟡 Partially verified | Enabled | Camp creation and caravan entry passed before and after rejoin. |
+| Snap Out! | `weilbyte.snapout` | 🟠 Fix awaiting retest | Enabled | Calm-down orders passed. Both peers logged safety and recovery job errors, which the next Quicktest rerun should check. |
+| Tech Advancing | `ghxx.techadvancing` | 🟡 Partially verified | Enabled | Shared research settings passed in both phases. |
 
 ## Other Quicktest packages
 
@@ -46,7 +63,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | [KV] More Trait Slots [1.4] | `moretraitslots.kv.rw` | ⚪ Unknown |
 | [NL] Custom Portraits | `nals.customportraits` | ⚪ Unknown |
 | [NL] Dynamic Portraits | `nals.dynamicportraits` | ⚪ Unknown |
-| [XND] Rename Everything! (Continued) | `mlie.xndrenameeverything` | ⚪ Unknown |
 | Allow Tool | `unlimitedhugs.allowtool` | ⚪ Unknown |
 | Androids | `chjees.androids` | ⚪ Unknown |
 | Animal Controls | `avilmask.animalcontrols` | ⚪ Unknown |
@@ -55,7 +71,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Animals Logic | `oblitus.animalslogic` | ⚪ Unknown |
 | Architect Icons | `com.bymarcin.architecticons` | ⚪ Unknown |
 | Area Unlocker | `fluffy.areaunlocker` | ⚪ Unknown |
-| Armor Racks | `khamenman.armorracks` | ⚪ Unknown |
 | AsariRace | `skyarkhangel.asarirace` | ⚪ Unknown |
 | Ask Before Enter | `mlie.askbeforeenter` | ⚪ Unknown |
 | Auto links | `automatic.autolinks` | ⚪ Unknown |
@@ -74,7 +89,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Core SK - Expanded Roofing | `wit.expandedroofing` | ⚪ Unknown |
 | Core SK - Fertile Fields | `jamaicancastle.rf.fertilefields` | ⚪ Unknown |
 | Core SK - MendAndRecycle | `notfood.mendandrecycle` | ⚪ Unknown |
-| Core SK - RimFridge | `rimfridge.kv.rw` | ⚪ Unknown |
 | CoreTranslation | `skyarkhangel.coretranslation` | ⚪ Unknown |
 | CoreTranslation Anomaly DLC | `skyarkhangel.anomalytranslation` | ⚪ Unknown |
 | CoreTranslation Biotech DLC | `skyarkhangel.biotechtranslation` | ⚪ Unknown |
@@ -86,7 +100,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Designator Shapes | `merthsoft.designatorshapes` | ⚪ Unknown |
 | Door Clearance | `owlchemist.doorclearance` | ⚪ Unknown |
 | DragSelect | `telardo.dragselect` | ⚪ Unknown |
-| Dubs Bad Hygiene | `dubwise.dubsbadhygiene` | ⚪ Unknown |
 | Dubs Mint Menus | `dubwise.dubsmintmenus` | ⚪ Unknown |
 | Dubs Mint Minimap | `dubwise.dubsmintminimap` | ⚪ Unknown |
 | Dubs Performance Analyzer | `dubwise.dubsperformanceanalyzer.steam` | ⚪ Unknown |
@@ -107,23 +120,16 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | HMC Mosquito remover | `arpomo6.hldcrm` | ⚪ Unknown |
 | HMC realistic terraforming | `skyarkhangel.realisticterraform` | ⚪ Unknown |
 | HMC Skharr's Weapon Replacer | `skharrs.replacer` | ⚪ Unknown |
-| Hospitality | `orion.hospitality` | ⚪ Unknown |
 | HSK Autosort and Mod Assistant | `dimonsever000.modindicator.specific` | ⚪ Unknown |
 | HSK More Info | `glucocorticoid.hskmoreinfo` | ⚪ Unknown |
 | HugsLib | `unlimitedhugs.hugslib` | ⚪ Unknown |
 | Humanoid Alien Races | `erdelf.humanoidalienraces` | ⚪ Unknown |
 | Killfeed | `kahdeg.killfeed` | ⚪ Unknown |
-| Locks | `avius.locks` | ⚪ Unknown |
 | Map Preview | `m00nl1ght.mappreview` | ⚪ Unknown |
 | Minerals | `zacharyfoster.minerals` | ⚪ Unknown |
 | Misc. Training (no Task) | `haplo.miscellaneous.trainingnotask` | ⚪ Unknown |
 | Mod Medicine Patch | `antaioz.modmedicinepatch` | ⚪ Unknown |
 | ModDiff | `name.krypt.rimworld.moddiff` | ⚪ Unknown |
-| ModMetaData | `ludeon.rimworld` | ⚪ Unknown |
-| ModMetaData | `ludeon.rimworld.anomaly` | ⚪ Unknown |
-| ModMetaData | `ludeon.rimworld.biotech` | ⚪ Unknown |
-| ModMetaData | `ludeon.rimworld.ideology` | ⚪ Unknown |
-| ModMetaData | `ludeon.rimworld.royalty` | ⚪ Unknown |
 | Moonlight | `owlchemist.moonlight` | ⚪ Unknown |
 | MultiLang Colorful Traits | `multilangcolorfultraits.pirateby` | ⚪ Unknown |
 | My Little Planet | `oblitus.mylittleplanet` | ⚪ Unknown |
@@ -132,11 +138,9 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | No Job Authors | `doug.nojobauthors` | ⚪ Unknown |
 | Non uno Pinata (don't drop items) | `avilmask.nonunopinata` | ⚪ Unknown |
 | Numbers | `mehni.numbers` | ⚪ Unknown |
-| Packable Containers | `andromeda.packablecontainers` | ⚪ Unknown |
 | PatchOperationHighlander | `ccl.patchoperation.highlander` | ⚪ Unknown |
 | Pawn Badge Fan Fork [Adopted] | `saucypigeon.pawnbadge` | ⚪ Unknown |
 | Pawn quick info | `andromeda.pawnquickinfo` | ⚪ Unknown |
-| Performance Fish | `bs.performance` | ⚪ Unknown |
 | Planning Extended | `scherub.planningextended` | ⚪ Unknown |
 | Prepare Landing for 1.5 | `m00nl1ght.unofficialupdates.preparelanding` | ⚪ Unknown |
 | Prepatcher | `zetrith.prepatcher` | ⚪ Unknown |
@@ -145,7 +149,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Resize Architect Info | `nonnonstop.resizearchitectinfo` | ⚪ Unknown |
 | Resize Character Info | `nonnonstop.resizecharacterinfo` | ⚪ Unknown |
 | Resize Filter Tab | `nonnonstop.resizefiltertab` | ⚪ Unknown |
-| Rimatomics | `dubwise.rimatomics` | ⚪ Unknown |
 | Rimefeller | `dubwise.rimefeller` | ⚪ Unknown |
 | Roo's Painting Expansion | `rooboid.paintings.ex` | ⚪ Unknown |
 | RPG Style Inventory Revamped | `sandy.rpgstyleinventory.avilmask.revamped` | ⚪ Unknown |
@@ -155,15 +158,12 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Scattered Flames | `owlchemist.scatteredflames` | ⚪ Unknown |
 | SeedsPlease | `notfood.seedsplease` | ⚪ Unknown |
 | Sensible Bed Ownership | `sensiblebedownership.1trickpwnyta` | ⚪ Unknown |
-| Set Up Camp | `syrchalis.setupcamp` | ⚪ Unknown |
 | Simple sidearms | `petetimessix.simplesidearms` | ⚪ Unknown |
-| Snap Out! | `weilbyte.snapout` | ⚪ Unknown |
 | Social Interface | `dimonsever000.socialinterface.specific` | ⚪ Unknown |
 | Survival Tools Lite | `skyarkhangel.survivaltoolslite` | ⚪ Unknown |
 | Take It To Storage! | `legodude17.htsb` | ⚪ Unknown |
 | TD Find Lib | `uuugggg.tdfindlib` | ⚪ Unknown |
 | TDS Bug Fixes | `uuugggg.tdsbugfixes` | ⚪ Unknown |
-| Tech Advancing | `ghxx.techadvancing` | ⚪ Unknown |
 | Toggleable Overlays | `owlchemist.toggleableoverlays` | ⚪ Unknown |
 | Toggleable Readouts | `owlchemist.toggleablereadouts` | ⚪ Unknown |
 | VanillaOptimizations | `pirateby.vanillaoptimizations` | ⚪ Unknown |

@@ -6,21 +6,21 @@ Run the two game launchers from the repository root. Scripts, source overrides, 
 
 ## Project progress
 
-**10% · Quicktest playable before intermittent desyncs** `█░░░░░░░░░`
+**~60% · Combat and recovery · Closed alpha** `██████░░░░`
 
-Quicktest launches both clients, joins, and has stayed in sync long enough for manual play. Intermittent desyncs still interrupt the session. See [PROGRESS.md](PROGRESS.md) for the latest findings and what to work on next.
+Quicktest supports shared-colony co-op, Combat Extended combat, saving, and reconnecting. The closed alpha focuses on longer sessions on separate PCs and recovery after desyncs. [Latest verification](PROGRESS.md#latest-verification)
 
 | Progress | Milestone | What counts as done | Status |
 | ---: | --- | --- | --- |
 | 0% | Test setup | Build and launch an isolated HSK profile with Multiplayer. | ✅ Done |
-| **10%** | **Connection and load** | Start the host and client, connect, and load the same colony. | **🟠 Current** |
-| 25% | Stable join | Start three fresh sessions and stay in sync after unpausing each one. | ⬜ Pending |
-| 40% | Basic co-op | Both players issue orders and run one colony for 30 minutes without a desync. | ⬜ Pending |
-| 60% | Combat and recovery | Finish a Combat Extended encounter, save and reload the session, and reconnect the second player without a desync. | ⬜ Pending |
+| 10% | Connection and load | Start the host and client, connect, and load the same colony. | ✅ Done |
+| 25% | Stable join | Start three fresh sessions and stay in sync after unpausing each one. | 🟡 Partially verified |
+| 40% | Basic co-op | Both players issue orders and run one colony for 30 minutes without a desync. | 🟡 Partially verified |
+| **60%** | **Combat and recovery** | Finish a Combat Extended encounter, save and reload the session, and reconnect the second player without a desync. | **🟠 Current** |
 | 80% | Multiple settlements | Play from two PCs with two settlements in one faction. Switch maps, send a caravan, and reconnect while both maps are active. | ⬜ Pending |
 | 100% | Stable release | Complete repeated multi-hour co-op sessions on the pinned HSK profile, including combat, saves, reconnects, and multiple settlements, with no crashes or desyncs in those runs. | ⬜ Pending |
 
-Percentages mark verified milestones. Move the highlight forward when the next milestone passes on the [pinned versions](#prepare-a-fresh-workspace).
+Overall progress is an estimate. The milestone checks track repeatable gameplay on the [pinned versions](#prepare-a-fresh-workspace).
 
 ## Mod compatibility
 
@@ -29,9 +29,9 @@ The [full compatibility table](MOD-COMPATIBILITY.md) covers **181 packages**, in
 | Status | Packages | Meaning |
 | --- | ---: | --- |
 | 🔴 **Unstable** | 1 | Known compatibility issue or documented simulation risk. |
-| ⚪ **Unknown** | 171 | Feature-level co-op verification pending. |
-| 🟠 **Fix awaiting retest** | 7 | Targeted fix available. Repeat the affected scenario with both peers. |
-| 🟡 **Partially verified** | 2 | A specific two-peer scenario passed. |
+| ⚪ **Unknown** | 148 | Feature-level co-op verification pending. |
+| 🟠 **Fix awaiting retest** | 9 | Targeted fix available. Repeat the affected scenario with both peers. |
+| 🟡 **Partially verified** | 23 | Specific two-peer scenarios passed. |
 | 🟢 **Stable** | 0 | Relevant scenarios passed in repeated sessions, including save and reconnect where applicable. |
 
 ## Quick start

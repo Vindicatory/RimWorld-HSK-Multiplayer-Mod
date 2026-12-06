@@ -1,6 +1,6 @@
 # HSK Multiplayer status
 
-Updated 2026-12-06. Quicktest supports co-op and reconnects. The next release milestone requires three fresh sessions that stay synchronized after unpausing. Setup and acceptance criteria are in the [README](README.md).
+Updated 2026-12-06. Estimated project readiness is 60%, with combat and recovery as the current milestone. The closed alpha checks longer sessions and recovery on separate PCs. [Release milestones](README.md#project-progress)
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
@@ -18,6 +18,7 @@ Updated 2026-12-06. Quicktest supports co-op and reconnects. The next release mi
 - The CE turret reload command replayed but timed out initially and passed after rejoin. The test now waits for CE's own reload eligibility after firing. The next paired run should verify both ability cases, Snap Out job restoration, and the reload path. The faction-creation case requires a multifaction session. [Test plan](COMMAND-TEST-PLAN.md)
 - The updated build is installed in Quicktest. All 318 Multiplayer tests and 96 Lab tests passed. Preflight found zero errors and 41 review items.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.
+- The compatibility inventory now records paired results for work priorities, loadouts, defensive positions, hygiene, reactor controls, hospitality, and other Quicktest scenarios. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence)
 
 ## Latest desync and open evidence
 
