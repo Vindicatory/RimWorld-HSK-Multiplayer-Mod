@@ -27,6 +27,9 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | AssortedTweaks | `thelonetec.assortedtweaks` | 🟠 Fix awaiting retest | Enabled | The multiplayer guard for the spawn-time ingredient rewrite covers Desync-18. Repeat the food-loot scenario. [Findings](PROGRESS.md#latest-desync-evidence) |
 | Misc. Robots | `haplo.miscellaneous.robots` | 🟠 Fix awaiting retest | Enabled | Battery and missing-robot visual effects now use isolated RNG. Verify the robot lifecycle in co-op. [Audit notes](README.md#audit-random-calls-in-mod-dlls) |
 | Pick Up And Haul | `mehni.pickupandhaul` | 🟠 Fix awaiting retest | Enabled | The unload job now gets an ID only when needed. Quicktest checks a client order, reservations, and delivery through pawn inventory. [Hauling fixture](README.md#in-game-desync-smoke-suite) |
+| While You're Up (with add-on for PUAH) | `codeoptimist.jobsofopportunity` | 🟠 Fix awaiting retest | Hooks disabled with Multiplayer | Its opportunistic hauling changes job selection using render frames and transient caches. Ordinary Pick Up And Haul remains available. [Desync 59](PROGRESS.md#latest-desync-and-open-evidence) |
+| Work Tab | `fluffy.worktab` | 🟠 Fix awaiting retest | Enabled | Work type and individual task priorities replay on both peers. The local preset menu is disabled during co-op. [Test plan](COMMAND-TEST-PLAN.md) |
+| Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | 🟠 Fix awaiting retest | Enabled | The replacement picker synchronizes specific and generic additions and refreshes combined requirements. [Test plan](COMMAND-TEST-PLAN.md) |
 | Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | Multiplayer bypasses the forbidden-state and drug-policy caches. The in-game suite checks the latter with repeatable RNG probes. The door reachability cache remains an audit candidate. [Findings](PROGRESS.md#drug-policy-cache-and-in-game-regression-coverage) |
 | Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
 | Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. [Findings](PROGRESS.md#full-colony-test-and-short-reloads) |
@@ -65,7 +68,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Choose Your Medicine | `kopp.chooseyourmedicine` | ⚪ Unknown |
 | Cleanie | `xandrmoro.rim.cleanie` | ⚪ Unknown |
 | CM Color Coded Mood Bar [1.1+] | `crashm.colorcodedmoodbar.11` | ⚪ Unknown |
-| Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | ⚪ Unknown |
 | Combat Extended Aimbot | `bustedbunny.combatextendedaimbot` | ⚪ Unknown |
 | Coordinate Readout | `noquiem.coordread` | ⚪ Unknown |
 | Core SK - Deep Storage | `lwm.deepstorage` | ⚪ Unknown |
@@ -170,8 +172,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | What's Missing? | `revolus.whatsmissing` | ⚪ Unknown |
 | What's That Mod | `co.uk.epicguru.whatsthatmod` | ⚪ Unknown |
 | While You Are Nearby | `puremj.mjrimmods.whileyouarenearby` | ⚪ Unknown |
-| While You're Up (with add-on for PUAH) | `codeoptimist.jobsofopportunity` | ⚪ Unknown |
-| Work Tab | `fluffy.worktab` | ⚪ Unknown |
 | World Map Beautification Project | `odeum.wmbp` | ⚪ Unknown |
 | Yayo's Animation (Continued) | `com.yayo.yayoani.continued` | ⚪ Unknown |
 

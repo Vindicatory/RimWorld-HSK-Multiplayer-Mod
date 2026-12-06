@@ -57,6 +57,15 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FlagsLocalFrameReadsInPawnDecisionsAndSkipsPlainDrawing()
+    {
+        var rows = findings.Where(row => row.Category == "Local simulation input").ToArray();
+        Assert.That(rows.Single(row => row.Method.EndsWith("JobInputFixture.OpportunisticHaul")).Evidence,
+            Does.Contain("Verse.RealTime.frameCount"));
+        Assert.That(rows.Any(row => row.Method.EndsWith("JobInputFixture.DrawFrameLabel")), Is.False);
+    }
+
+    [Test]
     public void FindsEarlyExitWithAnUnusedJobAndSkipsAllocationAfterTheGuard()
     {
         var finding = findings.Single(row => row.Method.EndsWith("JobFixture.SpeculativeUnload", StringComparison.Ordinal));

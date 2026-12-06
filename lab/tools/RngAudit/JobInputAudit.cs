@@ -9,6 +9,8 @@ public static partial class AssemblyAudit
         var byKey = methods.ToLookup(method => method.Key);
         foreach (var root in roots)
         {
+            FindLocalSimulationReads(root, findings);
+
             if (root.Details!.Instructions.FirstOrDefault(instruction => instruction.IsCall &&
                 instruction.Symbol is Call call && IsJobCreation(call)) is { Symbol: Call creation } allocation)
             {
@@ -36,6 +38,29 @@ public static partial class AssemblyAudit
         }
 
         FindSharedJobContext(roots, findings);
+    }
+
+    private static void FindLocalSimulationReads(Method method, List<DeterminismFinding> findings)
+    {
+        var signature = method.Key.Signature;
+        if (!signature.Contains("Verse.Pawn", StringComparison.Ordinal) &&
+            !signature.Contains("Verse.AI.Pawn_JobTracker", StringComparison.Ordinal) &&
+            !signature.Contains("Verse.AI.Job", StringComparison.Ordinal))
+            return;
+        foreach (var instruction in method.Details!.Instructions)
+        {
+            string? source = instruction switch
+            {
+                { IsCall: true, Symbol: Call { Type: "Verse.RealTime", Name: "get_frameCount" } call } => call.ToString(),
+                { IsCall: true, Symbol: Call { Type: "UnityEngine.Time", Name: "get_frameCount" } call } => call.ToString(),
+                { IsCall: true, Symbol: Call { Type: "Verse.TickManager", Name: "get_CurTimeSpeed" } call } => call.ToString(),
+                { Symbol: FieldUse { Type: "Verse.RealTime", Name: "frameCount" } field } when IsFieldRead(instruction.Code) => field.FullName,
+                _ => null,
+            };
+            if (source != null)
+                findings.Add(Finding("Local simulation input", method, instruction.Offset,
+                    $"pawn or job path reads {source}; verify that it cannot change job selection or RNG use"));
+        }
     }
 
     private static void FindSharedJobContext(Method[] roots, List<DeterminismFinding> findings)

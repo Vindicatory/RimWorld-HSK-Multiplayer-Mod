@@ -233,6 +233,7 @@ The same scope now covers the battery and missing-robot motes in Misc Robots and
 | Pawn generation entry | A starter, raid, or recruit path reaches pawn generation or faction group generation. |
 | Pawn local map dependency / Pawn presentation RNG | A pawn or incident path pairs the viewed map with random decisions or a roster change, or calls a visual effect with both a local visibility check and a random draw. |
 | Job decision input | A method creates a job and reads a cache or the local god-mode flag, either directly or through a helper. |
+| Local simulation input | A pawn or job path reads a frame counter or the current game speed. Review whether that value affects job choice, storage selection, or RNG use. |
 | Work eligibility RNG | A work-giver method can reach RNG even when a caller only probes whether work is available. |
 | Shared job context | A job, stance, or forbid check reads a static pawn or guard flag. The report locates a write or a Harmony transpiler binding to review for leaks between actors and calls. |
 

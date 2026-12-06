@@ -51,6 +51,11 @@ namespace AuditFixtures
         private static bool CanEquip() => !Verse.DebugSettings.godMode && weaponListCached.Count != 0;
 
         public static Verse.Job? JobOnCell() => Verse.Rand.Int > 0 ? Verse.JobMaker.MakeJob() : null;
+
+        public static Verse.Job? OpportunisticHaul(Verse.Pawn pawn, int lastFrame) =>
+            pawn != null && Verse.RealTime.frameCount != lastFrame ? Verse.JobMaker.MakeJob() : null;
+
+        public static int DrawFrameLabel() => Verse.RealTime.frameCount;
     }
 
     internal static class ForbidJobContextFixture
@@ -132,6 +137,11 @@ namespace AuditFixtures
 
 namespace Verse
 {
+    internal static class RealTime
+    {
+        public static int frameCount = 1;
+    }
+
     internal sealed class Pawn
     {
         public bool IsGuest { get; init; }

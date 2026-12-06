@@ -1,0 +1,30 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index b975d2c..7d0153e 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -88,8 +88,12 @@ namespace Multiplayer.Client
+             DoubleLongEvent(() =>
+             {
+                 MultiplayerData.CollectDefInfos();
++                var removedHaulingHooks = HskWhileYoureUpCompatibility.RemoveLocalSimulationHooks(Multiplayer.harmony);
++                if (removedHaulingHooks != 0)
++                    Log.Message($"HSK Lab disabled While You're Up hooks on {removedHaulingHooks} targets.");
+                 HskCombatExtendedSync.Register();
+                 HskDefensivePositionsSync.Register();
++                HskWorkTabSync.Register();
+                 Sync.PostInitHandlers();
+             }, "Loading"); // Right before the events from HandleCommandLine
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 21c5485..a80e1ca 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -85,6 +85,8 @@
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerPolicy.cs" Link="HskPerformanceOptimizerPolicy.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerIsolation.cs" Link="HskPerformanceOptimizerIsolation.cs" />
++      <Compile Include="../Client/Patches/HskWorkTabCommands.cs" Link="HskWorkTabCommands.cs" />
++      <Compile Include="../Client/Patches/HskWhileYoureUpCompatibility.cs" Link="HskWhileYoureUpCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCommandReplay.cs" Link="HskCommandReplay.cs" />
+       <Compile Include="../Client/Patches/HskLoadoutOwnerKey.cs" Link="HskLoadoutOwnerKey.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
