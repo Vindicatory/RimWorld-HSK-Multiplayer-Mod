@@ -151,7 +151,20 @@ Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30
 | Pawn care | 4 | Toggle automatic waking, wake a deathresting pawn, create a surgery bill, and allow guest use of the neural supercharger. |
 | Anomaly harvesting | 2 | Toggle unloading and eject bioferrite while preserving the fractional balance. |
 
-All 20 await paired verification. Across the map, cargo and device batches, 59 of the 279 pending registrations have new scenarios and 220 fall outside these batches.
+All 20 await paired verification.
+
+### Facility actions
+
+Thirteen scenarios exercise 15 registrations without a paired pass in run `25807-30466-3176`.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Building controls | 5 | Toggle hold-open, trap rearming, popper rebuilding and automatic refuelling. Request and cancel a power flick. |
+| Growing zones and pens | 4 | Change sowing and cutting permissions independently and rename a growing zone and pen marker. |
+| Storage groups | 4 | Link two selected shelves and unlink one to dissolve the group. Create a separate group through the naming dialog and rename it in place. |
+| Workshop and Anomaly | 2 | Cancel an unfinished item and verify the quantity and identity of recovered cloth. Create a corpse stockpile and verify its cells and filter. |
+
+All 15 await paired verification. Across the four batches, 74 of the 279 pending registrations have new scenarios and 205 fall outside these batches.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

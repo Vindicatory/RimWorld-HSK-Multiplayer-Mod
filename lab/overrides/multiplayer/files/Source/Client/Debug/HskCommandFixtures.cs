@@ -126,6 +126,7 @@ internal static partial class HskCommandFixtures
         Zone_Stockpile stockpile = null;
         Zone_Stockpile filterStockpile = null;
         Zone_Stockpile colonyStockpile = null;
+        Zone_Growing facilityGrowingZone = null;
         string stage = "buildings and pawns";
         try
         {
@@ -255,6 +256,8 @@ internal static partial class HskCommandFixtures
             PrepareCargoActionFixtures(gameplay, map, footprint, created);
             stage = "device action fixtures";
             PrepareDeviceActionFixtures(gameplay, map, footprint, created);
+            stage = "facility action fixtures";
+            PrepareFacilityActionFixtures(gameplay, map, footprint, created, zone => facilityGrowingZone = zone);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
@@ -265,8 +268,9 @@ internal static partial class HskCommandFixtures
             stockpile?.Delete();
             filterStockpile?.Delete();
             colonyStockpile?.Delete();
-            foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
-                thing.Destroy(DestroyMode.Vanish);
+            facilityGrowingZone?.Delete();
+            foreach (var thing in Enumerable.Reverse(created))
+                DestroyFullFixture(thing);
             foreach (var (cell, surface, under) in paved)
             {
                 if (under == null && map.terrainGrid.UnderTerrainAt(cell) != null)

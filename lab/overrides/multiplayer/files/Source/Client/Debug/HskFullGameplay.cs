@@ -77,6 +77,7 @@ internal sealed class HskFullGameplay
     internal Dictionary<MethodBase, string> SnapOutCalmObservations { get; } = new();
     internal List<int> ExtraIds { get; } = new();
     internal Zone_Stockpile ColonyStockpile { get; set; }
+    internal Zone_Growing FacilityGrowingZone { get; set; }
     internal Bill_Production[] ColonyBills { get; set; }
     internal Hediff_Injury CeStabilizeInjury { get; set; }
     internal HashSet<int> IrrigationZones { get; } = new();
@@ -215,14 +216,15 @@ internal sealed class HskFullGameplay
         foreach (var pawn in retired.OfType<Pawn>())
             StopFixtureJob(pawn);
         foreach (var thing in retired)
-            if (!thing.Destroyed)
-                thing.Destroy(DestroyMode.Vanish);
+            HskCommandFixtures.DestroyFullFixture(thing);
         if (loadedMap.zoneManager.ZoneAt(stockpileCell) is Zone_Stockpile { label: HskHaulScenario.StockpileLabel } stockpile)
             stockpile.Delete();
         if (FilterStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FilterStockpile.ID)?.Delete();
         if (ColonyStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == ColonyStockpile.ID)?.Delete();
+        if (FacilityGrowingZone != null)
+            loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FacilityGrowingZone.ID)?.Delete();
     }
 
     internal static void StopFixtureJob(Pawn pawn)

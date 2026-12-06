@@ -214,21 +214,28 @@ internal static partial class HskCommandScenarios
         private Prepared DeviceToggle(Thing owner, object target, string method, Func<IEnumerable<Gizmo>> controls, Func<bool> read) =>
             new(DeviceToggleSteps(owner, target, method, controls, read), owner.thingIDNumber);
 
-        private Queue<Step> DeviceToggleSteps(Thing owner, object target, string method, Func<IEnumerable<Gizmo>> controls, Func<bool> read)
+        private Queue<Step> DeviceToggleSteps(Thing owner, object target, string method, Func<IEnumerable<Gizmo>> controls, Func<bool> read) =>
+            DeviceToggleSteps(new object[] { owner }, target, method, controls, read);
+
+        private Queue<Step> DeviceToggleSteps(IReadOnlyList<object> selection, object target, string method,
+            Func<IEnumerable<Gizmo>> controls, Func<bool> read)
         {
             bool original = read();
+            var command = Command(target.GetType(), method);
             return new Queue<Step>(new[]
             {
-                DeviceGizmo(1, owner, target, method, controls, () => read().ToString(), (!original).ToString()),
-                DeviceGizmo(0, owner, target, method, controls, () => read().ToString(), original.ToString()),
+                GizmoStep(1, selection, target, command, controls, () => read().ToString(), (!original).ToString()),
+                GizmoStep(0, selection, target, command, controls, () => read().ToString(), original.ToString()),
             });
         }
 
         private Step DeviceGizmo(int actor, Thing owner, object target, string member, Func<IEnumerable<Gizmo>> controls,
-            Func<string> read, string expected, string visibleLabel = null)
-        {
-            var method = Command(target.GetType(), member);
-            return new Step(players[actor], target, method, () => () => UsingSelection(owner, () =>
+            Func<string> read, string expected, string visibleLabel = null) =>
+            GizmoStep(actor, new object[] { owner }, target, Command(target.GetType(), member), controls, read, expected, visibleLabel);
+
+        private Step GizmoStep(int actor, IReadOnlyList<object> selection, object target, System.Reflection.MethodInfo method,
+            Func<IEnumerable<Gizmo>> controls, Func<string> read, string expected, string visibleLabel = null) =>
+            new(players[actor], target, method, () => () => UsingSelection(selection, () =>
             {
                 var actions = controls().OfType<Command>().Where(command => !command.Disabled)
                     .Select(command => (command, action: command switch
@@ -242,6 +249,5 @@ internal static partial class HskCommandScenarios
                         (visibleLabel != null && candidate.command.defaultLabel == visibleLabel)));
                 match.action();
             }), read, expected);
-        }
     }
 }
