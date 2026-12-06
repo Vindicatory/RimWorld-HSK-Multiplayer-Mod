@@ -131,8 +131,8 @@ internal static partial class HskCommandFixtures
                 .Where(cell => cell.DistanceToSquared(map.Center) >= 625 && !cell.CloseToEdge(map, 16)));
             if (!turretCells.Building.IsValid)
                 turretCells = ReserveBuilding(map, footprint, turretDef);
-            var crateCells = ReserveBuilding(map, footprint, crateDef);
-            var wreckCells = ReserveBuilding(map, footprint, wreckDef);
+            var crateCells = ReserveBuilding(map, footprint, crateDef, dropMargin: 1);
+            var wreckCells = ReserveBuilding(map, footprint, wreckDef, dropMargin: 1);
             var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
             if (!haulCell.IsValid)
                 throw new InvalidOperationException("No clear hauling lane remains after reserving the fixture work cells.");
@@ -443,26 +443,30 @@ internal static partial class HskCommandFixtures
         return (Building)GenSpawn.Spawn(thing, cell, map, Rot4.North);
     }
 
-    private static (IntVec3 Building, IntVec3 Worker) ReserveBuilding(Map map, HskFixtureFootprint<IntVec3> footprint, ThingDef def)
+    private static (IntVec3 Building, IntVec3 Worker) ReserveBuilding(Map map, HskFixtureFootprint<IntVec3> footprint,
+        ThingDef def, int dropMargin = 0)
     {
-        var site = FindBuildingSite(map, footprint, def);
+        var site = FindBuildingSite(map, footprint, def, dropMargin: dropMargin);
         if (!site.Building.IsValid)
             throw new InvalidOperationException($"No clear footprint and work cell for {def.defName}.");
         return site;
     }
 
     private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint,
-        ThingDef def, IEnumerable<IntVec3> candidates = null)
+        ThingDef def, IEnumerable<IntVec3> candidates = null, int dropMargin = 0)
     {
         foreach (var cell in candidates ?? CandidateCells(map))
         {
-            var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size).ToArray();
+            var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size);
             var access = def.hasInteractionCell
                 ? new[] { ThingUtility.InteractionCellWhenAt(def, cell, Rot4.North, map) }
                 : GenAdj.CellsAdjacentCardinal(cell, Rot4.North, def.Size);
             foreach (var worker in access)
-                if (!occupied.Contains(worker) && footprint.TryReserve(occupied.Append(worker)))
+            {
+                var dropCells = dropMargin == 0 ? new[] { worker } : CellRect.CenteredOn(worker, dropMargin).Cells;
+                if (!occupied.Contains(worker) && footprint.TryReserve(occupied.Cells.Concat(dropCells)))
                     return (cell, worker);
+            }
         }
         return (IntVec3.Invalid, IntVec3.Invalid);
     }

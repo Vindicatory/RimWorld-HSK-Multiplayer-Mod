@@ -206,6 +206,13 @@ internal sealed class HskFullGameplay
 
         if (!Crate.HasAnyContents && meal.Spawned && meal.Map == map)
             Report("container-open-loot", "PASS", LootEvidence(new[] { meal }), report);
+        else if (timedOut && !reported.Contains("container-open-loot"))
+        {
+            bool incapacitated = Opener.Downed || Opener.Dead;
+            string cause = incapacitated ? "opener-incapacitated" : Crate.HasAnyContents ? "cargo-still-in-crate" : "released-cargo-unavailable";
+            Report("container-open-loot", incapacitated ? "SKIP" : "FAIL", FormattableString.Invariant(
+                $"{cause}|crate={Crate.thingIDNumber}|cargo={meal.thingIDNumber}|spawned={meal.Spawned}|destroyed={meal.Destroyed}|position={meal.PositionHeld}|job={Opener.CurJobDef?.defName ?? "none"}|toil={Opener.jobs.curDriver?.CurToilIndex}|marked={map.designationManager.DesignationOn(Crate, DesignationDefOf.Open) != null}"), report);
+        }
 
         if (Wreck.Destroyed && !reported.Contains("wreck-food-loot"))
         {

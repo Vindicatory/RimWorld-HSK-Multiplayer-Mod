@@ -104,7 +104,7 @@ internal static partial class HskCommandScenarios
             ("architect-sleeping-spot", run => run.PrepareCategoryOrder("SleepingSpot", Rot4.East)),
             ("architect-animal-sleeping-spot", run => run.PrepareCategoryOrder("AnimalSleepingSpot", Rot4.North)),
             ("ce-assign-command", run => run.PrepareOrderedJob(run.fixtures.Turret, run.fixtures.Operator, JobDefOf.ManTurret)),
-            ("container-open-command", run => run.PrepareOrderedJob(run.fixtures.Crate, run.fixtures.Opener, JobDefOf.Open)),
+            ("container-open-command", run => run.PrepareContainerOpen()),
             ("wreck-salvage-designation", run => run.PrepareSalvageDesignation()),
             ("wreck-salvage-command", run => run.PrepareOrderedJob(run.fixtures.Wreck, run.fixtures.Salvager, JobDefOf.Deconstruct)),
             ("hygiene-temperature", run => run.Temperature()),
@@ -371,12 +371,24 @@ internal static partial class HskCommandScenarios
             return new Prepared(new Queue<Step>(new[] { step }), haul.ThingId);
         }
 
-        private Prepared PrepareOrderedJob(Thing target, Pawn pawn, JobDef job)
+        private Prepared PrepareContainerOpen()
+        {
+            var crate = fixtures.Crate;
+            var order = PrepareOrderedJob(crate, fixtures.Opener, JobDefOf.Open, DesignationDefOf.Open);
+            var steps = new Queue<Step>();
+            steps.Enqueue(DesignationStep(crate, new Designator_Open(), DesignationDefOf.Open));
+            foreach (var step in order.Steps)
+                steps.Enqueue(step);
+            return new Prepared(steps, crate.thingIDNumber);
+        }
+
+        private Prepared PrepareOrderedJob(Thing target, Pawn pawn, JobDef job, DesignationDef designation = null)
         {
             var entry = AccessTools.DeclaredMethod(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJob));
             RequireRegistration(entry);
             Action Control() => () => pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(job, target), JobTag.Misc);
-            string Read() => pawn.CurJob is { } current && current.def == job && current.targetA.Thing == target &&
+            string Read() => designation != null && map.designationManager.DesignationOn(target, designation) == null
+                ? "missing-designation" : pawn.CurJob is { } current && current.def == job && current.targetA.Thing == target &&
                 current.playerForced ? "started" : "missing-forced-job";
             var step = new Step(players[1], pawn.jobs, entry, Control, Read, "started");
             return new Prepared(new Queue<Step>(new[] { step }), target.thingIDNumber);
@@ -385,11 +397,15 @@ internal static partial class HskCommandScenarios
         private Prepared PrepareSalvageDesignation()
         {
             var wreck = fixtures.Wreck;
-            var designator = new Designator_Deconstruct();
-            Action Control() => designator.CanDesignateThing(wreck).Accepted ? () => designator.DesignateThing(wreck) : null;
-            string Read() => map.designationManager.DesignationOn(wreck, DesignationDefOf.Deconstruct) == null ? "clear" : "marked";
-            var step = new Step(players[0], wreck, typeof(Designator_Deconstruct), Control, Read, "marked");
+            var step = DesignationStep(wreck, new Designator_Deconstruct(), DesignationDefOf.Deconstruct);
             return new Prepared(new Queue<Step>(new[] { step }), wreck.thingIDNumber);
+        }
+
+        private Step DesignationStep(Thing target, Designator designator, DesignationDef designation)
+        {
+            Action Control() => designator.CanDesignateThing(target).Accepted ? () => designator.DesignateThing(target) : null;
+            string Read() => map.designationManager.DesignationOn(target, designation) == null ? "clear" : "marked";
+            return new Step(players[0], target, designator.GetType(), Control, Read, "marked");
         }
 
         private Prepared PrepareMode(string commandName, string stateName, string choicesName)

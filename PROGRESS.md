@@ -2,6 +2,16 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Nearby cargo placement after Quicktest rejoin
+
+Run `3589-15277-31443` passed its offline checks. Both peers reported 150 passes and nine skips initially, followed by 149 passes, one failure, and nine skips after rejoin. The container open command passed in both phases. Both peers logged the same failure to place its survival meal near the crate after rejoin and later logged the same placement failure for a second meal. The logs identify the rejected placement but do not identify the rule that rejected the selected cell. Camp generation, turret, hauling, wreck salvage, and the host UI check passed. No new desync archive appeared and the Performance Fish type index errors did not recur in this run.
+
+The game's nearby placement path can stop after its preferred cell rejects the entire stack. In multiplayer this path now uses the same native search, validator, and placement logic to try up to eight alternate cells when no quantity moved. Partial placement still returns to the game's existing loop. Quicktest reserves drop space beside both cargo fixtures, marks the crate through the synchronized Open designation, and records whether the opener was incapacitated, the crate retained its contents, or the cargo became unavailable.
+
+All 190 inventoried direct HSK commands have scenarios. The latest run confirmed 184 of 643 registrations on both peers in both phases. Historical paired coverage is 185 of 643, leaving 458 without a paired pass. The next run should verify container loot on both peers after rejoin. Seven CE cases and two Dubs Bad Hygiene cases still need usable fixtures or capabilities. The reflection-only assembly warning and destroyed-reference save warnings remain unattributed.
+
+The Release build passed 289 Multiplayer tests and 89 lab tests. New placement regressions cover the caller's validator, partial placement, a repeated candidate, and the retry limit. The hash-verified build is installed in Quicktest. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
+
 ## Desync 56 after Quicktest completion
 
 Run `11348-10881-8780` passed offline checks. The initial phase passed 150 of 159 scenarios with one failure and eight skips. Rejoin passed 149 with zero failures and ten skips. Geological Landforms used shared read access on both peers and logged no sharing violations. Camp creation matched on both peers in both phases, as did the CE apparel reload, turret burst, and turret reload assertions. The report inferred its peer headers from the passing rejoin summaries even though the initial hauling assertion failed. The launcher now labels those headers as completion evidence and prints an overall result across both phases.
