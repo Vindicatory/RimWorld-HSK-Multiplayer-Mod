@@ -74,6 +74,8 @@ internal sealed class HskFullGameplay
     internal HashSet<(Pawn Pawn, MethodBase Method)> SnapOutDriverObservations { get; } = new();
     internal Dictionary<MethodBase, string> SnapOutCalmObservations { get; } = new();
     internal List<int> ExtraIds { get; } = new();
+    internal Zone_Stockpile ColonyStockpile { get; set; }
+    internal Bill_Production[] ColonyBills { get; set; }
     internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
     internal Building_Casket Crate { get; }
@@ -206,6 +208,8 @@ internal sealed class HskFullGameplay
             stockpile.Delete();
         if (FilterStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FilterStockpile.ID)?.Delete();
+        if (ColonyStockpile != null)
+            loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == ColonyStockpile.ID)?.Delete();
     }
 
     internal (string Status, string Evidence) CheckEmptyInventory()
@@ -471,7 +475,9 @@ internal sealed class HskFullGameplay
         string reason = turretStage == TurretStage.Burst && nextShotSearch > 0 && !shotCell.IsValid
             ? "no-clear-turret-target"
             : turretStage == TurretStage.Reload && replay == null ? "reload-not-eligible" : "live-test-timeout";
+        var job = Operator.CurJob;
+        var driver = Operator.jobs.curDriver;
         return FormattableString.Invariant(
-            $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}");
+            $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={job?.def?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}|operator-cell={Operator.Position}|interaction-cell={Turret.InteractionCell}|toil={driver?.CurToilIndex ?? -1}/{driver?.ticksLeftThisToil ?? -1}|ammo-target={job?.targetB.Thing?.thingIDNumber ?? -1}|carried={Operator.carryTracker?.CarriedThing?.thingIDNumber ?? -1}|moving={Operator.pather?.Moving == true}");
     }
 }

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Patches;
 using Multiplayer.Client.Persistent;
 using RimWorld;
 using Verse;
@@ -39,7 +40,10 @@ internal static partial class HskCommandFixtures
             }
         }
         if (ModsConfig.IdeologyActive)
+        {
             AddThing("mp-dlc-plantable", "GauranlenSeed", origin + new IntVec3(2, 0, 1));
+            AddThing("mp-dlc-ritual-spot", "RitualSpot", origin + new IntVec3(3, 0, 2));
+        }
         if (ModsConfig.AnomalyActive)
         {
             AddBuilding("mp-dlc-portal", "PitGate");
@@ -50,9 +54,7 @@ internal static partial class HskCommandFixtures
             var caster = SpawnPawn(map, origin + new IntVec3(3, 0, 1), created: created);
             if (DefDatabase<AbilityDef>.GetNamedSilentFail("Invisibility") is { } cast)
                 caster.abilities.GainAbility(cast);
-            var ritual = DefDatabase<AbilityDef>.AllDefsListForReading.FirstOrDefault(def =>
-                def.comps?.Any(comp => typeof(CompAbilityEffect_StartRitual).IsAssignableFrom(comp.compClass)) == true);
-            if (ritual != null)
+            if (ModsConfig.IdeologyActive && DefDatabase<AbilityDef>.GetNamedSilentFail("LeaderSpeech") is { } ritual)
                 caster.abilities.GainAbility(ritual);
             Keep("mp-dlc-caster", caster);
         }
@@ -70,7 +72,11 @@ internal static partial class HskCommandFixtures
         {
             if (DefDatabase<ThingDef>.GetNamedSilentFail(name) is not { } def) return;
             var site = FindBuildingSite(map, footprint, def);
-            if (site.Building.IsValid) Keep(key, SpawnBuilding(map, def, site.Building, created: created));
+            if (!site.Building.IsValid) return;
+            var building = SpawnBuilding(map, def, site.Building, created: created);
+            if (building is PitGate pitGate)
+                pitGate.tickOpened = Find.TickManager.TicksGame - 450;
+            Keep(key, building);
         }
 
         void Keep(string key, Thing thing)
@@ -107,21 +113,29 @@ internal static partial class HskCommandScenarios
             yield return ("mp-genepack-loading", run => run.GenepackLoading());
             yield return ("mp-embryo-bill", run => run.EmbryoBill());
             yield return ("mp-pregnancy-approach", run => run.PregnancyPreference());
-            yield return ("mp-interrupting-self-cast", run => run.SelfCast(false));
-            yield return ("mp-ritual-ability-cast", run => run.SelfCast(true));
+            yield return ("mp-interrupting-self-cast", run => run.SelfCast());
+            yield return ("mp-ritual-ability-cast", run => run.RitualAbility());
         }
 
         private Prepared PlantingSpots()
         {
             if (OrderFixture("mp-dlc-plantable") is not ThingWithComps seed || seed.GetComp<CompPlantable>() is not { } plantable)
                 return Prepared.Skip("no-plantable-fixture");
-            var cells = (IList)AccessTools.Field(typeof(CompPlantable), "plantCells").GetValue(plantable);
-            var cell = seed.Position + IntVec3.East;
+            var cell = GenRadial.RadialCellsAround(seed.Position, 24f, true).FirstOrFallback(
+                candidate => candidate.InBounds(map) && plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
+            if (!cell.IsValid) return Prepared.Skip("no-valid-planting-cell");
             var sync = Command(typeof(SyncMethods), "CompPlantable_AddCell");
+            var clear = Command(typeof(HskPlantingGizmos), nameof(HskPlantingGizmos.ClearPlantingCells));
+            string Read() => (plantable.PlantCells.Count == 1 && plantable.PlantCells[0] == cell).ToString();
+            Step Queue(int actor) => InvokeStep(actor, null, sync, () => new object[] { cell, plantable }, Read, "True");
             return new Prepared(new Queue<Step>(new[]
             {
-                InvokeStep(1, null, sync, () => new object[] { cell, plantable },
-                    () => cells.Contains(cell).ToString(), "True"),
+                Queue(1),
+                Queue(0),
+                new Step(players[1], null, clear,
+                    () => plantable.CompGetGizmosExtra().OfType<Command_Action>()
+                        .Single(command => command.hotKey == KeyBindingDefOf.Designator_Cancel).action,
+                    () => plantable.PlantCells.Count.ToString(), "0"),
             }), seed.thingIDNumber);
         }
 
@@ -178,23 +192,49 @@ internal static partial class HskCommandScenarios
             return new Prepared(new Queue<Step>(new[] { Set(1, next), Set(0, prior) }), pawn.thingIDNumber);
         }
 
-        private Prepared SelfCast(bool ritual)
+        private Prepared SelfCast()
         {
             if (OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn)
                 return Prepared.Skip("no-spawned-caster-fixture");
-            var ability = pawn.abilities.abilities.FirstOrDefault(value => ritual
-                ? value.EffectComps.Any(effect => effect is CompAbilityEffect_StartRitual)
-                : value.def.defName == "Invisibility");
+            var ability = pawn.abilities.abilities.FirstOrDefault(value => value.def.defName == "Invisibility");
             if (ability == null) return Prepared.Skip("no-ability-fixture");
             var verb = ability.verb;
-            var entry = ritual ? Command(typeof(RedirectRitualDialogCast), "SyncedOpenDialog") :
-                Command(typeof(SyncMethods), "SyncTargeterInterruptingSelfCast");
+            var entry = Command(typeof(SyncMethods), "SyncTargeterInterruptingSelfCast");
             string Cast() => pawn.jobs.AllJobs().Any(job => job.verbToUse == verb && job.targetA.Thing == pawn).ToString();
             return new Prepared(new Queue<Step>(new[]
             {
-                InvokeStep(1, null, entry, () => ritual ? new object[] { ability, new LocalTargetInfo(pawn), LocalTargetInfo.Invalid } :
-                    new object[] { verb, pawn }, Cast, "True"),
+                InvokeStep(1, null, entry, () => new object[] { verb, pawn }, Cast, "True"),
                 SessionFixtureStep(SessionFixtureAction.ClearSelfCast, Cast, "False"),
+            }), pawn.thingIDNumber);
+        }
+
+        private Prepared RitualAbility()
+        {
+            if (OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn ||
+                OrderFixture("mp-dlc-ritual-spot") is not { Spawned: true } spot)
+                return Prepared.Skip("no-ritual-spot-or-caster");
+            var ability = pawn.abilities.abilities.FirstOrDefault(value => value.def.defName == "LeaderSpeech");
+            var ritual = ability?.EffectComps.OfType<CompAbilityEffect_StartRitual>().FirstOrDefault()?.Ritual;
+            if (ritual == null)
+                return Prepared.Skip("no-leader-speech-precept");
+
+            RitualSession Current() => map.MpComp().sessionManager.GetFirstOfType<RitualSession>();
+            if (Current() != null)
+                return Prepared.Skip("existing-ritual-session");
+            RitualSession opened = null;
+            string ReadOpened()
+            {
+                opened = Current();
+                return (opened != null && opened.data.ritual == ritual && opened.data.organizer == pawn &&
+                    opened.data.target.IsValid && opened.data.target.Map == map).ToString();
+            }
+            var entry = Command(typeof(RedirectRitualDialogCast), "SyncedOpenDialog");
+            var remove = Command(typeof(RitualSession), nameof(RitualSession.Remove));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(1, null, entry, () => new object[] { ability, new LocalTargetInfo(spot), LocalTargetInfo.Invalid },
+                    ReadOpened, "True"),
+                SessionEdit(0, remove, () => opened, () => (Current() == null).ToString(), "True"),
             }), pawn.thingIDNumber);
         }
     }

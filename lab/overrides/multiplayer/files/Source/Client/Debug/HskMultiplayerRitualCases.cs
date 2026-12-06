@@ -58,6 +58,8 @@ internal static partial class HskCommandScenarios
             if (OrderFixture("mp-dlc-portal") is not MapPortal { Spawned: true } portal ||
                 OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn)
                 return Prepared.Skip("no-portal-and-passenger");
+            if (!portal.IsEnterable(out _))
+                return Prepared.Skip("portal-not-enterable");
             var sessions = map.MpComp().sessionManager;
             MapPortalSession Current() => sessions.AllSessions.OfType<MapPortalSession>().FirstOrDefault(value => value.portal == portal);
             if (Current() != null) return Prepared.Skip("existing-portal-session");

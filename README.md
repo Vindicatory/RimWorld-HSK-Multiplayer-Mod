@@ -30,8 +30,8 @@ The [full compatibility table](MOD-COMPATIBILITY.md) covers **181 packages**, in
 | --- | ---: | --- |
 | 🔴 **Unstable** | 1 | Known compatibility issue or documented simulation risk. |
 | ⚪ **Unknown** | 148 | Feature-level co-op verification pending. |
-| 🟠 **Fix awaiting retest** | 9 | Targeted fix available. Repeat the affected scenario with both peers. |
-| 🟡 **Partially verified** | 23 | Specific two-peer scenarios passed. |
+| 🟠 **Fix awaiting retest** | 7 | Targeted fix available. Repeat the affected scenario with both peers. |
+| 🟡 **Partially verified** | 25 | Specific two-peer scenarios passed. |
 | 🟢 **Stable** | 0 | Relevant scenarios passed in repeated sessions, including save and reconnect where applicable. |
 
 ## Quick start

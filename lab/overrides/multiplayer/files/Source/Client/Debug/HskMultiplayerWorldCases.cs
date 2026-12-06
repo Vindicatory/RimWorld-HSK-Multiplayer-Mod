@@ -181,7 +181,7 @@ internal static partial class HskCommandScenarios
                 bool added = store.TryGetValue(player, out var pawns) && pawns.Count == 1 &&
                     pawns[0].thingIDNumber == fixtures.ScenarioBufferedPawn.thingIDNumber;
                 if (added) fixtures.ScenarioPawnBufferIds.Add(player);
-                return added.ToString();
+                return (added && pawns[0].Ideo == fixtures.ScenarioBufferedPawn.Ideo).ToString();
             }
             return new Prepared(new Queue<Step>(new[]
             {
@@ -189,7 +189,8 @@ internal static partial class HskCommandScenarios
                 InvokeStep(1, null, Command(typeof(FactionCreator), nameof(FactionCreator.SendPawn)),
                     () => new object[] { player, fixtures.ScenarioBufferedPawn }, Sent, "True"),
                 InvokeStep(0, null, Command(typeof(WorldPawnsAdd), "Add"), () => new object[] { fixtures.ScenarioWorldPawn },
-                    () => Find.WorldPawns.AllPawnsAliveOrDead.Any(pawn => pawn.thingIDNumber == fixtures.ScenarioWorldPawn.thingIDNumber).ToString(), "True"),
+                    () => Find.WorldPawns.AllPawnsAliveOrDead.Any(pawn => pawn.thingIDNumber == fixtures.ScenarioWorldPawn.thingIDNumber &&
+                        pawn.Ideo == fixtures.ScenarioWorldPawn.Ideo).ToString(), "True"),
                 InvokeStep(1, null, Command(typeof(WorldObjectAdd), "Add"), () => new object[] { fixtures.ScenarioWorldObject },
                     () => Find.WorldObjects.AllWorldObjects.Any(item => item.ID == fixtures.ScenarioWorldObject.ID && item.Tile == tile).ToString(), "True"),
                 SessionFixtureStep(SessionFixtureAction.RemoveWorldObjects, () => (fixtures.ScenarioWorldObject == null).ToString(), "True"),

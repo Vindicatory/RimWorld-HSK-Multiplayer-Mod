@@ -40,7 +40,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | RimWorld - Anomaly | `ludeon.rimworld.anomaly` | 🟡 Partially verified | Enabled | Map portal loading and psychic ritual session controls passed in both phases. |
 | RimWorld - Biotech | `ludeon.rimworld.biotech` | 🟡 Partially verified | Enabled | Baby food policies, genepack loading, implantation bills, and pregnancy preferences passed in both phases. |
 | RimWorld - Ideology | `ludeon.rimworld.ideology` | 🟡 Partially verified | Enabled | Styling and ritual session controls passed in both phases. The ritual ability replay fix awaits an in-game retest. |
-| RimWorld - Royalty | `ludeon.rimworld.royalty` | 🟠 Fix awaiting retest | Enabled | The Invisibility self-cast replay failed in both phases. The ability decoder fix awaits an in-game retest. |
+| RimWorld - Royalty | `ludeon.rimworld.royalty` | 🟡 Partially verified | Enabled | Invisibility self-cast replay passed before and after rejoin in run `1803-4265-12690`. |
 | [XND] Rename Everything! (Continued) | `mlie.xndrenameeverything` | 🟡 Partially verified | Enabled | Rename, recolor, and stack policy scenarios passed in both phases. |
 | Armor Racks | `khamenman.armorracks` | 🟡 Partially verified | Enabled | Armor rack assignment and ownership transfer passed before and after rejoin. |
 | Core SK - RimFridge | `rimfridge.kv.rw` | 🟡 Partially verified | Enabled | Refrigerator rename and reset passed in both phases. |
@@ -51,7 +51,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Performance Fish | `bs.performance` | 🟠 Fix awaiting retest | Enabled | The prepared profile disables its six `ListerThings` replacements after a Fishery type-index failure. [Profile settings](README.md#one-click-multiplayer-quicktest) |
 | Rimatomics | `dubwise.rimatomics` | 🟡 Partially verified | Enabled | Reactor controls, auto-throttle, weapon targets, and research settings passed in both phases. |
 | Set Up Camp | `syrchalis.setupcamp` | 🟡 Partially verified | Enabled | Camp creation and caravan entry passed before and after rejoin. |
-| Snap Out! | `weilbyte.snapout` | 🟠 Fix awaiting retest | Enabled | Calm-down orders passed. Both peers logged safety and recovery job errors, which the next Quicktest rerun should check. |
+| Snap Out! | `weilbyte.snapout` | 🟡 Partially verified | Enabled | Calm-down and recovery scenarios passed before and after rejoin in run `1803-4265-12690`. The earlier toil errors did not recur. |
 | Tech Advancing | `ghxx.techadvancing` | 🟡 Partially verified | Enabled | Shared research settings passed in both phases. |
 
 ## Other Quicktest packages

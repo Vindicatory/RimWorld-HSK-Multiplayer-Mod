@@ -466,7 +466,7 @@ internal static partial class HskFullQuicktest
         {
             if (!Active || phaseDone || recovering || fixtures?.FixtureRole(___pawn) is not { } role) return;
             Log.Message(FormattableString.Invariant(
-                $"HSK_FULL {token} fixture-injury {PhaseName} {attempt} tick={TickPatch.Timer} role={role} pawn={___pawn.thingIDNumber} job={___pawn.CurJobDef?.defName ?? "none"} damage={__0?.Def?.defName ?? "none"} weapon={__0?.Weapon?.defName ?? "none"} instigator={__0?.Instigator?.thingIDNumber} hediff={__1?.def?.defName ?? "none"}"));
+                $"HSK_FULL {token} fixture-injury {PhaseName} {attempt} tick={TickPatch.Timer} role={role} pawn={___pawn.thingIDNumber} job={___pawn.CurJobDef?.defName ?? "none"} damage={__0?.Def?.defName ?? "none"} weapon={__0?.Weapon?.defName ?? "none"} instigator={__0?.Instigator?.thingIDNumber} hediff={__1?.def?.defName ?? "none"} cell={___pawn.Position} roof={___pawn.Map?.roofGrid.RoofAt(___pawn.Position)?.defName ?? "none"}"));
         }
     }
 

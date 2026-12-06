@@ -125,6 +125,7 @@ internal static partial class HskCommandFixtures
         var created = new List<Thing>();
         Zone_Stockpile stockpile = null;
         Zone_Stockpile filterStockpile = null;
+        Zone_Stockpile colonyStockpile = null;
         string stage = "buildings and pawns";
         try
         {
@@ -244,6 +245,8 @@ internal static partial class HskCommandFixtures
             PrepareMultiplayerDlcFixtures(gameplay, map, footprint, created);
             stage = "Combat Extended controls";
             PrepareMultiplayerCombatFixtures(gameplay, map, footprint, created);
+            stage = "colony management fixtures";
+            PrepareColonyManagementFixtures(gameplay, map, footprint, created, zone => colonyStockpile = zone);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
@@ -253,6 +256,7 @@ internal static partial class HskCommandFixtures
         {
             stockpile?.Delete();
             filterStockpile?.Delete();
+            colonyStockpile?.Delete();
             foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
                 thing.Destroy(DestroyMode.Vanish);
             foreach (var (cell, surface, under) in paved)

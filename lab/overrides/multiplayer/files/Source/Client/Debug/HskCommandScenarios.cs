@@ -145,7 +145,7 @@ internal static partial class HskCommandScenarios
                 .Concat(adjustments.Select(spec => ($"{spec.Type}.{spec.Field}", (Func<Run, Prepared>)(run => run.Adjust(spec)))))
                 .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
                     HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases())
-                .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases())
+                .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases()).Concat(ColonyManagementCases())
                 .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 
         public static IEnumerable<string> Names(bool full) => full
@@ -407,16 +407,22 @@ internal static partial class HskCommandScenarios
         {
             var pending = SessionManagers().SelectMany(manager => manager.AllSessions)
                 .Where(leakedSessions.Contains).Select(session => session.GetType().Name).ToArray();
-            if (pending.Length == 0)
+            var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
+            if (pending.Length == 0 && seed?.PlantCells.Count is not > 0 && !HasColonyCleanup())
                 return new Prepared(new Queue<Step>(), -1);
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
-                () => SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains).ToString(), "False")
+                () => (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains) ||
+                    seed?.PlantCells.Count is > 0 || HasColonyCleanup()).ToString(), "False")
                 with { Details = () => $"retired={string.Join(",", pending)}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
         }
 
         internal void CloseLeakedSessions()
         {
+            OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>()?.PlantCells.Clear();
+            foreach (var cleanup in colonyCleanup)
+                if (cleanup.Pending())
+                    cleanup.Restore();
             foreach (var manager in SessionManagers())
                 foreach (var session in manager.AllSessions.Where(leakedSessions.Contains).ToArray())
                     switch (session)

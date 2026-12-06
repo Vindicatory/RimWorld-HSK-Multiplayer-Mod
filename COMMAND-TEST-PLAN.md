@@ -57,7 +57,7 @@ The full runner tests the building switches as a batch. It prepares one building
 | Combat Extended | 53 of 53 native player registrations. Two autoloader scenarios require an active building definition. | 0 |
 | Hospitality | 23 of 23 player registrations | 0 |
 | Named HSK commands in the previous runtime inventory | 190 of 190 player commands have scenarios. The inventory also contains eight internal Snap Out registrations exercised through the calming job where applicable. | 0 |
-| New Work Tab and Extended Loadout registrations | Seven commands have scenarios. The next paired run will refresh the registry and verify replay. | 0 |
+| Work Tab and Extended Loadout registrations | Seven of seven commands have scenarios and paired passes. | 0 |
 
 Quicktest now supplies hidden test buildings for the three legacy hygiene assignment registrations, the kick designation, and the Combat Extended autoloader. The definitions are part of the HSK profile overlay and require their respective mods. Actual passes and skips are in the paired run report.
 
@@ -69,7 +69,7 @@ Quicktest now supplies hidden test buildings for the three legacy hygiene assign
 | Dubs Bad Hygiene | Four registrations. Toggle the kick designation, assign and clear a bed, and cycle the legacy gender setting. | Pending |
 | Snap Out | Eight registrations. Check the safety command, run both recovery job drivers, and observe reservation, toil creation, attempt, chance calculation, and message selection in the live calming job. | Pending |
 | Shared filter API | Two registrations. Edit and restore both quality and hit point ranges on a dedicated stockpile. | Pending |
-| Multiplayer | All 71 registrations from the backlog have scenarios. The earlier 26 cover colony settings, filters, and caravan planning. The final 45 are listed below. | The earlier 26 passed both peers in the initial phase of run `27276-19830-2014`. The rejoin phase and final batch await verification. |
+| Multiplayer backlog | All 71 registrations have scenarios. The earlier 26 cover colony settings, filters, and caravan planning. The final 45 are listed below. | See the latest paired coverage in [PROGRESS.md](PROGRESS.md). |
 
 | Final Multiplayer batch | Registrations | Main checks |
 | --- | ---: | --- |
@@ -81,6 +81,19 @@ Quicktest now supplies hidden test buildings for the three legacy hygiene assign
 | World travel menus | 2 | Reconstruct the caravan and transport pod menu callbacks against a dedicated world object and verify their arguments. |
 | Combat Extended controls | 5 | Apply and clear attachment configurations, set the fire arc and interception filter, and target and clear a world artillery order. |
 | Faction creation | 1 | Create a secondary faction without a base and restore the issuing peer's faction. Requires a multifaction session. |
+
+### Colony-management registrations
+
+The full suite also includes 15 new scenarios for 45 registrations that lacked a paired pass in run `1803-4265-12690`. It uses dedicated fixtures, alternates the issuing peer, and checks the resulting state on each peer in the initial and rejoin phases.
+
+| Scenario group | Registrations | Main checks |
+| --- | ---: | --- |
+| Pawn controls, schedule and inventory stock | 9 | Draft, change fire-at-will, edit name and title, set work priority, edit and copy a schedule, and change the stocked item and amount. |
+| Drug, apparel, food and reading policies | 13 | Create, assign, restore and delete temporary policies, and rename a drug policy. |
+| Areas, stockpiles and designations | 10 | Create, rename, invert, assign and delete an area, set or copy storage settings, delete the stockpile, and add and remove a haul designation. |
+| Beds, bills, research, heating and gathering | 13 | Toggle medical use, assign a bed, paste and reorder bills, change bill storage, start and stop research, set and reset temperature, and toggle a gathering spot. |
+
+All 45 await paired verification. The other 327 of 372 registrations without a paired pass in that run fall outside this batch. Use the next paired reports to distinguish newly verified, skipped and failing registrations.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

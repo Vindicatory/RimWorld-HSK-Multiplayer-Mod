@@ -6,24 +6,27 @@ Updated 2026-12-06. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with a paired pass before and after rejoin | 277 / 650 verified | 373 |
+| Player registrations with a paired pass before and after rejoin | 278 / 650 verified | 372 |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
+| Additional Multiplayer colony-management batch | 45 / 45 have scenarios | 45 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- Run `12022-9397-12596` completed both phases with 202/204 passes, 3/2 failures, and 3/2 skips. It confirmed 28 more registrations. Caravan reform and planning, transport loading, world registration, container opening, wreck salvage, and the CE burst case passed in both phases. Map ticks and live jobs continued after the planned rejoin.
-- Self-cast and ritual ability replay failed on both peers in both phases. Ability lookup now refreshes an invalidated tracker cache, and verb decoding consumes the sent ID even if the owner cannot be resolved. Snap Out recovery runs its effects when the toil starts and safety jobs can rebuild without querying rooms during load.
-- The CE turret reload command replayed but timed out initially and passed after rejoin. The test now waits for CE's own reload eligibility after firing. The next paired run should verify both ability cases, Snap Out job restoration, and the reload path. The faction-creation case requires a multifaction session. [Test plan](COMMAND-TEST-PLAN.md)
-- The updated build is installed in Quicktest. All 318 Multiplayer tests and 96 Lab tests passed. Preflight found zero errors and 41 review items.
+- The full suite now includes 15 colony-management scenarios for 45 registrations without a paired pass in run `1803-4265-12690`. The other 327 of the 372 pending registrations are outside this batch. [Scenario groups](COMMAND-TEST-PLAN.md#colony-management-registrations)
+- Run `1803-4265-12690` completed both phases with 203/205 passes, 2/1 failures, and 3/2 skips. It confirmed self-cast replay before and after rejoin. Snap Out recovery checks passed without the earlier toil errors, and the host inspector retained its theme and tabs.
+- Ritual ability replay resolved the caster on both peers and then failed to open a dialog because the native target had no map. Replay now checks the native target without advancing RNG. The scenario places a ritual spot and verifies session creation and cancellation.
+- Planting test orders produced more than 160 repeated job-start warnings per peer. Planting placement, confirmation, and cancellation now synchronize, with validity and stack-size checks when orders replay. Quicktest clears its planting orders before live checks. Portal loading now checks whether the passage is enterable. Pawn transfer now registers ideologies for save references and checks their identity on both peers.
+- The CE turret reload command started a job in the initial phase and timed out. It passed after rejoin. The rejoin hauler was incapacitated by crush damage. The next paired run records the reload toil, pathing, and ammo state, plus the injury cell and roof. The faction-creation case requires a multifaction session. [Test plan](COMMAND-TEST-PLAN.md)
+- The colony-management build is installed in Quicktest. All 319 Multiplayer tests and 97 Lab tests passed. Preflight found zero errors across 148 active packages.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.
 - The compatibility inventory now records paired results for work priorities, loadouts, defensive positions, hygiene, reactor controls, hospitality, and other Quicktest scenarios. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence)
 
 ## Latest desync and open evidence
 
 - No new archive followed the latest run. **Desync 59** first differed at tick 33783, where the client continued While You're Up's storage selection while the host proceeded to a hediff check. Removal of the mod's hooks was confirmed, and three manual battle spawns produced matching peer fingerprints.
-- Both peers still log a reflection-only dependency warning during startup and missing ideology references in the synthetic world-pawn transfer. The faction-creation workflow and Desync 58's earlier mood difference remain to be verified. [Optimizer review](lab/PERFORMANCE-OPTIMIZER.md)
+- Both peers still log a reflection-only dependency warning during startup. Desync 58's earlier mood difference remains unattributed. [Optimizer review](lab/PERFORMANCE-OPTIMIZER.md)
 
 ## Evidence and history
 

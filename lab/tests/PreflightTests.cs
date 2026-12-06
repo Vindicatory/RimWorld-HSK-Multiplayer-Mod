@@ -132,19 +132,25 @@ namespace HskLab.Tests
             }
         }
 
-        [TestCase(false, false, true)]
-        [TestCase(true, false, false)]
-        [TestCase(false, true, false)]
-        public void ChecksLoadOrderBinaryHashesAndWreckBindingWithoutLoadingTheAssemblies(bool reorder, bool wrongPatch, bool expected)
+        [TestCase(false, false, false, true)]
+        [TestCase(true, false, false, false)]
+        [TestCase(false, true, false, false)]
+        [TestCase(false, false, true, false)]
+        public void ChecksLoadOrderAndBindingsWithoutLoadingTheAssemblies(bool reorder, bool wrongPatch, bool plantingDlc, bool expected)
         {
             string run = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"preflight-{Guid.NewGuid():N}");
             const string mpId = "rwmt.multiplayer";
             const string hskId = "skyarkhangel.hsk";
             const string appearance = "skyarkhangel.rimthemeslite";
+            const string ideology = "ludeon.rimworld.ideology";
             try
             {
-                Write("Host/Config/ModsConfig.xml", Mods(hskId, mpId, appearance));
-                Write("Client/Config/ModsConfig.xml", reorder ? Mods(mpId, hskId, appearance) : Mods(hskId, mpId, appearance));
+                string[] host = { hskId, mpId, appearance };
+                string[] client = reorder ? new[] { mpId, hskId, appearance } : host;
+                if (plantingDlc)
+                    Write("game/Data/Ideology/About/About.xml", About(ideology));
+                Write("Host/Config/ModsConfig.xml", Mods(plantingDlc ? host.Append(ideology).ToArray() : host));
+                Write("Client/Config/ModsConfig.xml", Mods(plantingDlc ? client.Append(ideology).ToArray() : client));
                 Write("game/Mods/Multiplayer/About/About.xml", About(mpId));
                 Write("game/Mods/Core_SK/About/About.xml", About(hskId));
                 Write("game/Mods/RimThemesLite/About/About.xml", About(appearance));
@@ -165,6 +171,7 @@ namespace HskLab.Tests
                 string report = File.ReadAllText(Path.Combine(run, "preflight.tsv"));
                 Assert.That(report.Contains("Error\tProfile parity", StringComparison.Ordinal), Is.EqualTo(reorder));
                 Assert.That(report.Contains("Error\tWreck salvage binding", StringComparison.Ordinal), Is.EqualTo(wrongPatch));
+                Assert.That(report.Contains("Error\tPlanting command binding", StringComparison.Ordinal), Is.EqualTo(plantingDlc));
                 Assert.That(report, Does.Contain("Config parity\tMod_Core_SK_Core.xml"));
                 Assert.That(report, Does.Not.Contain("Mod_RimThemesLite_"));
 

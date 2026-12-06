@@ -109,6 +109,11 @@ public static partial class ProfileAudit
             if (!AssemblyAudit.HasMethod(gameAssembly, "Verse.Building", "DeconstructibleBy", "Boolean", "RimWorld.Faction") ||
                 !AssemblyAudit.HasMethod(mp, "Multiplayer.Client.Patches.HskWreckSalvagePatch", "Postfix", "Void", "Verse.Building", "Boolean&"))
                 Error("Wreck salvage binding", "The runtime deconstruction method and the installed patch must both use the pinned boolean signature.");
+            if (active.Overlaps(new[] { "ludeon.rimworld.ideology", "ludeon.rimworld.biotech", "ludeon.rimworld.anomaly" }) &&
+                (!AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable", "<CompGetGizmosExtra>b__8_0", "Void") ||
+                 !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable", "<BeginTargeting>b__9_0", "Void", "Verse.LocalTargetInfo") ||
+                 !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable+<>c__DisplayClass9_0", "<BeginTargeting>b__3", "Void")))
+                Error("Planting command binding", "The runtime planting, confirmation, and cancellation callbacks must match the synchronized patches.");
         }
         if (active.Contains("ceteam.combatextended") && active.Contains("rwmt.multiplayer"))
         {

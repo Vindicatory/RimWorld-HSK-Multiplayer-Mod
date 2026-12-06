@@ -1,0 +1,231 @@
+diff --git a/Source/Client/Persistent/MapPortalSession.cs b/Source/Client/Persistent/MapPortalSession.cs
+index 4e64623..7143442 100644
+--- a/Source/Client/Persistent/MapPortalSession.cs
++++ b/Source/Client/Persistent/MapPortalSession.cs
+@@ -11,14 +11,16 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
+     public MapPortal portal;
+     public List<TransferableOneWay> transferables;
+ 
+-    public override Map Map => portal.Map;
++    private readonly Map ownerMap;
++    public override Map Map => ownerMap ?? portal?.Map;
++    public override bool IsSessionValid => portal?.Spawned == true;
+ 
+-    public MapPortalSession(Map _) : base(null)
++    public MapPortalSession(Map map) : base(map)
+     {
+-        // Mandatory constructor
++        ownerMap = map;
+     }
+ 
+-    public MapPortalSession(MapPortal portal) : base(null)
++    public MapPortalSession(MapPortal portal) : this(portal.Map)
+     {
+         this.portal = portal;
+ 
+@@ -35,11 +37,11 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
+         transferables = dialog.transferables;
+     }
+ 
+-    public override bool IsCurrentlyPausing(Map map) => Map == map;
++    public override bool IsCurrentlyPausing(Map map) => IsSessionValid && Map == map;
+ 
+     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
+     {
+-        if (entry.map != Map)
++        if (!IsSessionValid || entry.map != Map)
+             return null;
+ 
+         return new FloatMenuOption("MpMapPortalSession".Translate(portal?.Label), () =>
+@@ -63,6 +65,8 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
+     [SyncMethod]
+     private static void CreateSession(MapPortal portal)
+     {
++        if (portal?.Spawned != true || !portal.IsEnterable(out _))
++            return;
+         var map = portal.Map;
+         var manager = map.MpComp().sessionManager;
+         var session = manager.GetOrAddSession(new MapPortalSession(portal));
+@@ -77,8 +81,13 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
+     [SyncMethod]
+     public void TryAccept()
+     {
+-        // There's not a single situation where TryAccept would return false.
+-        // However, it will likely be used by prefixes added by mods.
++        if (!IsSessionValid)
++        {
++            Remove();
++            return;
++        }
++        if (!portal.IsEnterable(out _))
++            return;
+         if (PrepareDummyDialog().TryAccept())
+             Remove();
+     }
+@@ -87,7 +96,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
+     public void Reset() => transferables.ForEach(t => t.CountToTransfer = 0);
+ 
+     [SyncMethod]
+-    public void Remove() => Map.MpComp().sessionManager.RemoveSession(this);
++    public void Remove() => Map?.MpComp().sessionManager.RemoveSession(this);
+ 
+     public void OpenWindow(bool sound = true)
+     {
+diff --git a/Source/Client/Persistent/RitualPatches.cs b/Source/Client/Persistent/RitualPatches.cs
+index 3289bdc..bfec4d1 100644
+--- a/Source/Client/Persistent/RitualPatches.cs
++++ b/Source/Client/Persistent/RitualPatches.cs
+@@ -163,7 +163,35 @@ namespace Multiplayer.Client.Persistent
+ 
+         [SyncMethod]
+         static void SyncedOpenDialog(Ability ability, LocalTargetInfo target, LocalTargetInfo destination)
+-            => ability?.QueueCastingJob(target, destination);
++        {
++            if (ability?.pawn is not { Spawned: true } pawn)
++                return;
++
++            foreach (var effect in ability.EffectComps.OfType<CompAbilityEffect_StartRitual>())
++            {
++                var confirmation = AccessTools.Method(effect.GetType(), nameof(CompAbilityEffect_StartRitual.ConfirmationDialog));
++                if (confirmation.DeclaringType != typeof(CompAbilityEffect_StartRitual))
++                    continue;
++                if (effect.Ritual?.targetFilter is not { } filter)
++                    return;
++
++                // The native target chooser may draw RNG. Let the actual confirmation consume that draw once.
++                Rand.PushState();
++                TargetInfo resolved;
++                try
++                {
++                    resolved = filter.BestTarget(pawn, target.ToTargetInfo(pawn.Map));
++                }
++                finally
++                {
++                    Rand.PopState();
++                }
++                if (!resolved.IsValid || resolved.Map != pawn.Map)
++                    return;
++            }
++
++            ability.QueueCastingJob(target, destination);
++        }
+     }
+ 
+     // Fixes the issue where the pawn list gets reset to default every time you re-open the dialog.
+diff --git a/Source/Client/Saving/CrossRefs.cs b/Source/Client/Saving/CrossRefs.cs
+index 98b7e19..d838890 100644
+--- a/Source/Client/Saving/CrossRefs.cs
++++ b/Source/Client/Saving/CrossRefs.cs
+@@ -164,6 +164,36 @@ namespace Multiplayer.Client
+         }
+     }
+ 
++    [HarmonyPatch(typeof(IdeoManager), nameof(IdeoManager.Add))]
++    public static class IdeoAddPatch
++    {
++        static void Postfix(Ideo ideo, bool __result)
++        {
++            if (Multiplayer.game != null && __result)
++                Register(ideo);
++        }
++
++        internal static void Register(Ideo ideo)
++        {
++            ScribeUtil.sharedCrossRefs.RegisterLoaded(ideo);
++            foreach (var precept in ideo.PreceptsListForReading)
++                ScribeUtil.sharedCrossRefs.RegisterLoaded(precept);
++        }
++    }
++
++    [HarmonyPatch(typeof(IdeoManager), nameof(IdeoManager.Remove))]
++    public static class IdeoRemovePatch
++    {
++        static void Postfix(Ideo ideo, bool __result)
++        {
++            if (Multiplayer.game == null || !__result)
++                return;
++            ScribeUtil.sharedCrossRefs.Unregister(ideo);
++            foreach (var precept in ideo.PreceptsListForReading)
++                ScribeUtil.sharedCrossRefs.Unregister(precept);
++        }
++    }
++
+     [HarmonyPatch(typeof(MapDeiniter))]
+     [HarmonyPatch(nameof(MapDeiniter.Deinit))]
+     public static class DeinitMapPatch
+@@ -198,12 +228,8 @@ namespace Multiplayer.Client
+             foreach (var f in Find.FactionManager.AllFactions)
+                 ScribeUtil.sharedCrossRefs.RegisterLoaded(f);
+ 
+-            // todo
+-            // Handle ideo mutation. This currently assumes that ideos are static during a game.
+-            // Handling this might only be useful for debug tools
+             foreach (var ideo in Find.IdeoManager.IdeosListForReading)
+-                foreach (var precept in ideo.PreceptsListForReading)
+-                    ScribeUtil.sharedCrossRefs.RegisterLoaded(precept);
++                IdeoAddPatch.Register(ideo);
+ 
+             foreach (var map in Find.Maps)
+                 ScribeUtil.sharedCrossRefs.RegisterLoaded(map);
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index 0ad3c6e..a82affb 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -6,6 +6,7 @@ using RimWorld.Planet;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection.Emit;
++using Multiplayer.Client.Patches;
+ using Multiplayer.Client.Util;
+ using Verse;
+ using Verse.AI;
+@@ -453,31 +454,15 @@ namespace Multiplayer.Client
+         [MpPostfix(typeof(StorageSettingsClipboard), nameof(StorageSettingsClipboard.Copy))]
+         static void StorageSettingsClipboardCopy_Postfix() => Multiplayer.dontSync = false;
+ 
+-        [MpTranspiler(typeof(CompPlantable), nameof(CompPlantable.BeginTargeting), lambdaOrdinal: 0)]
+-        static IEnumerable<CodeInstruction> CompPlantableTranspiler(IEnumerable<CodeInstruction> insts)
++        [SyncMethod]
++        static void CompPlantable_AddCell(IntVec3 newValue, CompPlantable plantable)
+         {
+-            foreach (var inst in insts)
+-            {
+-                // this.plantCells.Add(t.Cell) => CompPlantable_AddCell(t.Cell, this)
+-                if (inst.operand == typeof(List<IntVec3>).GetMethod("Add"))
+-                {
+-                    // Load this
+-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+-                    // Consume cell and this
+-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(SyncMethods), nameof(CompPlantable_AddCell)));
+-                    // Pop the list
+-                    yield return new CodeInstruction(OpCodes.Pop);
+-                    continue;
+-                }
+-
+-                yield return inst;
+-            }
++            if (plantable?.parent.MapHeld is not { } map)
++                return;
++            HskPlantingOrders.TryAdd(plantable.PlantCells, newValue, plantable.parent.stackCount,
++                cell => cell.InBounds(map) && plantable.CanPlantAt(cell, map).Accepted);
+         }
+ 
+-        [SyncMethod]
+-        static void CompPlantable_AddCell(IntVec3 newValue, CompPlantable plantable) =>
+-            plantable.plantCells.Add(newValue);
+-
+         // ===== CALLBACKS =====
+ 
+         [MpPostfix(typeof(DrugPolicyDatabase), nameof(DrugPolicyDatabase.MakeNewDrugPolicy))]
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index a80e1ca..546c18f 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -82,6 +82,7 @@
+       <Compile Include="../Client/Patches/HskLandformImport.cs" Link="HskLandformImport.cs" />
+       <Compile Include="../Client/Patches/HskPlacementRetry.cs" Link="HskPlacementRetry.cs" />
+       <Compile Include="../Client/Patches/HskSeedSowing.cs" Link="HskSeedSowing.cs" />
++      <Compile Include="../Client/Patches/HskPlantingOrders.cs" Link="HskPlantingOrders.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerPolicy.cs" Link="HskPerformanceOptimizerPolicy.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerIsolation.cs" Link="HskPerformanceOptimizerIsolation.cs" />
