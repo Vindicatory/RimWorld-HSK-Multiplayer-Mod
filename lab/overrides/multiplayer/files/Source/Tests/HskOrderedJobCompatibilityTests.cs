@@ -177,6 +177,7 @@ namespace Verse
 
     internal static class Log
     {
+        public static void Message(string message) { }
         public static void Warning(string message) => throw new InvalidOperationException(message);
     }
 }

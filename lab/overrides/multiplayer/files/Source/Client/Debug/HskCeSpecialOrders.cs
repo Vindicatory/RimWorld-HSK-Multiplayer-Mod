@@ -134,12 +134,14 @@ internal static partial class HskCommandScenarios
             var gizmo = Ce("Command_ReloadArmor");
             int count = Math.Min(ammo.stackCount, comp.MaxAmmoNeeded(allowForcedReload: true));
             int? previousJob = pawn.CurJob?.loadID;
+            int previousCarry = CarriedAmmo(pawn, ammo.def);
             Action Control() => comp.CompGetWornGizmosExtra().OfType<Command_Action>()
                 .FirstOrDefault(c => gizmo.IsInstanceOfType(c) && !c.Disabled)?.action;
-            string Read() => pawn.CurJob is { } job && job.loadID != previousJob && job.def == JobDefOf.Reload &&
-                job.targetA.Thing == apparel && Patches.HskEquipmentSelection.MatchesReloadTarget(job.targetB.Thing,
-                    job.targetQueueB?.Select(target => target.Thing), stack => stack.Spawned && stack.def == ammo.def &&
-                        stack.stackCount >= count) ? job.count.ToString() : "missing-worn-armor-reload-order";
+            string Read()
+            {
+                int observed = ObserveApparelReload(pawn, apparel, ammo.def, previousJob, previousCarry);
+                return observed > 0 ? observed.ToString() : "missing-worn-armor-reload-order:" + ReadJob(pawn);
+            }
             return new Prepared(new Queue<Step>(new[]
             {
                 new Step(players[0], null, action, Control, Read, count.ToString()),

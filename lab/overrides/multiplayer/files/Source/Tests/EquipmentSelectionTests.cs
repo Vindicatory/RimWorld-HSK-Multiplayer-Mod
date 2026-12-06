@@ -6,6 +6,14 @@ namespace Multiplayer.Tests;
 
 public class EquipmentSelectionTests
 {
+    [TestCase(1, 0, 0, true, 1)]
+    [TestCase(0, 0, 1, false, 1)]
+    [TestCase(1, 1, 2, true, 2)]
+    [TestCase(0, 1, 1, false, 0)]
+    [TestCase(1, 0, 0, false, 0)]
+    public void ReloadObservationCountsFreshAmmoAlreadyCarriedByAnInstantToil(
+        int remaining, int carryBefore, int carryAfter, bool hasSpawnedTarget, int expected) =>
+        Assert.That(HskEquipmentSelection.ObservedReloadCount(remaining, carryBefore, carryAfter, hasSpawnedTarget), Is.EqualTo(expected));
     [Test]
     public void ReloadTargetsRejectFailedDropsAndPreserveEnoughDistinctSpawnedAmmo()
     {

@@ -1,0 +1,48 @@
+diff --git a/Source/Client/EarlyInit.cs b/Source/Client/EarlyInit.cs
+index 7e565f5..4ad9598 100644
+--- a/Source/Client/EarlyInit.cs
++++ b/Source/Client/EarlyInit.cs
+@@ -31,6 +31,8 @@ public static class EarlyInit
+ 
+     internal static void EarlyPatches(Harmony harmony)
+     {
++        HskLandformImport.Install(harmony);
++
+         // Might fix some mod desyncs
+         harmony.PatchMeasure(
+             AccessTools.Constructor(typeof(Def), Type.EmptyTypes),
+diff --git a/Source/Common/Networking/State/ServerLoadingState.cs b/Source/Common/Networking/State/ServerLoadingState.cs
+index dee5470..2ba9850 100644
+--- a/Source/Common/Networking/State/ServerLoadingState.cs
++++ b/Source/Common/Networking/State/ServerLoadingState.cs
+@@ -15,6 +15,18 @@ public class ServerLoadingState : AsyncConnectionState
+         // The original request already has a snapshot in progress.
+     }
+ 
++    [PacketHandler(Packets.Client_FrameTime)]
++    public void IgnorePendingFrameTime(ByteReader data)
++    {
++        // Earlier frame samples do not describe the simulation being loaded.
++    }
++
++    [PacketHandler(Packets.Client_KeepAlive)]
++    public void IgnorePendingKeepAlive(ByteReader data)
++    {
++        // A reply already in flight can arrive after the rejoin request.
++    }
++
+     protected override async Task RunState()
+     {
+         await Server.worldData.WaitJoinPoint();
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 78fd0dc..616e883 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -79,6 +79,7 @@
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />
+       <Compile Include="../Client/Patches/HskPawnCompatibility.cs" Link="HskPawnCompatibility.cs" />
++      <Compile Include="../Client/Patches/HskLandformImport.cs" Link="HskLandformImport.cs" />
+       <Compile Include="../Client/Patches/HskCommandReplay.cs" Link="HskCommandReplay.cs" />
+       <Compile Include="../Client/Patches/HskLoadoutOwnerKey.cs" Link="HskLoadoutOwnerKey.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />

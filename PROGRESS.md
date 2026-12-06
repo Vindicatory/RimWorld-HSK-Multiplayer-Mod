@@ -2,6 +2,32 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Desync 55 during camp generation
+
+Run `1256-31148-3630` passed the offline checks and confirmed the landing gate at map tick 713. The Sidearms gizmo exception and the Workbench `OriginMap` warning did not recur. The client filed `Desync-55.zip` for a world RNG mismatch at tick 4980. Both peers matched through the synchronous Set Up Camp command at tick 4971. Camp generation selected the same tile, map ID, and dimensions, but before the next simulation tick the next thing ID was 39729 on the host and 32374 on the client. The later world-pawn and filth traces reflect state after that difference. The archive does not capture which generator first allocated different objects.
+
+Both startup logs showed sharing violations while opening different stock Geological Landforms graphs. The TerrainGraph XML importer opened those files for read/write, even though it only parsed them. Multiplayer now patches this loader during early startup, including when Lunar loads its assembly later. The importer opens existing graphs with shared read access, allowing both Quicktest processes to read the same inputs. The next camp run should compare allocation evidence immediately after generation in both phases.
+
+The first recovery disconnected after an outstanding client frame-time packet arrived while the server was waiting for the snapshot. The server now ignores late frame-time and keepalive telemetry in that loading state. The eventual reconnect showed a While You Are Nearby config difference, although the game version, mod list, files, and defs matched. Both files were identical after shutdown, and the original differing values are unavailable. The reflection-only assembly warning still has no requesting assembly in the log.
+
+The final phase exposed two CE apparel reload assertions that expected the full quantity to remain on the job. Vanilla can pick up the ammunition immediately and decrement the remaining count. Both assertions now verify a new reload job for the intended apparel and recognize newly carried matching ammunition. The burst fixture also accepts nonblocking natural clutter and checks nearer firing cells when the preferred distance has no clear line. The hauling case retained its cargo in inventory while the pawn was on `Wait_MaintainPosture`. The test now records health, rest, mental state, reachability, reservations, and storage acceptance on timeout. The available logs do not establish what stopped unloading.
+
+Known direct HSK commands still have 190 of 190 implemented scenarios. Across all 643 registrations the latest run reconfirmed 182. Historical paired coverage remains 184, leaving 459 without a paired pass. The next run should exercise camp generation with both peers loading the full graph data, then recheck the reload and turret scenarios.
+
+The Release build passed 282 Multiplayer tests and 86 lab tests. The regressions cover overlapping landform reads, telemetry arriving during snapshot preparation, reload jobs after immediate pickup, and fallback firing distance. The hash-verified build is installed in Quicktest. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
+
+## Pawn gizmos, origin-map references, and camp setup
+
+The latest available evidence is still run `19153-23950-29971`. Each phase passed 150 of 159 scenarios on both peers and skipped nine, with no new desync archive. The plan lists scenarios for all 190 inventoried direct HSK mod commands, including conditional ones. The runtime suite has verified 184 of 643 registrations across both peers and phases, leaving 459 without a paired pass.
+
+Simple Sidearms builds its gizmo from the pawn supplied to the constructor, but with multiple selection history entries it assumes at least one entry is a pawn. A history containing only other selections throws from `First`. The compatibility patch preserves the selected pawn when present and falls back to the gizmo's pawn otherwise. The host stack showed this constructor being reached through Performance Optimizer's inspector cache.
+
+Better Workbench Management checks a pawn's faction before exposing its `OriginMap` reference. During `LoadingVars` the faction can still be unresolved for a pawn in transit, so cross-reference resolution can later request an entry that was never registered. The patch reads the same reference in both loading passes, including when an older save omitted the field, and keeps the existing save format. The reflection-only assembly exception remains unattributed.
+
+Set Up Camp validates the tile with the game's settlement rules, which exclude cells adjacent to an existing settlement. The fixture used to search only that excluded ring. It now checks successive rings in deterministic order for the nearest eligible unoccupied tile. The next full run should verify camp creation and arrival, the host pawn gizmos, and checkpoint loading. Seven CE scenarios and the Dubs Bad Hygiene kick action still need compatible fixture capabilities or a suitable profile.
+
+The Release build passed 275 Multiplayer tests and 86 lab tests. New tests exercise the patched Sidearms constructor with mixed and building-only selection history, the two checkpoint reference passes with present and absent origin-map data, and a camp site beyond the excluded ring. The hash-verified build is installed in Quicktest. Preflight reported zero errors and 41 review items across 148 active packages and 209 DLLs.
+
 ## First passing full run after the HSK landing
 
 Run `19153-23950-29971` passed the offline checks and both peers' two phases, each with 150 passes, zero failures, and nine skips. No new desync archive appeared. Both peers started fixture setup after landing at map tick 710 with three colonists and zero hazards. No fixture injury was logged. Worn armor reload, the Stargate checkpoint, wreck salvage, turret burst and reload, Snap Out, and the host UI probe passed. The run confirmed 184 of 643 registrations in both phases, including one first confirmation. Historical coverage is 184 of 643, leaving 459 without a paired pass.

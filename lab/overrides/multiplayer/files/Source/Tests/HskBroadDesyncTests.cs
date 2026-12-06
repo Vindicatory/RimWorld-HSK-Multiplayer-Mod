@@ -43,6 +43,25 @@ namespace Multiplayer.Tests
             Assert.That(HskFixtureFootprint<int>.BuildingArea(1, 2, needsRoom: true), Is.EqualTo(30));
         }
 
+        [Test]
+        public void TurretTargetSelectionPrefersTheLongLaneAndRetainsSafeCloserTargets()
+        {
+            var distances = new[] { 9, 16, 36, 100, 121 };
+            Assert.That(HskFixtureFootprint<int>.BurstTargets(distances, distance => distance),
+                Is.EqualTo(new[] { 100, 121, 16, 36 }));
+        }
+
+        [Test]
+        public void CampSearchCrossesTheSettlementExclusionRingAndChoosesTheLowestNearestTile()
+        {
+            var graph = new Dictionary<int, int[]> { [0] = new[] { 2, 1 }, [1] = new[] { 0, 5 }, [2] = new[] { 0, 4 } };
+            IEnumerable<int> Neighbors(int tile) => graph.GetValueOrDefault(tile) ?? Array.Empty<int>();
+            bool CanCamp(int tile) => tile >= 4;
+
+            Assert.That(HskFixtureFootprint<int>.FindCampTile(0, 1, Neighbors, CanCamp), Is.EqualTo(-1));
+            Assert.That(HskFixtureFootprint<int>.FindCampTile(0, 2, Neighbors, CanCamp), Is.EqualTo(4));
+        }
+
         [TestCase(1, 1, 5f, 3f, 10f)]
         [TestCase(3, 4, 1f, 2f, 8f)]
         public void FixturePlacementAccountsForBothSkyfallerDimensions(int width, int height,

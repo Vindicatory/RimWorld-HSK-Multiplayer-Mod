@@ -28,6 +28,12 @@ internal static class HskEquipmentSelection
     // A drop can merge with ground ammunition before vanilla counts the resulting stack.
     internal static int ReloadCount(int available, int requested) => Math.Min(available, requested);
 
+    internal static int ObservedReloadCount(int remaining, int carriedBefore, int carriedNow, bool hasSpawnedTarget)
+    {
+        int pickedUp = Math.Max(0, carriedNow - carriedBefore);
+        return hasSpawnedTarget || pickedUp > 0 ? remaining + pickedUp : 0;
+    }
+
     // CE iterates this newly constructed table when consuming generic slots and choosing excess items.
     internal static void OrderCounts(IDictionary counts, Func<object, string> name)
     {

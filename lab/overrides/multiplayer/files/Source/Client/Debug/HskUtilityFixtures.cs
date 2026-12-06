@@ -54,9 +54,14 @@ internal static partial class HskCommandFixtures
         {
             if (AccessTools.TypeByName("Syrchalis_SetUpCamp.SetUpCamp_Utility") == null) return;
             var neighbors = new List<int>();
-            Find.WorldGrid.GetTileNeighbors(map.Tile, neighbors);
-            int tile = neighbors.OrderBy(t => t).Where(t => TileFinder.IsValidTileForNewSettlement(t) &&
-                !Find.WorldObjects.AnyWorldObjectAt(t)).DefaultIfEmpty(-1).First();
+            IEnumerable<int> Neighbors(int tile)
+            {
+                neighbors.Clear();
+                Find.WorldGrid.GetTileNeighbors(tile, neighbors);
+                return neighbors;
+            }
+            int tile = HskFixtureFootprint<IntVec3>.FindCampTile(map.Tile, 6, Neighbors,
+                candidate => !Find.WorldObjects.AnyWorldObjectAt(candidate) && TileFinder.IsValidTileForNewSettlement(candidate));
             if (tile < 0) return;
             var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
                 forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowFood: false, dontGiveWeapon: true));

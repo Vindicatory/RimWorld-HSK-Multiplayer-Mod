@@ -26,6 +26,26 @@ internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepa
     // Core SK computes the impact radius from both the occupied size and the drawn size.
     internal static float ImpactRadius(int width, int height, float drawnWidth, float drawnHeight) =>
         2f * Math.Max(Math.Max(width, height), Math.Max(drawnWidth, drawnHeight));
+
+    internal static IEnumerable<T> BurstTargets(IEnumerable<T> cells, Func<T, int> distanceSquared) =>
+        cells.Select(cell => (Cell: cell, Distance: distanceSquared(cell)))
+            .Where(target => target.Distance >= 16)
+            .OrderByDescending(target => target.Distance >= 100)
+            .Select(target => target.Cell);
+
+    internal static int FindCampTile(int home, int maxDistance, Func<int, IEnumerable<int>> neighbors, Predicate<int> canCamp)
+    {
+        var visited = new HashSet<int> { home };
+        var frontier = new[] { home };
+        for (int distance = 1; distance <= maxDistance && frontier.Length > 0; distance++)
+        {
+            frontier = frontier.SelectMany(neighbors).Where(visited.Add).OrderBy(tile => tile).ToArray();
+            foreach (int tile in frontier)
+                if (canCamp(tile))
+                    return tile;
+        }
+        return -1;
+    }
 }
 
 internal sealed class HskFixtureLanding(int startedAt)

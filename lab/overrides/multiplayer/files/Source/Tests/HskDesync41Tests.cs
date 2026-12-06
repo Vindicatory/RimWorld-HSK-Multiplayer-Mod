@@ -206,7 +206,7 @@ namespace Multiplayer.Tests
             Assert.That(HskRejoinProtocol.ShouldIgnoreLoadingTraffic(packet, waitingForSnapshot: false), Is.EqualTo(expected));
 
         [Test]
-        public void DuplicatedRejoinPacketLeavesTheCurrentSnapshotRequestIntact()
+        public void InFlightRejoinAndTelemetryLeaveTheCurrentSnapshotRequestIntact()
         {
             var previous = MultiplayerServer.instance;
             var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings());
@@ -221,6 +221,8 @@ namespace Multiplayer.Tests
                 var loading = connection.GetState<ServerLoadingState>();
 
                 connection.HandleReceiveRaw(new ByteReader(new[] { (byte)Packets.Client_RequestRejoin }), reliable: true);
+                connection.HandleReceiveRaw(new ByteReader(new[] { (byte)Packets.Client_FrameTime }), reliable: true);
+                connection.HandleReceiveRaw(new ByteReader(new[] { (byte)Packets.Client_KeepAlive }), reliable: true);
                 Assert.That(connection.StateObj, Is.SameAs(loading));
                 Assert.That(loading!.CurrentTask!.IsCompleted, Is.False);
 

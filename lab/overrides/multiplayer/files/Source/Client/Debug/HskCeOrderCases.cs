@@ -205,15 +205,25 @@ internal static partial class HskCommandScenarios
             var ammo = OrderFixture("ce-order-reload-ammo");
             if (pawn == null || apparel == null || ammo == null) return Prepared.Skip("no-reloadable-apparel-fixture");
             var order = Command(Ce("ITab_Inventory"), "SyncedReloadApparel");
-            string Read() => pawn.CurJob is { } job && job.def == JobDefOf.Reload &&
-                job.targetA.Thing == apparel && job.count > 0 &&
-                Patches.HskEquipmentSelection.MatchesReloadTarget(job.targetB.Thing,
-                    job.targetQueueB?.Select(target => target.Thing), stack => stack.def == ammo.def && stack.Spawned)
-                ? "ordered" : ReadJob(pawn);
+            int? previousJob = pawn.CurJob?.loadID;
+            int previousCarry = CarriedAmmo(pawn, ammo.def);
+            string Read() => ObserveApparelReload(pawn, apparel, ammo.def, previousJob, previousCarry) > 0 ? "ordered" : ReadJob(pawn);
             return new Prepared(new Queue<Step>(new[]
             {
                 InvokeStep(0, null, order, () => new object[] { pawn, apparel, ammo }, Read, "ordered"),
             }), apparel.thingIDNumber);
+        }
+
+        private static int CarriedAmmo(Pawn pawn, ThingDef def) =>
+            pawn.carryTracker.CarriedThing is { } carried && carried.def == def ? carried.stackCount : 0;
+
+        private static int ObserveApparelReload(Pawn pawn, Thing apparel, ThingDef ammo, int? previousJob, int previousCarry)
+        {
+            if (pawn.CurJob is not { } job || job.loadID == previousJob || job.def != JobDefOf.Reload || job.targetA.Thing != apparel)
+                return 0;
+            bool hasTarget = Patches.HskEquipmentSelection.MatchesReloadTarget(job.targetB.Thing,
+                job.targetQueueB?.Select(target => target.Thing), stack => stack.def == ammo && stack.Spawned);
+            return Patches.HskEquipmentSelection.ObservedReloadCount(job.count, previousCarry, CarriedAmmo(pawn, ammo), hasTarget);
         }
 
         private Prepared PrepareCeGiveAmmo()
