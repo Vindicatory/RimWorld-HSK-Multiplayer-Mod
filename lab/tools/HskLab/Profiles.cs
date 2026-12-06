@@ -85,6 +85,7 @@ internal sealed partial class LabCommands
                 ApplyHskOverlay("Config", config);
             }
             WriteModsConfig(template, role == "Solo" ? original : active, version, Path.Combine(config, "ModsConfig.xml"));
+            HskProfileCompatibility.Apply(game, config, role);
             WritePrefs(config, ("devMode", "True"));
             if (role != "Solo")
                 WriteLocalServerSettings(config);

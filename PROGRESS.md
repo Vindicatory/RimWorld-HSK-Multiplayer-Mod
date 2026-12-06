@@ -2,6 +2,18 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Desync 56 after Quicktest completion
+
+Run `11348-10881-8780` passed offline checks. The initial phase passed 150 of 159 scenarios with one failure and eight skips. Rejoin passed 149 with zero failures and ten skips. Geological Landforms used shared read access on both peers and logged no sharing violations. Camp creation matched on both peers in both phases, as did the CE apparel reload, turret burst, and turret reload assertions. The report inferred its peer headers from the passing rejoin summaries even though the initial hauling assertion failed. The launcher now labels those headers as completion evidence and prints an overall result across both phases.
+
+The game continued after the suite finished. Both logs then showed repeated `FishTable<Verse.Pawn, System.Int32>` failures in Performance Fish's `ThingsPrepatches.RemoveFromTypeList`, while `ListerThings.Remove` was updating regional membership for moving pawns. In `Desync-56.zip`, trace 353 agrees. Trace 354 at sync tick 22028 reaches the same movement-related draw with identical RNG and next thing ID but different pawns, 33772 and 33789. The archive does not show the first mutation that corrupted the type index. The lab now disables all six linked `ListerThings` replacements before starting the host or client, so add, remove, contains, clear, and both type query overloads use the same game implementation. The remaining Performance Fish settings are preserved.
+
+The two turret hits after rejoin came from the fixture KPV and interrupted the Snap Out counselor. The fixture now prefers sites outside the central work area, aims away from the center when possible, and rejects a firing line with other pawns within three cells when selecting the target. The initial hauling test observed pickup, then found the item out of inventory and the destination unavailable according to the storage lookup. It records the actual zone, slot group and cargo location if that happens again. The cause of the unavailable destination remains open.
+
+All 190 inventoried direct HSK commands have scenarios. The latest run confirmed 184 of 643 registrations. Historical paired coverage reached 185 of 643, leaving 458 without a paired pass. The next run should verify the new Performance Fish settings through a fresh startup and manual play after Quicktest, then check the firing area and the hauling outcome.
+
+The Release build passed 285 Multiplayer tests and 89 lab tests. The regressions cover the complete Performance Fish patch group, a passing rejoin after an initial failure, outward firing direction, and separate hauling failure reasons. The build is installed in Quicktest and all six patch flags were verified in both peer profiles. Preflight found zero errors and 41 review items across 148 active packages and 209 DLLs.
+
 ## Desync 55 during camp generation
 
 Run `1256-31148-3630` passed the offline checks and confirmed the landing gate at map tick 713. The Sidearms gizmo exception and the Workbench `OriginMap` warning did not recur. The client filed `Desync-55.zip` for a world RNG mismatch at tick 4980. Both peers matched through the synchronous Set Up Camp command at tick 4971. Camp generation selected the same tile, map ID, and dimensions, but before the next simulation tick the next thing ID was 39729 on the host and 32374 on the client. The later world-pawn and filth traces reflect state after that difference. The archive does not capture which generator first allocated different objects.

@@ -110,8 +110,8 @@ internal static class SmokeReport
         string report = Quicktest.ReportPath(run, token);
         var offline = Quicktest.Lines(Quicktest.ReadShared(report) ?? "").ToHashSet();
         using var writer = new StringWriter();
-        writer.WriteLine($"HSK_FULL {token} Host summary {hostSummary}");
-        writer.WriteLine($"HSK_FULL {token} Client summary {clientSummary}");
+        writer.WriteLine($"HSK_FULL {token} Host completion {hostSummary}");
+        writer.WriteLine($"HSK_FULL {token} Client completion {clientSummary}");
         foreach (string log in new[] { host, client })
             foreach (string line in Quicktest.Lines(log).Where(line =>
                 line.Contains("Desynced after last valid tick", StringComparison.Ordinal) ||
@@ -171,6 +171,7 @@ internal static class SmokeReport
             }
         }
         writer.WriteLine(CoverageSummary(run, token, host, client, paired));
+        writer.WriteLine($"Overall result: {(failed ? "FAIL" : pending ? "INCOMPLETE" : "PASS")}");
         File.AppendAllText(report, writer.ToString());
         output.Write(writer.ToString());
         output.WriteLine($"Full Quicktest report: {report}");

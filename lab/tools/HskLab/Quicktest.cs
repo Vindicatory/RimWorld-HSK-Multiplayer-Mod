@@ -34,6 +34,7 @@ internal static class Quicktest
         if (connect && role != "Client")
             throw new ArgumentException("-Connect requires -Role Client.");
         var launch = CreateLaunch(run, role, connect);
+        HskProfileCompatibility.Apply(launch.Game, Path.Combine(launch.Data, "Config"), role);
         RotateLog(launch);
         var process = StartGame(launch);
         Console.WriteLine($"Started {role} (PID {process.Id}). Log: {launch.Log}");
@@ -80,6 +81,8 @@ internal static class Quicktest
             throw new InvalidOperationException("Quicktest needs the current Multiplayer build. Run Lab.cmd Build and Prepare -Profile HSK -Run quicktest.");
         string token = string.Join("-", Enumerable.Range(0, 3).Select(_ => RandomNumberGenerator.GetInt32(32768)));
         var games = Roles.Select(role => CreateLaunch(run, role, token: token, full: full)).ToArray();
+        foreach (var game in games)
+            HskProfileCompatibility.Apply(game.Game, Path.Combine(game.Data, "Config"), game.Role);
         if (full && (prepareFull ?? PrepareFull)(root, run, token) != 0)
             return 1;
         foreach (var game in games)

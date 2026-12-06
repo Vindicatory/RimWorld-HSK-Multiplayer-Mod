@@ -60,6 +60,12 @@ public class HskHaulProgressTests
         Assert.That(progress.Observe(HskHaulProgress.TickBudget, false, true, false), Is.EqualTo("delivered"));
     }
 
+    [TestCase(false, false, "storage-unavailable")]
+    [TestCase(true, true, "cargo-outside-stockpile")]
+    [TestCase(true, false, "unload-timeout")]
+    public void FailedDeliveryDistinguishesLostStorageAndUnloadingElsewhere(bool storageValid, bool elsewhere, string expected)
+        => Assert.That(HskHaulProgress.DiagnoseTimeout("unload-timeout", storageValid, elsewhere), Is.EqualTo(expected));
+
     [Test]
     public void DestroyingTheFixtureItemFailsEvenAfterPickup()
     {

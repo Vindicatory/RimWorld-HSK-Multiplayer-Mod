@@ -282,12 +282,15 @@ internal sealed class HskFullGameplay
             if (replay == null)
             {
                 var gun = AccessTools.Property(Turret.GetType(), "AttackVerb")?.GetValue(Turret) as Verb;
+                var origin = Turret.Position;
+                int centerDistance = origin.DistanceToSquared(map.Center);
+                var otherPawns = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != Operator).Select(pawn => pawn.Position).ToArray();
                 shotCell = HskFixtureFootprint<IntVec3>.BurstTargets(GenRadial.RadialCellsAround(Turret.Position, 18f, false),
-                        cell => cell.DistanceToSquared(Turret.Position))
+                        cell => cell.DistanceToSquared(origin), cell => cell.DistanceToSquared(map.Center) > centerDistance)
                     .FirstOrFallback(cell => cell.InBounds(map) &&
                         cell.GetThingList(map).All(thing => thing is Plant or Filth) && gun?.CanHitTarget(cell) == true &&
-                        !GenSight.PointsOnLineOfSight(Turret.Position, cell).Any(point =>
-                            point.GetThingList(map).Any(thing => thing is Pawn pawn && pawn != Operator)), IntVec3.Invalid);
+                        !GenSight.PointsOnLineOfSight(origin, cell).Any(point =>
+                            otherPawns.Any(pawnCell => pawnCell.DistanceToSquared(point) <= 9)), IntVec3.Invalid);
                 if (!shotCell.IsValid)
                 {
                     TurretBurstFailed("no-clear-turret-target", report);

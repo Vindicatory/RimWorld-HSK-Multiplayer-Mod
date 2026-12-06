@@ -22,4 +22,10 @@ internal sealed class HskHaulProgress
             return inventoryTick.HasValue ? "unload-timeout" : "pickup-timeout";
         return null;
     }
+
+    internal static string DiagnoseTimeout(string timeout, bool storageValid, bool elsewhere)
+    {
+        if (!storageValid) return "storage-unavailable";
+        return timeout == "unload-timeout" && elsewhere ? "cargo-outside-stockpile" : timeout;
+    }
 }

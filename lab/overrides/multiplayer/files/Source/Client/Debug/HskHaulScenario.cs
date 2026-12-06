@@ -116,8 +116,16 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
         var time = map.AsyncTime();
         string status = result == "delivered" ? "PASS" : result == "hauler-incapacitated" ? "SKIP" : "FAIL";
         var target = job?.targetB.Cell ?? IntVec3.Invalid;
-        string blocker = result == "unload-timeout" ? FormattableString.Invariant(
-            $"|health={pawn.health.summaryHealth.SummaryHealthPercent:F3}|rest={pawn.needs?.rest?.CurLevel:F3}|mental={pawn.MentalStateDef?.defName ?? "none"}|drafted={pawn.Drafted}|can-reach={pawn.CanReach(destination, PathEndMode.OnCell, Danger.Deadly)}|can-reserve={pawn.CanReserve(destination)}|storage-valid={map.haulDestinationManager.SlotGroupAt(destination)?.Settings.AllowedToAccept(item) == true}") : "";
+        string blocker = "";
+        if (result is "unload-timeout" or "pickup-timeout")
+        {
+            var slotGroup = map.haulDestinationManager.SlotGroupAt(destination);
+            var zone = map.zoneManager.ZoneAt(destination);
+            bool storageValid = zone is Zone_Stockpile { label: StockpileLabel } && slotGroup?.Settings.AllowedToAccept(item) == true;
+            result = HskHaulProgress.DiagnoseTimeout(result, storageValid, item.Spawned && !stored);
+            blocker = FormattableString.Invariant(
+                $"|health={pawn.health.summaryHealth.SummaryHealthPercent:F3}|rest={pawn.needs?.rest?.CurLevel:F3}|mental={pawn.MentalStateDef?.defName ?? "none"}|drafted={pawn.Drafted}|can-reach={pawn.CanReach(destination, PathEndMode.OnCell, Danger.Deadly)}|can-reserve={pawn.CanReserve(destination)}|storage-valid={storageValid}|zone={zone?.GetType().Name ?? "none"}/{zone?.ID}|slot-group={slotGroup != null}|cargo-spawned={item.Spawned}|cargo-map={item.MapHeld?.uniqueID}|cargo-cell={item.PositionHeld}");
+        }
         return (status, FormattableString.Invariant(
             $"{result}|pawn={pawn.thingIDNumber}|thing={ThingId}|pickup={progress.InventoryTick}|in-inventory={inInventory}|job={job?.def.defName ?? "none"}|toil={pawn.jobs.curDriver?.CurToilIndex}|destination={destination.x},{destination.z}|job-target={target.x},{target.z}|map-tick={time.mapTicks}|rng={time.randState:X16}|ids={Find.UniqueIDsManager.nextThingID},{Find.UniqueIDsManager.nextJobID}{blocker}"));
     }

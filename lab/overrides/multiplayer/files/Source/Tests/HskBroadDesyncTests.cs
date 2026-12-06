@@ -49,6 +49,8 @@ namespace Multiplayer.Tests
             var distances = new[] { 9, 16, 36, 100, 121 };
             Assert.That(HskFixtureFootprint<int>.BurstTargets(distances, distance => distance),
                 Is.EqualTo(new[] { 100, 121, 16, 36 }));
+            Assert.That(HskFixtureFootprint<int>.BurstTargets(distances, distance => distance, distance => distance == 36),
+                Is.EqualTo(new[] { 36, 100, 121, 16 }));
         }
 
         [Test]

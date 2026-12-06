@@ -27,10 +27,12 @@ internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepa
     internal static float ImpactRadius(int width, int height, float drawnWidth, float drawnHeight) =>
         2f * Math.Max(Math.Max(width, height), Math.Max(drawnWidth, drawnHeight));
 
-    internal static IEnumerable<T> BurstTargets(IEnumerable<T> cells, Func<T, int> distanceSquared) =>
+    internal static IEnumerable<T> BurstTargets(IEnumerable<T> cells, Func<T, int> distanceSquared,
+        Predicate<T> pointsAway = null) =>
         cells.Select(cell => (Cell: cell, Distance: distanceSquared(cell)))
             .Where(target => target.Distance >= 16)
-            .OrderByDescending(target => target.Distance >= 100)
+            .OrderByDescending(target => pointsAway?.Invoke(target.Cell) == true)
+            .ThenByDescending(target => target.Distance >= 100)
             .Select(target => target.Cell);
 
     internal static int FindCampTile(int home, int maxDistance, Func<int, IEnumerable<int>> neighbors, Predicate<int> canCamp)

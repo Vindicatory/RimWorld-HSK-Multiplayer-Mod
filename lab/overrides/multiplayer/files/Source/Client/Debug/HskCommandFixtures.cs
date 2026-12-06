@@ -127,7 +127,10 @@ internal static partial class HskCommandFixtures
         string stage = "buildings and pawns";
         try
         {
-            var turretCells = ReserveBuilding(map, footprint, turretDef);
+            var turretCells = FindBuildingSite(map, footprint, turretDef, CandidateCells(map)
+                .Where(cell => cell.DistanceToSquared(map.Center) >= 625 && !cell.CloseToEdge(map, 16)));
+            if (!turretCells.Building.IsValid)
+                turretCells = ReserveBuilding(map, footprint, turretDef);
             var crateCells = ReserveBuilding(map, footprint, crateDef);
             var wreckCells = ReserveBuilding(map, footprint, wreckDef);
             var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
@@ -448,9 +451,10 @@ internal static partial class HskCommandFixtures
         return site;
     }
 
-    private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint, ThingDef def)
+    private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint,
+        ThingDef def, IEnumerable<IntVec3> candidates = null)
     {
-        foreach (var cell in CandidateCells(map))
+        foreach (var cell in candidates ?? CandidateCells(map))
         {
             var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size).ToArray();
             var access = def.hasInteractionCell

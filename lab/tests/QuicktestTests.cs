@@ -211,6 +211,46 @@ public class QuicktestTests
     }
 
     [Test]
+    public void PassingRejoinSummariesCannotMakeAnInitialFailureAnOverallPass()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string log = $"HSK_FULL {token} attempt initial 0 40/3\nHSK_SMOKE 40/3 begin RUNNING haul\n" +
+            "HSK_SMOKE 40/3 haul FAIL wrong-destination\nHSK_SMOKE 40/3 summary FAIL passed=0,failed=1,skipped=0\n" +
+            $"HSK_FULL {token} attempt rejoin 1 80/3\nHSK_SMOKE 80/3 begin RUNNING haul\n" +
+            "HSK_SMOKE 80/3 haul PASS delivered\nHSK_SMOKE 80/3 summary PASS passed=1,failed=0,skipped=0\n";
+        using var output = new StringWriter();
+
+        Assert.That(SmokeReport.CompleteFull(run, token, log, log, output), Is.EqualTo(1));
+        Assert.That(output.ToString(), Does.Contain("Host completion PASS").And.Contain("Overall result: FAIL"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PerformanceFishSettingsDisableTheWholeListerFamilyAndKeepOtherOptions(bool exists)
+    {
+        string path = Path.Combine(sandbox, HskProfileCompatibility.FishSettingsFile);
+        if (exists)
+            File.WriteAllText(path, "<SettingsBlock><ModSettings Class='PerformanceFish.FishSettings'><Version>0.6.1.0</Version>" +
+                "<Listers.ThingsPrepatches.RemovePatch/><RoomOptimizations.Role_Patch><enabled>True</enabled>" +
+                "</RoomOptimizations.Role_Patch></ModSettings></SettingsBlock>");
+
+        HskProfileCompatibility.ConfigureFishLister(path, new Version(0, 6, 2, 0));
+
+        var settings = XDocument.Load(path).Root!.Element("ModSettings")!;
+        string[] patches = { "AddPatch", "RemovePatch", "ContainsPatch", "ClearPatch", "GetThingsOfTypePatch", "GetThingsOfTypeIntoListPatch" };
+        Assert.That((string?)settings.Element("Version"), Is.EqualTo("0.6.2.0"));
+        Assert.That(patches.Select(patch => (string?)settings.Element("Listers.ThingsPrepatches." + patch)?.Element("enabled")),
+            Is.All.EqualTo("False"));
+        if (exists)
+            Assert.That((string?)settings.Element("RoomOptimizations.Role_Patch")?.Element("enabled"), Is.EqualTo("True"));
+        string first = File.ReadAllText(path);
+        HskProfileCompatibility.ConfigureFishLister(path, new Version(0, 6, 2, 0));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(first));
+    }
+
+    [Test]
     public void FullReportWaitsForTheSameCompletedRejoinAttemptAndPreservesLateDesyncs()
     {
         PrepareProfile();
