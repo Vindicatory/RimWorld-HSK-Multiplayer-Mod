@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -148,12 +149,24 @@ internal static partial class HskCommandScenarios
             string SlotsState() => string.Join(",", Slots().Cast<object>()
                 .Select(slot => $"{((Def)Field(slot, "_def")).defName}*{Property(slot, "count")}"));
             var dialog = Ce("Dialog_ManageLoadouts");
+            const int quantity = 2;
+            int? previousJob = pawn.CurJob?.loadID;
+            string ReadPickup()
+            {
+                var job = pawn.CurJob;
+                var target = job?.targetA.Thing;
+                var definition = target?.GetInnerIfMinified()?.def;
+                if (job?.def == JobDefOf.TakeCountToInventory && target is { Destroyed: false } && target.MapHeld == map &&
+                    !job.targetB.IsValid && HskEquipmentSelection.MatchesPickup(definition, stack.def, job.count, quantity, job.loadID, previousJob))
+                    return "ordered";
+                return $"{ReadJob(pawn)}:def={definition?.defName ?? "none"}:job-id={job?.loadID}";
+            }
             return new Prepared(new Queue<Step>(new[]
             {
-                InvokeStep(0, null, Command(dialog, "AddLoadoutSlotSpecific"), () => new object[] { personal, stack.def, 2 },
-                    SlotsState, $"{stack.def.defName}*2"),
+                InvokeStep(0, null, Command(dialog, "AddLoadoutSlotSpecific"), () => new object[] { personal, stack.def, quantity },
+                    SlotsState, $"{stack.def.defName}*{quantity}"),
                 InvokeStep(1, null, Command(Ce("PawnColumnWorker_Loadout"), "UpdateLoadoutNow"), () => new object[] { pawn },
-                    () => ReadJob(pawn), JobState(JobDefOf.TakeCountToInventory, stack, null, 2)),
+                    ReadPickup, "ordered") with { Details = () => $"pickup={ReadJob(pawn)}:def={stack.def.defName}" },
                 InvokeStep(0, null, Command(dialog, "RemoveSlot"), () => new object[] { personal, 0 }, SlotsState, ""),
             }), pawn.thingIDNumber);
         }

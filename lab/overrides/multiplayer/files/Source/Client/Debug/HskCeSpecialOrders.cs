@@ -84,10 +84,15 @@ internal static partial class HskCommandScenarios
             var verb = shooter.apparel.WornApparel.Select(a => a.GetComp<CompApparelVerbOwner>())
                 .Where(c => c != null).SelectMany(c => c.AllVerbs).FirstOrDefault(type.IsInstanceOfType);
             if (verb == null || verb.CasterPawn != shooter) return Prepared.Skip("missing-usable-apparel-verb");
-            var cell = GenRadial.RadialCellsAround(shooter.Position, Math.Min(8f, verb.verbProps.range), false)
-                .FirstOrFallback(c => c.InBounds(map) && c.Standable(map) && !c.Fogged(map) &&
-                    c.DistanceToSquared(shooter.Position) >= 9 && verb.CanHitTarget(new LocalTargetInfo(c)), IntVec3.Invalid);
-            if (!cell.IsValid) return Prepared.Skip("missing-apparel-target-cell");
+            float range = verb.verbProps.range;
+            int Distance(IntVec3 cell) => cell.DistanceToSquared(shooter.Position);
+            var candidates = range < GenRadial.MaxRadialPatternRadius
+                ? GenRadial.RadialCellsAround(shooter.Position, range, false)
+                : CellRect.WholeMap(map).Cells.OrderBy(Distance);
+            var cell = HskFixtureFootprint<IntVec3>.FindApparelTarget(candidates, range, Distance,
+                c => c.InBounds(map) && c.Standable(map) && !c.Fogged(map) && verb.CanHitTarget(new LocalTargetInfo(c)), IntVec3.Invalid);
+            if (!cell.IsValid) return Prepared.Skip(FormattableString.Invariant(
+                $"missing-apparel-target-cell:{name}|position={shooter.Position}|range={range}|minimum={verb.verbProps.minRange}"));
             var command = Command(type, "OrderForceTarget");
             string Read() => shooter.CurJob is { } job && job.def == order && job.targetA.Cell == cell && job.verbToUse == verb
                 ? $"{cell.x},{cell.z}" : "missing-apparel-weapon-order";

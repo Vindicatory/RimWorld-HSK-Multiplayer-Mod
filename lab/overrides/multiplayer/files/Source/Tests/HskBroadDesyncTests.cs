@@ -53,6 +53,16 @@ namespace Multiplayer.Tests
                 Is.EqualTo(new[] { 36, 100, 121, 16 }));
         }
 
+        [TestCase(25f, 100)]
+        [TestCase(8f, -1)]
+        public void ApparelTargetSearchUsesTheFullVerbRange(float range, int expected)
+        {
+            var distances = new[] { 4, 9, 49, 100, 121 };
+            int found = HskFixtureFootprint<int>.FindApparelTarget(distances, range,
+                distance => distance, distance => distance == 4 || distance >= 100, -1);
+            Assert.That(found, Is.EqualTo(expected));
+        }
+
         [Test]
         public void CampSearchCrossesTheSettlementExclusionRingAndChoosesTheLowestNearestTile()
         {

@@ -34,6 +34,9 @@ internal static class HskEquipmentSelection
         return hasSpawnedTarget || pickedUp > 0 ? remaining + pickedUp : 0;
     }
 
+    internal static bool MatchesPickup<T>(T definition, T requested, int count, int quantity, int jobId, int? previousJob)
+        where T : class => definition != null && ReferenceEquals(definition, requested) && count == quantity && jobId != previousJob;
+
     // CE iterates this newly constructed table when consuming generic slots and choosing excess items.
     internal static void OrderCounts(IDictionary counts, Func<object, string> name)
     {

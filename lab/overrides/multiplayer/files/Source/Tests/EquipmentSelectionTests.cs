@@ -6,6 +6,20 @@ namespace Multiplayer.Tests;
 
 public class EquipmentSelectionTests
 {
+    [TestCase(true, 2, 150, true)]
+    [TestCase(false, 2, 150, false)]
+    [TestCase(true, 1, 150, false)]
+    [TestCase(true, 2, 149, false)]
+    public void LoadoutPickupAcceptsAnotherStackOnlyForAFreshJobWithTheRequestedDefinitionAndCount(
+        bool sameDefinition, int count, int jobId, bool expected)
+    {
+        var requested = (Id: 18895, Definition: new object());
+        var selected = (Id: 18867, Definition: sameDefinition ? requested.Definition : new object());
+        Assert.That(selected.Id, Is.Not.EqualTo(requested.Id));
+        Assert.That(HskEquipmentSelection.MatchesPickup(selected.Definition, requested.Definition, count, 2, jobId, 149),
+            Is.EqualTo(expected));
+    }
+
     [TestCase(1, 0, 0, true, 1)]
     [TestCase(0, 0, 1, false, 1)]
     [TestCase(1, 1, 2, true, 2)]

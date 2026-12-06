@@ -35,6 +35,19 @@ internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepa
             .ThenByDescending(target => target.Distance >= 100)
             .Select(target => target.Cell);
 
+    internal static T FindApparelTarget(IEnumerable<T> cells, float range, Func<T, int> distanceSquared,
+        Predicate<T> canHit, T fallback)
+    {
+        float rangeSquared = range * range;
+        foreach (var cell in cells)
+        {
+            int distance = distanceSquared(cell);
+            if (distance >= 9 && distance <= rangeSquared && canHit(cell))
+                return cell;
+        }
+        return fallback;
+    }
+
     internal static int FindCampTile(int home, int maxDistance, Func<int, IEnumerable<int>> neighbors, Predicate<int> canCamp)
     {
         var visited = new HashSet<int> { home };
