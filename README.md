@@ -113,6 +113,14 @@ lab\Lab.cmd Prepare -Profile HSK -Run menu
 
 Use a new `-Run` name for each experiment. `Prepare` requires an unused run directory, so earlier saves and logs remain available for comparison.
 
+## Build a GitHub release
+
+```cmd
+lab\Build-Release.cmd 0.1.0-alpha.1
+```
+
+Attach `.lab/releases/HSK-Multiplayer-v0.1.0-alpha.1.zip` to the matching GitHub release tag. The ZIP contains the built mod, the pinned co-op profile settings, and a [short installation guide](lab/release/INSTALL.md) for RimWorld **1.5.4409**. Players install the pinned HSK separately.
+
 ## Keep saves between runs
 
 Each run and role has its own save directory. Use the same run name and role to continue an existing save. Single-player saves are under `Host/Saves` and Multiplayer saves are under `Host/MpReplays`. Open a single-player save through **Load game** or use the **Host** tab in the **Multiplayer** browser to resume a Multiplayer save.

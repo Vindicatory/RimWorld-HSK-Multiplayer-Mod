@@ -35,8 +35,7 @@ internal sealed partial class LabCommands
         var official = new[] { "ludeon.rimworld" }.Concat(Expansions
             .Select(dlc => PackageId(Path.Combine(gameRoot, "Data", dlc))).OfType<string>()).ToArray();
         var original = template != null
-            ? XDocument.Load(template).Root!.Element("activeMods")!.Elements("li")
-                .Select(item => item.Value.ToLowerInvariant()).Where(id => id != MpId).ToArray()
+            ? ReadHskMods(template)
             : new[] { "zetrith.prepatcher", "brrainz.harmony" }.Concat(official).ToArray();
         var mods = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in Directory.EnumerateDirectories(sourceMods))
@@ -48,14 +47,7 @@ internal sealed partial class LabCommands
         var missing = original.Where(id => !official.Contains(id) && !mods.ContainsKey(id)).ToArray();
         if (missing.Length > 0)
             throw new InvalidOperationException($"Profile references missing packages: {string.Join(", ", missing)}.");
-        int lastDlc = Array.FindLastIndex(original, official.Contains);
-        if (lastDlc < 0)
-            throw new InvalidOperationException("The profile must include RimWorld Core.");
-        var active = original.ToList();
-        active.Insert(lastDlc + 1, MpId);
-        // RocketMan's Soyuz plugin changes pawn tick frequency based on the local camera.
-        var excluded = active.Where(id => id == "krkr.rocketman").ToArray();
-        active.RemoveAll(excluded.Contains);
+        var active = MultiplayerLoadOrder(original, official, out var excluded);
 
         var game = Path.Combine(run, "game");
         CopyTree(gameRoot, game, "/XD", "Mods", "Source", "/XF", "steam_appid.txt");
@@ -136,6 +128,23 @@ internal sealed partial class LabCommands
     {
         var path = Path.Combine(folder, "About", "About.xml");
         return File.Exists(path) ? XDocument.Load(path).Root?.Element("packageId")?.Value.ToLowerInvariant() : null;
+    }
+
+    private static string[] ReadHskMods(string template) =>
+        XDocument.Load(template).Root!.Element("activeMods")!.Elements("li")
+            .Select(item => item.Value.Trim().ToLowerInvariant()).Where(id => id != MpId).ToArray();
+
+    private static List<string> MultiplayerLoadOrder(string[] original, string[] official, out string[] excluded)
+    {
+        int lastDlc = Array.FindLastIndex(original, official.Contains);
+        if (lastDlc < 0)
+            throw new InvalidOperationException("The profile must include RimWorld Core.");
+        var active = original.ToList();
+        active.Insert(lastDlc + 1, MpId);
+        // RocketMan's Soyuz plugin changes pawn tick frequency based on the local camera.
+        excluded = active.Where(id => id == "krkr.rocketman").ToArray();
+        active.RemoveAll(excluded.Contains);
+        return active;
     }
 
     private static void WriteModsConfig(string? template, IEnumerable<string> ids, string version, string destination)

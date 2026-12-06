@@ -68,6 +68,7 @@ internal sealed partial class LabCommands
                 break;
             case "exportpatch": ExportPatch(options); break;
             case "build": Build(); break;
+            case "release": Release(options); break;
             case "test": return Test();
             case "prepare": Prepare(options); break;
             case "start": return Quicktest.Launch(options.RunPath(lab), options.Role, options.Flag("Connect"));
@@ -217,7 +218,7 @@ internal sealed partial class LabCommands
         Console.WriteLine($"Generated patch: {destination}");
     }
 
-    private void Build()
+    private string Build()
     {
         var stage = CreateStage();
         RequireSuccess("dotnet.exe", root, "build", Path.Combine(stage.Source, "Source", "Client", "Multiplayer.csproj"),
@@ -225,6 +226,7 @@ internal sealed partial class LabCommands
         var marker = Path.Combine(stage.Directory, "build.json");
         WriteJson(marker, new BuildInfo(stage.Id, MpCommit, overrideHash));
         File.Move(marker, buildInfo, overwrite: true);
+        return stage.Source;
     }
 
     private static void Git(string path, params string[] args) => RequireSuccess("git.exe", path, args);
@@ -262,7 +264,7 @@ internal sealed partial class LabCommands
                     key.Equals("UseBuiltMultiplayer", StringComparison.OrdinalIgnoreCase))
                     values.Add(key, null);
                 else if (index + 1 < args.Length && new[] { "Profile", "Run", "Role", "GameRoot", "HskRoot",
-                             "SavesFromRun", "EditId", "PatchName" }.Contains(key, StringComparer.OrdinalIgnoreCase))
+                             "SavesFromRun", "EditId", "PatchName", "Version" }.Contains(key, StringComparer.OrdinalIgnoreCase))
                     values.Add(key, args[++index]);
                 else
                     throw new ArgumentException($"Unknown or incomplete option: {arg}.");
