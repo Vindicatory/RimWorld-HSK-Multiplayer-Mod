@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using Multiplayer.Client.Patches;
 
 namespace HskLab;
 
@@ -15,12 +16,22 @@ internal static class HskProfileCompatibility
 
     internal static void Apply(string game, string config, string role)
     {
-        if (role == "Solo" || !XDocument.Load(Path.Combine(config, "ModsConfig.xml"))
-            .Descendants("activeMods").Elements("li").Any(item => string.Equals(item.Value, FishPackage, StringComparison.OrdinalIgnoreCase)))
+        if (role == "Solo")
             return;
 
+        var active = XDocument.Load(Path.Combine(config, "ModsConfig.xml")).Descendants("activeMods").Elements("li")
+            .Select(item => item.Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (active.Contains("rwmt.multiplayer") && active.Contains(PerformanceOptimizerCompatibility.Package))
+        {
+            var optimizer = Path.Combine(game, "Mods", "Performance Optimizer", "1.5", "Assemblies", HskPerformanceOptimizerPolicy.AssemblyName);
+            var inventory = PerformanceOptimizerCompatibility.ReadInventory(optimizer);
+            if (!inventory.Reviewed)
+                throw new InvalidDataException($"Performance Optimizer build {inventory.Sha256} needs a multiplayer review.");
+            PerformanceOptimizerCompatibility.Configure(Path.Combine(config, PerformanceOptimizerCompatibility.SettingsFile), inventory);
+        }
+
         var assembly = Path.Combine(game, "Mods", "Performance-Fish", "1.5", "Assemblies", "PerformanceFish.dll");
-        if (File.Exists(assembly))
+        if (active.Contains(FishPackage) && File.Exists(assembly))
             ConfigureFishLister(Path.Combine(config, FishSettingsFile), AssemblyName.GetAssemblyName(assembly).Version!);
     }
 

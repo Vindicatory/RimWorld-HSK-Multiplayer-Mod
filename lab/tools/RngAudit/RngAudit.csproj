@@ -5,4 +5,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../HskLab/PerformanceOptimizerCompatibility.cs" Link="PerformanceOptimizerCompatibility.cs" />
+        <Compile Include="../../overrides/multiplayer/files/Source/Client/Patches/HskPerformanceOptimizerPolicy.cs" Link="HskPerformanceOptimizerPolicy.cs" />
+    </ItemGroup>
 </Project>

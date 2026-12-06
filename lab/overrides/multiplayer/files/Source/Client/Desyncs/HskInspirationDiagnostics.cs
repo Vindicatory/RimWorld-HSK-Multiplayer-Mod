@@ -49,4 +49,18 @@ internal static class HskInspirationDiagnostics
                 $"inspiration={handler.pawn.thingIDNumber} mood={handler.pawn.needs?.mood?.CurLevel:R} days={days:R}"));
         return days;
     }
+
+    [HarmonyPatch(typeof(Need_Mood), nameof(Need_Mood.NeedInterval))]
+    private static class MoodInterval
+    {
+        static void Prefix(Need_Mood __instance, out float? __state) =>
+            __state = HskCandidateDiagnostics.Collecting ? __instance.CurLevel : null;
+
+        static void Postfix(Need_Mood __instance, Pawn ___pawn, float ___lastInstantMood, int ___lastInstantMoodCheckTick, float? __state)
+        {
+            if (__state is { } before && before != __instance.CurLevel && HskCandidateDiagnostics.Collecting)
+                HskCandidateDiagnostics.Observe(FormattableString.Invariant(
+                    $"mood-interval={___pawn.thingIDNumber} before={before:R} after={__instance.CurLevel:R} instant={___lastInstantMood:R} instant-tick={___lastInstantMoodCheckTick}"));
+        }
+    }
 }

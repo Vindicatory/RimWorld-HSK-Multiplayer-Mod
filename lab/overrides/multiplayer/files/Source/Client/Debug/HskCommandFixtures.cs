@@ -133,9 +133,12 @@ internal static partial class HskCommandFixtures
                 turretCells = ReserveBuilding(map, footprint, turretDef);
             var crateCells = ReserveBuilding(map, footprint, crateDef, dropMargin: 1);
             var wreckCells = ReserveBuilding(map, footprint, wreckDef, dropMargin: 1);
-            var haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulFootprint(cell)), IntVec3.Invalid);
+            var haulCell = CandidateCells(map).Where(cell => cell.DistanceToSquared(turretCells.Building) >= 625)
+                .FirstOrFallback(cell => footprint.TryReserve(HaulShelter(cell).Cells), IntVec3.Invalid);
             if (!haulCell.IsValid)
-                throw new InvalidOperationException("No clear hauling lane remains after reserving the fixture work cells.");
+                haulCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(HaulShelter(cell).Cells), IntVec3.Invalid);
+            if (!haulCell.IsValid)
+                throw new InvalidOperationException("No clear hauling shelter remains after reserving the fixture work cells.");
 
             var turret = SpawnBuilding(map, turretDef, turretCells.Building, Faction.OfPlayer, created);
             var wreck = SpawnBuilding(map, wreckDef, wreckCells.Building, created: created);
@@ -150,6 +153,9 @@ internal static partial class HskCommandFixtures
             if (!crate.TryAcceptThing(meal, allowSpecialEffects: false))
                 throw new InvalidOperationException("Failed to stock the test crate.");
 
+            var targetDef = DefDatabase<ThingDef>.GetNamed("Wall");
+            var haulWalls = HaulShelter(haulCell).EdgeCells
+                .Select(wall => SpawnBuilding(map, targetDef, wall, Faction.OfPlayer, created)).ToArray();
             var (hauler, item) = SpawnHaul(map, haulCell, haulDef, created, zone => stockpile = zone);
             var operatorPawn = SpawnPawn(map, turretCells.Worker, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created);
             var opener = SpawnPawn(map, crateCells.Worker, created: created);
@@ -163,7 +169,6 @@ internal static partial class HskCommandFixtures
                 .Distinct().Take(2).Select(cell => SpawnPawn(map, cell, pawn => !pawn.WorkTagIsDisabled(WorkTags.Violent), created)).ToArray();
             if (formation.Length != 2)
                 throw new InvalidOperationException("Two open cells are required for the defensive formation.");
-            var targetDef = DefDatabase<ThingDef>.GetNamed("Wall");
             var targetCell = GenRadial.RadialCellsAround(formation[1].Position, 10f, false)
                 .FirstOrFallback(cell => cell.DistanceToSquared(formation[1].Position) >= 9 &&
                     footprint.TryReserve(GenAdj.OccupiedRect(cell, Rot4.North, targetDef.Size)), IntVec3.Invalid);
@@ -173,6 +178,7 @@ internal static partial class HskCommandFixtures
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
                 operatorPawn, opener, salvager, formation, gate, meleeTarget, created);
+            gameplay.ExtraIds.AddRange(haulWalls.Select(wall => wall.thingIDNumber));
             var switchFixtures = HskCommandScenarios.FixtureTypes
                 .Select(name => (Name: name, Def: SwitchFixtureDef(name), Room: HskCommandScenarios.NeedsRoom(name)))
                 .ToArray();
@@ -476,6 +482,9 @@ internal static partial class HskCommandFixtures
 
     private static IEnumerable<IntVec3> HaulFootprint(IntVec3 destination) =>
         Enumerable.Range(-5, 6).Select(x => destination + new IntVec3(x, 0, 0));
+
+    private static CellRect HaulShelter(IntVec3 destination) =>
+        new(destination.x + HskHaulScenario.ItemOffset.x - 1, destination.z - 1, 8, 3);
 
     private static bool FitsHaul(Map map, IntVec3 destination) => HaulFootprint(destination).All(cell => Clear(cell, map));
 

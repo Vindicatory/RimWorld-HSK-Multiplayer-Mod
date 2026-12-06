@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Xml.Linq;
 using HskLab.RngAudit;
 using NUnit.Framework;
 
@@ -7,6 +8,74 @@ namespace HskLab.Tests
 {
     public class PreflightTests
     {
+        [TestCase("Plant_TickLong")]
+        [TestCase("ThoughtHandler_TotalMoodOffset")]
+        [TestCase("FutureSimulationPatch")]
+        public void RejectsIdenticalOptimizerConfigsThatEnableSimulationCaches(string option)
+        {
+            string run = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"preflight-optimizer-{Guid.NewGuid():N}");
+            try
+            {
+                const string mpId = "rwmt.multiplayer";
+                const string optimizer = PerformanceOptimizerCompatibility.Package;
+                Write("game/Mods/Multiplayer/About/About.xml", About(mpId));
+                Write("game/Mods/Performance Optimizer/About/About.xml", About(optimizer));
+                string game = CopyAssembly("game/RimWorldWin64_Data/Managed/Assembly-CSharp.dll");
+                string mp = CopyAssembly("game/Mods/Multiplayer/AssembliesCustom/Multiplayer.dll");
+                string optimizerDll = CopyAssembly("game/Mods/Performance Optimizer/Assemblies/PerformanceOptimizer.dll");
+                var inventory = PerformanceOptimizerCompatibility.ReadInventory(optimizerDll);
+                Assert.That(inventory.Options, Does.Contain("PerformanceOptimizer.Optimization_" + option));
+                Assert.That(inventory.Options, Does.Not.Contain("PerformanceOptimizer.SimulatedThrottle"));
+                Write("manifest.json", JsonSerializer.Serialize(new
+                {
+                    gameAssemblySha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(game))),
+                    multiplayerSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(mp))),
+                }));
+                foreach (string role in new[] { "Host", "Client" })
+                {
+                    Write($"{role}/Config/ModsConfig.xml", Mods(mpId, optimizer));
+                    string config = Path.Combine(run, role, "Config", PerformanceOptimizerCompatibility.SettingsFile);
+                    PerformanceOptimizerCompatibility.Configure(config, inventory);
+                    var settings = XDocument.Load(config);
+                    settings.Descendants("li").Single(item => (string?)item.Attribute("Class") ==
+                        "PerformanceOptimizer.Optimization_" + option).Element("enabled")!.Remove();
+                    settings.Save(config);
+                }
+
+                Assert.That(ProfileAudit.WritePreflight(run, TextWriter.Null), Is.False);
+                string report = File.ReadAllText(Path.Combine(run, "preflight.tsv"));
+                Assert.That(report, Does.Contain("Unreviewed SHA-256"));
+                Assert.That(report, Does.Contain($"Host: PerformanceOptimizer.Optimization_{option}.")
+                    .And.Contain($"Client: PerformanceOptimizer.Optimization_{option}."));
+                string optimizerAudit = File.ReadAllText(Path.Combine(run, "optimizer-audit.tsv"));
+                Assert.That(optimizerAudit, Does.Contain($"PerformanceOptimizer.Optimization_{option}\tBlock\tUnsafe\tUnsafe"));
+                foreach (string role in new[] { "Host", "Client" })
+                    PerformanceOptimizerCompatibility.Configure(Path.Combine(run, role, "Config", PerformanceOptimizerCompatibility.SettingsFile), inventory);
+                Assert.That(ProfileAudit.WritePreflight(run, TextWriter.Null), Is.False);
+                report = File.ReadAllText(Path.Combine(run, "preflight.tsv"));
+                Assert.That(report, Does.Contain("Unreviewed SHA-256").And.Not.Contain("Performance Optimizer simulation settings"));
+            }
+            finally
+            {
+                Directory.Delete(run, recursive: true);
+            }
+
+            void Write(string relative, string content)
+            {
+                string path = Path.Combine(run, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, content);
+            }
+
+            string CopyAssembly(string relative)
+            {
+                string path = Path.Combine(run, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(typeof(PreflightTests).Assembly.Location, path);
+                return path;
+            }
+        }
+
         [Test]
         public void PreflightChecksTheExactGenericOverloadReferencedByTheConsumer()
         {
@@ -101,6 +170,16 @@ namespace HskLab.Tests
         private static string Mods(params string[] ids) => "<ModsConfigData><version>1.5.4409 rev1118</version><activeMods>" +
             string.Concat(ids.Select(id => $"<li>{id}</li>")) + "</activeMods></ModsConfigData>";
     }
+}
+
+namespace PerformanceOptimizer
+{
+    internal abstract class Optimization { }
+    internal abstract class SimulatedThrottle : Optimization { }
+    internal sealed class Optimization_Plant_TickLong : SimulatedThrottle { }
+    internal sealed class Optimization_ThoughtHandler_TotalMoodOffset : Optimization { }
+    internal sealed class Optimization_FutureSimulationPatch : SimulatedThrottle { }
+    internal sealed class Optimization_PlantFallColors_GetFallColorFactor : Optimization { }
 }
 
 namespace RimWorld

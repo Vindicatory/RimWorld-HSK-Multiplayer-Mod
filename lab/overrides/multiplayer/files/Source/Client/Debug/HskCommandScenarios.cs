@@ -323,7 +323,7 @@ internal static partial class HskCommandScenarios
             bool ready;
             try
             {
-                ready = fixtures?.Advance(players.Length == 2 ? players[1] : -1, timedOut, report) ?? true;
+                ready = fixtures?.Advance(players.Length == 2 ? players[1] : -1, timedOut, haul == null || liveReported, report) ?? true;
             }
             catch (Exception exception)
             {

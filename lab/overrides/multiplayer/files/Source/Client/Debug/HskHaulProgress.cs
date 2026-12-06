@@ -23,9 +23,10 @@ internal sealed class HskHaulProgress
         return null;
     }
 
-    internal static string DiagnoseTimeout(string timeout, bool storageValid, bool elsewhere)
+    internal static string DiagnoseTimeout(string timeout, bool storageValid, bool elsewhere, bool fled = false)
     {
         if (!storageValid) return "storage-unavailable";
+        if (fled) return "haul-interrupted-by-fleeing";
         return timeout == "unload-timeout" && elsewhere ? "cargo-outside-stockpile" : timeout;
     }
 }

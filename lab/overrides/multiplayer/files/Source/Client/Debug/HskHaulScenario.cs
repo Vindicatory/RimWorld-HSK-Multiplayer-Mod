@@ -18,6 +18,7 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
     internal static readonly IntVec3 PawnOffset = new(-4, 0, 0);
 
     private readonly HskHaulProgress progress = new();
+    private bool fled;
     internal Pawn_JobTracker Tracker => pawn.jobs;
     internal int ThingId => item.thingIDNumber;
 
@@ -107,6 +108,7 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
         bool inInventory = pawn.inventory.innerContainer.Contains(item);
         bool stored = item.Spawned && item.Map == map && item.Position == destination;
         var job = pawn.CurJob;
+        fled |= job?.def.defName is "FleeAndCower" or "Flee";
         bool working = job?.def == haul || job?.def.defName == "UnloadYourHauledInventory";
         string result = progress.Observe(elapsed, inInventory, stored, item.Destroyed,
             pawn.Downed || pawn.Dead, working, timedOut);
@@ -122,7 +124,7 @@ internal sealed class HskHaulScenario(Map map, Pawn pawn, Thing item, IntVec3 de
             var slotGroup = map.haulDestinationManager.SlotGroupAt(destination);
             var zone = map.zoneManager.ZoneAt(destination);
             bool storageValid = zone is Zone_Stockpile { label: StockpileLabel } && slotGroup?.Settings.AllowedToAccept(item) == true;
-            result = HskHaulProgress.DiagnoseTimeout(result, storageValid, item.Spawned && !stored);
+            result = HskHaulProgress.DiagnoseTimeout(result, storageValid, item.Spawned && !stored, fled);
             blocker = FormattableString.Invariant(
                 $"|health={pawn.health.summaryHealth.SummaryHealthPercent:F3}|rest={pawn.needs?.rest?.CurLevel:F3}|mental={pawn.MentalStateDef?.defName ?? "none"}|drafted={pawn.Drafted}|can-reach={pawn.CanReach(destination, PathEndMode.OnCell, Danger.Deadly)}|can-reserve={pawn.CanReserve(destination)}|storage-valid={storageValid}|zone={zone?.GetType().Name ?? "none"}/{zone?.ID}|slot-group={slotGroup != null}|cargo-spawned={item.Spawned}|cargo-map={item.MapHeld?.uniqueID}|cargo-cell={item.PositionHeld}");
         }

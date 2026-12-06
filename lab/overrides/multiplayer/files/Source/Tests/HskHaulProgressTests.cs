@@ -66,6 +66,11 @@ public class HskHaulProgressTests
     public void FailedDeliveryDistinguishesLostStorageAndUnloadingElsewhere(bool storageValid, bool elsewhere, string expected)
         => Assert.That(HskHaulProgress.DiagnoseTimeout("unload-timeout", storageValid, elsewhere), Is.EqualTo(expected));
 
+    [TestCase(true, "haul-interrupted-by-fleeing")]
+    [TestCase(false, "storage-unavailable")]
+    public void FailedDeliveryRetainsTheEarlierFleeingEvidence(bool storageValid, string expected)
+        => Assert.That(HskHaulProgress.DiagnoseTimeout("unload-timeout", storageValid, elsewhere: true, fled: true), Is.EqualTo(expected));
+
     [Test]
     public void DestroyingTheFixtureItemFailsEvenAfterPickup()
     {

@@ -156,6 +156,7 @@ namespace Verse.AI
     internal sealed record Job(int Id, LocalTargetInfo Target)
     {
         public LocalTargetInfo targetB;
+        public LocalTargetInfo targetC;
         public ThingDef? plantDefToSow;
         public RecipeDef? RecipeDef { get; init; }
         public List<ThingCountClass>? placedThings;

@@ -187,6 +187,7 @@ namespace Verse.AI
     {
         public Pawn? actor;
         public Action initAction = null!;
+        public Action tickAction = null!;
         public int Starts;
     }
 

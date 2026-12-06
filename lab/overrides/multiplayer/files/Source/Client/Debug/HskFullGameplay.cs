@@ -183,7 +183,7 @@ internal sealed class HskFullGameplay
             replay.Observe(command.playerId, command.ticks, ReferenceEquals(commandTarget, target));
     }
 
-    internal bool Advance(int actor, bool timedOut, Action<string, string, string> report)
+    internal bool Advance(int actor, bool timedOut, bool haulComplete, Action<string, string, string> report)
     {
         if (HskFullQuicktest.Active)
             foreach (string name in LiveNames)
@@ -246,7 +246,7 @@ internal sealed class HskFullGameplay
             Report(Burst, "SKIP", reason, report);
             Report(Reload, "SKIP", reason, report);
         }
-        else if (!timedOut && actor >= 0)
+        else if (!timedOut && actor >= 0 && haulComplete)
         {
             try
             {

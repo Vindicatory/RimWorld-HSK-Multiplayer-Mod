@@ -2,6 +2,36 @@
 
 Updated 2026-12-06. See the [README](README.md) for launch commands, dependency pins, and milestone criteria.
 
+## Performance Optimizer allowlist
+
+All 40 shipped optimization classes in the pinned HSK 1.5 assembly were reviewed. The multiplayer profile permits seasonal plant tint caching and skipping the plant sway shader update after wind simulation. It disables the other 38 classes and one legacy settings entry. The client enforces the same allowlist during optimizer startup and settings changes. It suppresses the profile-dependent overview letter and removes the optimizer's unconditional Allow Tool exception handler. The [option review](lab/PERFORMANCE-OPTIMIZER.md) records the scope and decision for each class.
+
+Preflight verifies the reviewed DLL hash, enumerates its concrete option types from metadata, checks both peers, and writes `optimizer-audit.tsv`. The old profile failed both configuration checks. After deployment, the report showed 38 blocked assembly options and one blocked legacy setting on each peer, plus the two allowed graphics options. The Release build passed 305 Multiplayer tests and 94 lab tests. Preflight passed with zero errors and 41 review items across 148 packages and 209 DLLs.
+
+The pinned optimizer has zero unreviewed options out of 40. The next Quicktest should verify both allowed patches at startup and repeat the manual stress test after rejoin. Direct HSK scenario coverage remains 190 of 190 implemented. Historical paired command coverage is 185 of 643, with 458 remaining.
+
+## Desync 58 after a manual colony stress test
+
+Run `10816-14621-21675` passed the offline checks. Both peers completed both phases with 150 passes, one failure, and eight skips each. Container loot and the host UI passed. The Pick Up And Haul order and pickup matched twice. Initially the hauler fled and the cargo ended up out of storage. After rejoin the cargo stayed in inventory and the stockpile cell lost its zone and slot group. The logs do not establish what removed the zone or what caused the hauler to flee. Quicktest now reserves a walled hauling lane away from the turret, records fleeing even if the pawn changes jobs before the deadline, and starts live turret fire after the hauling check finishes.
+
+The peers passed tick 19832 and agreed on the later debug battle's generation state. The client archived `Desync-58.zip` after the manual stress tests. Both traces agree through entry 6209. At sync tick 23031, the next thing ID and RNG state agree, but pawn 36099 has mood 0.4969875 on the host and 0.5209875 on the client. Only the client crosses the 0.5 inspiration threshold and draws. The mood difference is already visible at tick 23017. The archive does not establish the first input that changed it. The loaded mod list shows active Performance Optimizer caches on the mood and beauty paths. Profile preparation now disables those caches and the three mental break threshold caches. Preflight checks all five settings. Desync archives now also record changed mood intervals with the cached instant mood used by the game.
+
+Both peers also threw repeated SeedsPlease sowing errors. The pinned IL at stack offset `0x00127` dereferences a null plant map after seed consumption. The sowing toil now cancels before consuming seed when its plant target is missing, despawned, destroyed, or on a different map. The original finishing action cannot act on the stale target. The matching errors on both peers were separate from the first captured RNG divergence.
+
+All 190 inventoried direct HSK commands have scenarios. Both phases reconfirmed 185 of 643 registered commands on both peers, leaving 458 without a historical paired pass. Next, verify the hauling lane across a checkpoint and repeat the manual colony and battle stress test past tick 23031.
+
+The Release build passed 296 Multiplayer tests and 94 lab tests. Regressions cover stale sowing targets, the hauling interruption report, and matching but unsafe optimizer configurations. The hash-verified build and updated settings are installed in Quicktest. Preflight found zero errors and 41 review items across 148 packages and 209 DLLs.
+
+## Desync 57 during plant deterioration after Quicktest
+
+Run `5165-27545-24920` passed the offline checks. Both peers reported 151 passes, zero failures, and eight skips in each phase. The Open designation, forced job, and matching cargo passed before and after reconnect. The host UI, turret, hauling, and camp checks also passed. Seven CE fixture gaps and the Dubs Bad Hygiene kick fixture left the overall result incomplete. Full reports now print the pass, fail, skip, and missing counts for each phase.
+
+The client archived `Desync-57.zip` after the completed suite. At sync tick 19832, both traces agree through entry 159. Entry 160 shows the host constructing rotting damage for `Plant_Crocus12034` inside `Plant.TickLong`. The client advances to a pawn movement draw. The next thing ID is still 60822 on both peers at that point. The archive does not capture earlier age, light, or throttle-cache values for that plant.
+
+Both peers had Performance Optimizer's plant throttle enabled. Its prefix can skip the plant update based on a process-local last-tick dictionary, and its transpiler changes the growth, age, and deterioration interval. Multiplayer profile setup now disables all five identified simulation throttles in that assembly, plus the shared sun glow, frame work, forbid, and invisibility caches. Preflight rejects an unsafe setting even when both peers have identical configs. The new check rejected both existing configurations and passed after the updated settings were applied in Quicktest. The lab passed 92 offline tests. Preflight found zero errors and 41 review items across 148 packages and 209 DLLs.
+
+All 190 inventoried direct HSK commands have scenarios. This run reconfirmed 185 of 643 registrations on both peers in both phases, leaving 458 without a historical paired pass. The next validation is to keep both peers running after the full suite beyond tick 19832 and check for another plant divergence. The reflection-only assembly and destroyed-reference warnings remain unattributed.
+
 ## Nearby cargo placement after Quicktest rejoin
 
 Run `3589-15277-31443` passed its offline checks. Both peers reported 150 passes and nine skips initially, followed by 149 passes, one failure, and nine skips after rejoin. The container open command passed in both phases. Both peers logged the same failure to place its survival meal near the crate after rejoin and later logged the same placement failure for a second meal. The logs identify the rejected placement but do not identify the rule that rejected the selected cell. Camp generation, turret, hauling, wreck salvage, and the host UI check passed. No new desync archive appeared and the Performance Fish type index errors did not recur in this run.

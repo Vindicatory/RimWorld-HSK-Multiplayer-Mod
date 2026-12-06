@@ -79,6 +79,8 @@ The fixture setup can clear plants and filth and pour concrete where reserved ce
 
 Profile preparation and the multiplayer launchers disable the linked Performance Fish `ListerThings` replacements before the game starts. This keeps the game's normal object lists after a Fishery type index failure was observed in multiplayer. The setting applies to prepared host and client data directories.
 
+Performance Optimizer uses an allowlist in multiplayer. The reviewed DLL may run seasonal plant tint caching and the plant sway shader optimization. The launcher and in-game guard block other options. Preflight checks the DLL identity and both peers' settings and writes `optimizer-audit.tsv`. See the [full option review](lab/PERFORMANCE-OPTIMIZER.md).
+
 Player command coverage counts matching passes on both peers before and after rejoin. The report shows the current run, changes since the latest comparable run, and first confirmations across retained reports and peer inventories. Historical passes may come from earlier builds. Keep the `TestAll-*.txt` reports and the four matching `HSK-CommandCoverage-*.tsv` inventories per run to retain that evidence.
 
 Use the regular launcher for manual sessions. The **Run all desync tests** debug action and `Test-HSK.cmd smoke` remain available for existing saves and logs.

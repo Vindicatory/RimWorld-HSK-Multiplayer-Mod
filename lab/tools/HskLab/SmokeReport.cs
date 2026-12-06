@@ -258,6 +258,8 @@ internal static class SmokeReport
                 pending |= result.Status == "SKIP";
             }
         }
+        output.WriteLine($"Phase totals: {final.Values.Count(result => result.Status == "PASS")} passed, {final.Values.Count(result => result.Status == "FAIL")} failed, " +
+            $"{final.Values.Count(result => result.Status == "SKIP")} skipped, {attempted.Count - final.Count} missing.");
         return (failed ? 1 : pending ? 2 : 0, passed);
     }
 

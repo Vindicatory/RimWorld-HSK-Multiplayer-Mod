@@ -3,6 +3,7 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Xml.Linq;
+using Multiplayer.Client.Patches;
 
 namespace HskLab.RngAudit;
 
@@ -121,6 +122,29 @@ public static partial class ProfileAudit
                 localFolders.Add(Path.GetFileName(directory));
         var hostConfigs = ReadConfigs("Host");
         var clientConfigs = ReadConfigs("Client");
+        if (active.Contains("rwmt.multiplayer") && installed.TryGetValue(PerformanceOptimizerCompatibility.Package, out var optimizer))
+        {
+            var assemblies = ModAssemblies(optimizer, PerformanceOptimizerCompatibility.Package,
+                    new Version(host.Version.Major, host.Version.Minor), active)
+                .Where(path => Path.GetFileName(path).Equals(HskPerformanceOptimizerPolicy.AssemblyName, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (assemblies.Length != 1)
+                Error("Performance Optimizer binary", $"Expected one active {HskPerformanceOptimizerPolicy.AssemblyName}, found {assemblies.Length}.");
+            else
+            {
+                var inventory = PerformanceOptimizerCompatibility.ReadInventory(assemblies[0]);
+                if (!inventory.Reviewed)
+                    Error("Performance Optimizer binary", $"Unreviewed SHA-256 {inventory.Sha256}.");
+                var left = hostConfigs.GetValueOrDefault(PerformanceOptimizerCompatibility.SettingsFile);
+                var right = clientConfigs.GetValueOrDefault(PerformanceOptimizerCompatibility.SettingsFile);
+                PerformanceOptimizerCompatibility.WriteReport(Path.Combine(run, "optimizer-audit.tsv"), inventory, left, right);
+                foreach (var (role, settings) in new[] { ("Host", left), ("Client", right) })
+                {
+                    var unsafeSettings = PerformanceOptimizerCompatibility.UnsafeSettings(settings, inventory).ToArray();
+                    if (unsafeSettings.Length > 0)
+                        Error("Performance Optimizer simulation settings", $"{role}: {string.Join(", ", unsafeSettings)}.");
+                }
+            }
+        }
         foreach (var file in hostConfigs.Keys.Union(clientConfigs.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(file => file, StringComparer.OrdinalIgnoreCase))
             if (!hostConfigs.TryGetValue(file, out var left) || !clientConfigs.TryGetValue(file, out var right) || !XNode.DeepEquals(left, right))
                 Review("Config parity", file);

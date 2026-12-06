@@ -170,6 +170,9 @@ public class QuicktestTests
         Assert.That(result, Is.EqualTo(expectedCode), output.ToString());
         var report = File.ReadAllText(Directory.GetFiles(run, "TestAll-*.txt").Single());
         Assert.That(report, Does.Contain($"Offline result: {offlineResult}").And.Contain("initial-check").And.Contain("rejoin-check"));
+        foreach (string status in new[] { initialResult, rejoinResult })
+            Assert.That(report, Does.Contain($"Phase totals: {(status == "PASS" ? 1 : 0)} passed, " +
+                $"{(status == "FAIL" ? 1 : 0)} failed, {(status == "SKIP" ? 1 : 0)} skipped, 0 missing."));
         Assert.That(report, Does.Not.Contain("stale-run"));
         Assert.That(File.ReadAllText(Directory.GetFiles(run, "Quicktest-Done-*.txt").Single()),
             Is.EqualTo(expectedCode == 0 ? "PASS" : expectedCode == 1 ? "FAIL" : "INCOMPLETE"));
@@ -248,6 +251,52 @@ public class QuicktestTests
         string first = File.ReadAllText(path);
         HskProfileCompatibility.ConfigureFishLister(path, new Version(0, 6, 2, 0));
         Assert.That(File.ReadAllText(path), Is.EqualTo(first));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OptimizerConfigurationDisablesUnapprovedOptionsAndPreservesApprovedPreferences(bool exists)
+    {
+        const string plant = "PerformanceOptimizer.Optimization_Plant_TickLong";
+        const string ui = "PerformanceOptimizer.Optimization_MainButtonsRoot_DoButtons";
+        const string colors = "PerformanceOptimizer.Optimization_PlantFallColors_GetFallColorFactor";
+        const string wind = "PerformanceOptimizer.Optimization_WindManager_WindManagerTick";
+        const string speed = "PerformanceOptimizer.Optimization_DoPlaySettings_DoTimespeedControls";
+        const string external = "External.NewOptimization";
+        var inventory = new PerformanceOptimizerCompatibility.Inventory(
+            Multiplayer.Client.Patches.HskPerformanceOptimizerPolicy.ReviewedSha256, new[] { plant, ui, colors, wind, speed });
+        string path = Path.Combine(sandbox, PerformanceOptimizerCompatibility.SettingsFile);
+        File.WriteAllText(Path.Combine(sandbox, "ModsConfig.xml"), "<ModsConfigData><activeMods>" +
+            "<li>rwmt.multiplayer</li><li>taranchuk.performanceoptimizer</li></activeMods></ModsConfigData>");
+        if (exists)
+            File.WriteAllText(path, "<SettingsBlock><ModSettings Class='PerformanceOptimizer.PerformanceOptimizerSettings'>" +
+                $"<optimizations><li Class='{plant}'/><li Class='{plant}'><enabled>True</enabled><refreshRate>5600</refreshRate></li>" +
+                $"<li Class='{colors}'><enabled>False</enabled></li><li Class='{speed}'><enabled>False</enabled>" +
+                $"<disableSpeedButtons>True</disableSpeedButtons></li><li Class='{external}'/></optimizations></ModSettings></SettingsBlock>");
+
+        HskProfileCompatibility.Apply(sandbox, sandbox, "Solo");
+        Assert.That(File.Exists(path), Is.EqualTo(exists));
+        PerformanceOptimizerCompatibility.Configure(path, inventory);
+        var root = XDocument.Load(path).Root;
+        var entries = root!.Descendants("optimizations").Elements("li").ToLookup(entry => (string?)entry.Attribute("Class"));
+        Assert.That(entries[plant].Select(entry => (string?)entry.Element("enabled")), Is.Not.Empty.And.All.EqualTo("False"));
+        Assert.That(entries[ui].Single().Element("enabled")!.Value, Is.EqualTo("False"));
+        Assert.That(entries[wind], Is.Empty);
+        Assert.That(PerformanceOptimizerCompatibility.UnsafeSettings(root, inventory), Is.Empty);
+        if (exists)
+        {
+            Assert.That((string?)entries[plant].Last().Element("refreshRate"), Is.EqualTo("5600"));
+            Assert.That((string?)entries[colors].Single().Element("enabled"), Is.EqualTo("False"));
+            Assert.That((string?)entries[speed].Single().Element("disableSpeedButtons"), Is.EqualTo("False"));
+            Assert.That((string?)entries[external].Single().Element("enabled"), Is.EqualTo("False"));
+            string report = Path.Combine(sandbox, "optimizer-audit.tsv");
+            PerformanceOptimizerCompatibility.WriteReport(report, inventory, root, root);
+            Assert.That(File.ReadAllText(report), Does.Contain($"{external}\tBlock\tDisabled\tDisabled\tSettings only"));
+        }
+
+        string updated = File.ReadAllText(path);
+        PerformanceOptimizerCompatibility.Configure(path, inventory);
+        Assert.That(File.ReadAllText(path), Is.EqualTo(updated));
     }
 
     [Test]
