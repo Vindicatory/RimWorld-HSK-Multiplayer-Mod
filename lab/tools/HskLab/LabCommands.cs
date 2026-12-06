@@ -69,6 +69,7 @@ internal sealed partial class LabCommands
             case "exportpatch": ExportPatch(options); break;
             case "build": Build(); break;
             case "release": Release(options); break;
+            case "publishrelease": PublishRelease(options); break;
             case "test": return Test();
             case "prepare": Prepare(options); break;
             case "start": return Quicktest.Launch(options.RunPath(lab), options.Role, options.Flag("Connect"));
@@ -261,7 +262,8 @@ internal sealed partial class LabCommands
                     throw new ArgumentException($"Unexpected argument: {arg}.");
                 var key = arg.TrimStart('-');
                 if (key.Equals("Connect", StringComparison.OrdinalIgnoreCase) ||
-                    key.Equals("UseBuiltMultiplayer", StringComparison.OrdinalIgnoreCase))
+                    key.Equals("UseBuiltMultiplayer", StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals("Dry-Run", StringComparison.OrdinalIgnoreCase))
                     values.Add(key, null);
                 else if (index + 1 < args.Length && new[] { "Profile", "Run", "Role", "GameRoot", "HskRoot",
                              "SavesFromRun", "EditId", "PatchName", "Version" }.Contains(key, StringComparer.OrdinalIgnoreCase))

@@ -8,17 +8,25 @@ internal sealed partial class LabCommands
 {
     private const string ReleaseGameVersion = GameVersion + " rev1118";
     private const string ReleaseGameSeries = "1.5";
+    private const string ReleaseRepository = "Vindicatory/RimWorld-HSK-Multiplayer-Mod";
 
-    private void Release(Options options)
+    private static string ReleaseVersion(Options options)
     {
         string version = options.Value("Version") ?? "";
         if (version.StartsWith('v'))
             version = version[1..];
         if (version.Length > 48 || !Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?\z"))
             throw new ArgumentException("Use -Version with a version such as 0.1.0-alpha.1.");
+        return version;
+    }
 
-        string releases = Path.Combine(lab, "releases");
-        string destination = Path.Combine(releases, $"HSK-Multiplayer-v{version}.zip");
+    private string ReleaseArchive(string version) =>
+        Path.Combine(lab, "releases", $"HSK-Multiplayer-v{version}.zip");
+
+    private void Release(Options options)
+    {
+        string version = ReleaseVersion(options);
+        string destination = ReleaseArchive(version);
         if (File.Exists(destination))
             throw new IOException($"Release already exists at {destination}. Choose a new version.");
 
@@ -32,7 +40,7 @@ internal sealed partial class LabCommands
         {
             PopulateRelease(staging, build, version);
             ZipFile.CreateFromDirectory(staging, archive, CompressionLevel.Optimal, includeBaseDirectory: false);
-            Directory.CreateDirectory(releases);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Move(archive, destination);
         }
         finally
@@ -111,7 +119,7 @@ internal sealed partial class LabCommands
         var metadata = about.Root!;
         metadata.SetElementValue("name", "HSK Multiplayer");
         metadata.SetElementValue("modVersion", version);
-        metadata.SetElementValue("url", "https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod");
+        metadata.SetElementValue("url", $"https://github.com/{ReleaseRepository}");
         metadata.SetElementValue("description",
             $"HSK Multiplayer {version} for RimWorld {GameVersion}. Based on RimWorld Multiplayer {MpVersion}. " +
             "Load after Core and the official expansions. See INSTALL.md in the release archive.");

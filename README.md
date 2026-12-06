@@ -119,7 +119,18 @@ Use a new `-Run` name for each experiment. `Prepare` requires an unused run dire
 lab\Build-Release.cmd 0.1.0-alpha.1
 ```
 
-Attach `.lab/releases/HSK-Multiplayer-v0.1.0-alpha.1.zip` to the matching GitHub release tag. The ZIP contains the built mod, the pinned co-op profile settings, and a [short installation guide](lab/release/INSTALL.md) for RimWorld **1.5.4409**. Players install the pinned HSK separately.
+The ZIP in `.lab/releases/` contains the built mod, the pinned co-op profile settings, and a [short installation guide](lab/release/INSTALL.md) for RimWorld **1.5.4409**. Players install the pinned HSK separately.
+
+### Publish a GitHub release
+
+Install [GitHub CLI](https://cli.github.com/), run `gh auth login`, and push the release commit to GitHub before publishing.
+
+```cmd
+lab\Publish-Release.cmd 0.1.0-alpha.1 --dry-run
+lab\Publish-Release.cmd 0.1.0-alpha.1
+```
+
+The preview prints the repository, target commit, asset, and release description. Publishing uploads the existing ZIP to the matching tag. Versions with a suffix such as `-alpha.1` are marked as prereleases. Add short notes for each version in `lab/release/notes/v<VERSION>.md`. The publisher appends the installation guide from that version's ZIP.
 
 ## Keep saves between runs
 
