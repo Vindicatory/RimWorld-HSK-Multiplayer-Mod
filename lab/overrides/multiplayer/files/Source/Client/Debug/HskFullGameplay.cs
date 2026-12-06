@@ -76,6 +76,7 @@ internal sealed class HskFullGameplay
     internal List<int> ExtraIds { get; } = new();
     internal Zone_Stockpile ColonyStockpile { get; set; }
     internal Bill_Production[] ColonyBills { get; set; }
+    internal Hediff_Injury CeStabilizeInjury { get; set; }
     internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
     internal Building_Casket Crate { get; }
@@ -201,15 +202,25 @@ internal sealed class HskFullGameplay
         RetireAutoloaderFixture(loadedMap);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
-        foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
-            .OrderBy(thing => thing.thingIDNumber).ToArray())
-            thing.Destroy(DestroyMode.Vanish);
+        var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
+            .OrderBy(thing => thing.thingIDNumber).ToArray();
+        foreach (var pawn in retired.OfType<Pawn>())
+            StopFixtureJob(pawn);
+        foreach (var thing in retired)
+            if (!thing.Destroyed)
+                thing.Destroy(DestroyMode.Vanish);
         if (loadedMap.zoneManager.ZoneAt(stockpileCell) is Zone_Stockpile { label: HskHaulScenario.StockpileLabel } stockpile)
             stockpile.Delete();
         if (FilterStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FilterStockpile.ID)?.Delete();
         if (ColonyStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == ColonyStockpile.ID)?.Delete();
+    }
+
+    internal static void StopFixtureJob(Pawn pawn)
+    {
+        if (pawn is { Destroyed: false })
+            pawn.jobs?.StopAll();
     }
 
     internal (string Status, string Evidence) CheckEmptyInventory()

@@ -69,15 +69,27 @@ internal static partial class HskCommandScenarios
                 if (fixtures.ScenarioWorldPawn != null && Find.WorldPawns.AllPawnsAliveOrDead.FirstOrDefault(
                     pawn => pawn.thingIDNumber == fixtures.ScenarioWorldPawn.thingIDNumber) is { } worldPawn)
                     worldPawn.Destroy(DestroyMode.Vanish);
+                RetireUnusedPawn(fixtures.ScenarioWorldPawn);
+                RetireUnusedPawn(fixtures.ScenarioBufferedPawn);
                 fixtures.ScenarioWorldObject = null;
                 fixtures.ScenarioWorldPawn = null;
                 fixtures.ScenarioBufferedPawn = null;
                 if (AccessTools.Field(typeof(FactionCreator), "pawnStore").GetValue(null) is Dictionary<int, List<Pawn>> store)
                     foreach (int id in fixtures.ScenarioPawnBufferIds)
-                        store.Remove(id);
+                        if (store.TryGetValue(id, out var buffered))
+                        {
+                            foreach (var pawn in buffered) RetireUnusedPawn(pawn);
+                            store.Remove(id);
+                        }
                 fixtures.ScenarioPawnBufferIds.Clear();
                 break;
         }
+    }
+
+    private static void RetireUnusedPawn(Pawn pawn)
+    {
+        if (pawn is { Destroyed: false, Spawned: false } && !pawn.IsWorldPawn())
+            pawn.Destroy(DestroyMode.Vanish);
     }
 
     private static Pawn GenerateWorldFixturePawn()

@@ -52,6 +52,7 @@ internal static partial class HskCommandFixtures
         var injury = (Hediff_Injury)HediffMaker.MakeHediff(HediffDefOf.Cut, patient, patient.RaceProps.body.corePart);
         injury.Severity = 3f;
         patient.health.AddHediff(injury);
+        game.CeStabilizeInjury = injury;
 
         var reloadable = DefDatabase<ThingDef>.AllDefsListForReading
             .Where(def => def.IsApparel && def.GetCompProperties<CompProperties_ApparelReloadable>()?.ammoDef != null)

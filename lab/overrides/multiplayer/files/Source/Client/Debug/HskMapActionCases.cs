@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using Verse;
+
+namespace Multiplayer.Client;
+
+internal static partial class HskCommandScenarios
+{
+    private sealed partial class Run
+    {
+        private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> MapActionCases()
+        {
+            yield return ("mp-meditation-spot-ownership", run => run.MapAssignment<CompAssignableToPawn_MeditationSpot>("meditation-spot"));
+            yield return ("mp-throne-ownership", run => run.MapAssignment<CompAssignableToPawn_Throne>("throne"));
+            yield return ("mp-deathrest-casket-ownership", run => run.MapAssignment<CompAssignableToPawn_DeathrestCasket>("deathrest-casket"));
+            yield return ("mp-grave-ownership", run => run.MapAssignment<CompAssignableToPawn_Grave>("grave"));
+            yield return ("mp-trade-beacon-stockpile", run => run.TradeBeaconStockpile());
+            yield return ("mp-sun-lamp-growing-zone", run => run.SunLampGrowingZone());
+            yield return ("mp-gear-drop", run => run.GearDrop());
+            yield return ("mp-gear-ingest", run => run.GearIngest());
+            yield return ("mp-apparel-forced-reset", run => run.ForcedApparelReset());
+
+            foreach (var scenario in AnimalActionCases())
+                yield return scenario;
+        }
+
+        private Thing ActionFixture(string key) => OrderFixture("mp-action-" + key);
+        private Pawn ActionColonist => ActionFixture("colonist") is Pawn { Spawned: true, Dead: false } pawn ? pawn : null;
+
+        private IEnumerable<Thing> ActiveMapActionFixtures() => fixtures.ExtraFixtures
+            .Where(pair => pair.Key.StartsWith("mp-action-", StringComparison.Ordinal) && !pair.Value.Destroyed)
+            .Select(pair => pair.Value);
+
+        private Prepared MapAssignment<T>(string key) where T : CompAssignableToPawn
+        {
+            if (ActionColonist is not { } pawn || ActionFixture(key) is not Building { Spawned: true } building ||
+                building.GetComp<T>() is not { } assignment || assignment.AssignedAnything(pawn) ||
+                !assignment.HasFreeSlot || !assignment.CanAssignTo(pawn).Accepted ||
+                !assignment.AssigningCandidates.Contains(pawn))
+                return Prepared.Skip("no-eligible-owner-fixture:" + key);
+            var assign = Command(typeof(T), nameof(CompAssignableToPawn.TryAssignPawn));
+            var remove = Command(typeof(T), nameof(CompAssignableToPawn.TryUnassignPawn));
+            bool Listed() => assignment.AssignedPawnsForReading.Contains(pawn);
+            colonyCleanup.Add((Listed, () => assignment.TryUnassignPawn(pawn)));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(1, assignment, assign, () => new object[] { pawn },
+                    () => (Listed() && assignment.AssignedAnything(pawn)).ToString(), "True"),
+                InvokeStep(0, assignment, remove, () => new object[] { pawn, true, false },
+                    () => (!Listed() && !assignment.AssignedAnything(pawn)).ToString(), "True"),
+            }), building.thingIDNumber);
+        }
+
+        private Prepared TradeBeaconStockpile() => ActionFixture("trade-beacon") is Building_OrbitalTradeBeacon beacon
+            ? MatchingZone<Zone_Stockpile>(beacon, "MakeMatchingStockpile", beacon.TradeableCells,
+                DesignatorUtility.FindAllowedDesignator<Designator_ZoneAddStockpile_Resources>())
+            : Prepared.Skip("no-trade-beacon-fixture");
+
+        private Prepared SunLampGrowingZone() => ActionFixture("sun-lamp") is Building_SunLamp lamp
+            ? MatchingZone<Zone_Growing>(lamp, "MakeMatchingGrowZone", lamp.GrowableCells,
+                DesignatorUtility.FindAllowedDesignator<Designator_ZoneAdd_Growing>())
+            : Prepared.Skip("no-sun-lamp-fixture");
+
+        private Prepared MatchingZone<T>(Building building, string method, IEnumerable<IntVec3> area, Designator designator) where T : Zone
+        {
+            if (designator == null) return Prepared.Skip("matching-zone-designator-unavailable");
+            var cells = area.Where(cell => cell.InBounds(map)).ToArray();
+            if (cells.Any(cell => map.zoneManager.ZoneAt(cell) != null))
+                return Prepared.Skip("matching-zone-overlaps-another-zone");
+            var expected = cells.Where(cell => designator.CanDesignateCell(cell).Accepted).ToHashSet();
+            if (expected.Count == 0) return Prepared.Skip("no-matching-zone-cells");
+            var original = map.zoneManager.AllZones.ToHashSet();
+            IEnumerable<Zone> Added() => map.zoneManager.AllZones.Where(zone => !original.Contains(zone));
+            colonyCleanup.Add((() => Added().Any(), () =>
+            {
+                foreach (var zone in Added().ToArray()) zone.Delete();
+            }));
+            var open = Command(building.GetType(), method);
+            var remove = Command(typeof(Zone), nameof(Zone.Delete));
+            T created = null;
+            return new Prepared(new Queue<Step>(new[]
+            {
+                new Step(players[1], building, open, () =>
+                    building.GetGizmos().OfType<Command_Action>()
+                        .SingleOrDefault(button => !button.Disabled && button.action?.Method == open)?.action, () =>
+                    {
+                        created = Added().SingleOrDefault() as T;
+                        return (created != null && expected.SetEquals(created.Cells)).ToString();
+                    }, "True"),
+                SessionEdit(0, remove, () => created, () => original.SetEquals(map.zoneManager.AllZones).ToString(), "True"),
+            }), building.thingIDNumber);
+        }
+
+        private Prepared GearDrop()
+        {
+            if (ActionColonist is not { } pawn || ActionFixture("drop") is not { } item ||
+                pawn.inventory?.innerContainer.Contains(item) != true)
+                return Prepared.Skip("no-gear-drop-fixture");
+            var tab = new ITab_Pawn_Gear();
+            var drop = Command(typeof(ITab_Pawn_Gear), "InterfaceDrop");
+            return new Prepared(new Queue<Step>(new[]
+            {
+                new Step(players[1], null, drop, () => () =>
+                    UsingSelection(pawn, () => drop.Invoke(tab, new object[] { item })),
+                    () => (item.Spawned && item.Map == map && item.Position.InHorDistOf(pawn.Position, 1.5f) &&
+                        !pawn.inventory.innerContainer.Contains(item)).ToString(), "True",
+                    TargetMatches: target => target is ITab_Pawn_Gear),
+            }), item.thingIDNumber);
+        }
+
+        private Prepared GearIngest()
+        {
+            if (ActionColonist is not { } pawn || ActionFixture("meal") is not { } meal ||
+                pawn.inventory?.innerContainer.Contains(meal) != true || !FoodUtility.WillIngestFromInventoryNow(pawn, meal))
+                return Prepared.Skip("no-edible-inventory-fixture");
+            var ingest = Command(typeof(FoodUtility), nameof(FoodUtility.IngestFromInventoryNow));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                new Step(players[0], null, ingest, () => () =>
+                    UsingSelection(pawn, () => ingest.Invoke(null, new object[] { pawn, meal })),
+                    () => (pawn.CurJob is { } job && job.def == JobDefOf.Ingest && job.targetA.Thing == meal && job.count > 0).ToString(),
+                    "True"),
+            }), pawn.thingIDNumber);
+        }
+
+        private Prepared ForcedApparelReset()
+        {
+            if (ActionColonist is not { } pawn || ActionFixture("forced-apparel") is not Apparel apparel ||
+                pawn.outfits?.forcedHandler is not { } forced || !forced.IsForced(apparel))
+                return Prepared.Skip("no-forced-apparel-fixture");
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(1, forced, Command(typeof(OutfitForcedHandler), nameof(OutfitForcedHandler.Reset)),
+                    () => Array.Empty<object>(), () => (!forced.IsForced(apparel) && pawn.apparel.WornApparel.Contains(apparel)).ToString(), "True"),
+            }), pawn.thingIDNumber);
+        }
+
+        private static void UsingSelection(Pawn pawn, Action action)
+        {
+            var selector = Find.Selector;
+            var previous = selector.SelectedObjects.ToArray();
+            selector.ClearSelection();
+            try
+            {
+                selector.Select(pawn, false, false);
+                action();
+            }
+            finally
+            {
+                selector.ClearSelection();
+                foreach (object selected in previous)
+                    selector.Select(selected, false, false);
+            }
+        }
+    }
+}

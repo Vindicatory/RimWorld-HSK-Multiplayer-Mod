@@ -146,7 +146,7 @@ internal static partial class HskCommandScenarios
                 .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
                     HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases())
                 .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases()).Concat(ColonyManagementCases())
-                .Concat(ColonySettingCases()).Concat(IndexedAndDlcSettingCases())
+                .Concat(ColonySettingCases()).Concat(IndexedAndDlcSettingCases()).Concat(MapActionCases())
                 .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 
         public static IEnumerable<string> Names(bool full) => full
@@ -410,12 +410,13 @@ internal static partial class HskCommandScenarios
                 .Where(leakedSessions.Contains).Select(session => session.GetType().Name).ToArray();
             var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
             if (pending.Length == 0 && seed?.PlantCells.Count is not > 0 && !HasColonyCleanup() &&
-                !SpawnedSettingGuests().Any() && !ActiveDlcSettingFixtures().Any())
+                !SpawnedSettingGuests().Any() && !ActiveDlcSettingFixtures().Any() && !HasStabilizationFixture() &&
+                !ActiveMapActionFixtures().Any())
                 return new Prepared(new Queue<Step>(), -1);
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
                 () => (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains) ||
                     seed?.PlantCells.Count is > 0 || HasColonyCleanup() || SpawnedSettingGuests().Any() ||
-                    ActiveDlcSettingFixtures().Any()).ToString(), "False")
+                    ActiveDlcSettingFixtures().Any() || HasStabilizationFixture() || ActiveMapActionFixtures().Any()).ToString(), "False")
                 with { Details = () => $"retired={string.Join(",", pending)}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
         }
@@ -423,12 +424,25 @@ internal static partial class HskCommandScenarios
         internal void CloseLeakedSessions()
         {
             OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>()?.PlantCells.Clear();
+            if (fixtures.CeStabilizeInjury is { } injury)
+            {
+                HskFullGameplay.StopFixtureJob(OrderFixture("ce-orders-worker") as Pawn);
+                HskFullGameplay.StopFixtureJob(injury.pawn);
+                if (HasStabilizationFixture())
+                    injury.pawn.health.RemoveHediff(injury);
+                fixtures.CeStabilizeInjury = null;
+            }
             foreach (var cleanup in colonyCleanup)
                 if (cleanup.Pending())
                     cleanup.Restore();
             foreach (var pawn in SpawnedSettingGuests().ToArray())
                 pawn.Destroy(DestroyMode.Vanish);
             foreach (var thing in ActiveDlcSettingFixtures().OrderByDescending(thing => thing.thingIDNumber).ToArray())
+                if (!thing.Destroyed) thing.Destroy(DestroyMode.Vanish);
+            var actions = ActiveMapActionFixtures().OrderByDescending(thing => thing.thingIDNumber).ToArray();
+            foreach (var pawn in actions.OfType<Pawn>())
+                HskFullGameplay.StopFixtureJob(pawn);
+            foreach (var thing in actions)
                 if (!thing.Destroyed) thing.Destroy(DestroyMode.Vanish);
             foreach (var manager in SessionManagers())
                 foreach (var session in manager.AllSessions.Where(leakedSessions.Contains).ToArray())
@@ -439,6 +453,9 @@ internal static partial class HskCommandScenarios
                         default: manager.RemoveSession(session); break;
                     }
         }
+
+        private bool HasStabilizationFixture() => fixtures.CeStabilizeInjury is { } injury &&
+            injury.pawn.health.hediffSet.hediffs.Contains(injury);
 
         private Prepared PrepareHaul()
         {

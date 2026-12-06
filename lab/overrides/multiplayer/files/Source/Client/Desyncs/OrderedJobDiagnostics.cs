@@ -56,6 +56,28 @@ internal static class OrderedJobDiagnostics
             Add($"sync={TickPatch.Timer} pawnFaction={pawn.Faction?.loadID ?? -1} buildingFaction={building.Faction?.loadID ?? -1} godMode={DebugSettings.godMode} spawned={building.Spawned}");
     }
 
+    [HarmonyPatch(typeof(Pawn_PathFollower), nameof(Pawn_PathFollower.PatherTick))]
+    private static class PathSample
+    {
+        static void Prefix(Pawn_PathFollower __instance, Pawn ___pawn)
+        {
+            if (!HskFullQuicktest.Active || !__instance.Moving || !___pawn.IsColonist ||
+                (__instance.nextCellCostLeft > 1f && TickPatch.Timer % 10 != 0) ||
+                Multiplayer.game?.sync is not { ShouldCollect: true } sync)
+                return;
+            if (owner != sync)
+            {
+                pending.Clear();
+                orderedPawn = null;
+                owner = sync;
+            }
+            if (pending.Count >= MaxLines)
+                return;
+
+            Add(FormattableString.Invariant($"path sync={TickPatch.Timer} mapTick={Find.TickManager.TicksGame} pawn={___pawn.thingIDNumber} position={___pawn.Position} next={__instance.nextCell} cost={__instance.nextCellCostLeft:R}/{__instance.nextCellCostTotal:R} nodes={__instance.curPath?.NodesLeftCount ?? -1} collision={__instance.WillCollideNextCell} destination={DescribeTarget(__instance.Destination)} job={DescribeJob(___pawn.CurJob)}"));
+        }
+    }
+
     private static JobCondition Evaluate(Func<JobCondition> condition, JobDriver driver)
     {
         var result = condition();

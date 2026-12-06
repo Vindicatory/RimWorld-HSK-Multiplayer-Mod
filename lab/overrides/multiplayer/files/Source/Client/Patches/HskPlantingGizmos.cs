@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.API;
 using RimWorld;
@@ -45,5 +46,6 @@ internal static class HskPlantingGizmos
     }
 
     [SyncMethod]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static void ClearPlantingCells(CompPlantable plantable) => plantable?.PlantCells.Clear();
 }

@@ -79,12 +79,14 @@ internal static partial class HskCommandScenarios
                 () => () => field.DoSync(pawn, values.ToList()), Read, string.Join(",", values.Select(def => def.defName)),
                 FieldHandler: field);
 
-            int priority = pawn.workSettings.GetPriority(WorkTypeDefOf.Hauling);
+            // Work Tab exposes its own hourly values through GetPriority.
+            int NativePriority() => pawn.workSettings.priorities[WorkTypeDefOf.Hauling];
+            int priority = NativePriority();
             int changed = priority == 2 ? 3 : 2;
             var work = Command(typeof(Pawn_WorkSettings), nameof(Pawn_WorkSettings.SetPriority));
             Step Work(int actor, int value) => InvokeStep(actor, pawn.workSettings, work,
                 () => new object[] { WorkTypeDefOf.Hauling, value },
-                () => pawn.workSettings.GetPriority(WorkTypeDefOf.Hauling).ToString(), value.ToString());
+                () => NativePriority().ToString(), value.ToString());
 
             return new Prepared(new Queue<Step>(new[]
             {

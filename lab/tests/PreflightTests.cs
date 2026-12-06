@@ -24,6 +24,21 @@ namespace HskLab.Tests
             private PrivateLoadConstructor(SaveMap map) { }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void SynchronizedCallback(int value) { }
+
+        private static void InlineableCallback(int value) { }
+
+        [Test]
+        public void VerifiesTheNoInliningFlagForSynchronizedCallbacks()
+        {
+            string assembly = typeof(PreflightTests).Assembly.Location;
+            string type = typeof(PreflightTests).FullName!;
+            const System.Reflection.MethodImplAttributes noInlining = System.Reflection.MethodImplAttributes.NoInlining;
+            Assert.That(AssemblyAudit.HasMethodWithImplFlags(assembly, type, nameof(SynchronizedCallback), "Void", noInlining, "Int32"), Is.True);
+            Assert.That(AssemblyAudit.HasMethodWithImplFlags(assembly, type, nameof(InlineableCallback), "Void", noInlining, "Int32"), Is.False);
+        }
+
         [Test]
         public void RejectsSessionsThatCannotBeReconstructedFromASavedMap()
         {

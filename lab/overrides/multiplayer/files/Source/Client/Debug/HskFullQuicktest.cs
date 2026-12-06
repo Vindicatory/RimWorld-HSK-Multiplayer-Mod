@@ -64,6 +64,8 @@ internal static partial class HskFullQuicktest
     internal static void Update()
     {
         if (token == null) return;
+        if (!finished && Log.ReachedMaxMessagesLimit)
+            Log.ResetMessageCount();
         if (finished || phase == 1 && phaseDone && !recovering)
         {
             UpdateClosePrompt();

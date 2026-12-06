@@ -1,0 +1,28 @@
+diff --git a/Source/Client/Persistent/RitualPatches.cs b/Source/Client/Persistent/RitualPatches.cs
+index bfec4d1..79f1fee 100644
+--- a/Source/Client/Persistent/RitualPatches.cs
++++ b/Source/Client/Persistent/RitualPatches.cs
+@@ -169,7 +169,8 @@ namespace Multiplayer.Client.Persistent
+ 
+             foreach (var effect in ability.EffectComps.OfType<CompAbilityEffect_StartRitual>())
+             {
+-                var confirmation = AccessTools.Method(effect.GetType(), nameof(CompAbilityEffect_StartRitual.ConfirmationDialog));
++                var confirmation = HskReplayCompatibility.RitualConfirmation(
++                    effect.GetType(), typeof(LocalTargetInfo));
+                 if (confirmation.DeclaringType != typeof(CompAbilityEffect_StartRitual))
+                     continue;
+                 if (effect.Ritual?.targetFilter is not { } filter)
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index a82affb..57029b9 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -88,7 +88,8 @@ namespace Multiplayer.Client
+ 
+                 var unassignSerializer = Serializer.New(
+                     (Pawn pawn, object target, object[] _) => (pawnId: pawn.thingIDNumber, target: (CompAssignableToPawn)target),
+-                    tuple => tuple.target.assignedPawns.FirstOrDefault(p => p.thingIDNumber == tuple.pawnId));
++                    tuple => HskReplayCompatibility.ResolveAssignment(
++                        tuple.target.AssignedPawnsForReading, tuple.pawnId, pawn => pawn.thingIDNumber));
+ 
+                 foreach (var method in assignMethods) {
+                     Sync.RegisterSyncMethod(method).CancelIfAnyArgNull();

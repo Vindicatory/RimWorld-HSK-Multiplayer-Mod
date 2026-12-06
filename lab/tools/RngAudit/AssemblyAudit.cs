@@ -326,7 +326,11 @@ public static partial class AssemblyAudit
         }
     }
 
-    internal static bool HasMethod(string path, string typeName, string name, string returnType, params string[] parameters)
+    internal static bool HasMethod(string path, string typeName, string name, string returnType, params string[] parameters) =>
+        HasMethodWithImplFlags(path, typeName, name, returnType, 0, parameters);
+
+    public static bool HasMethodWithImplFlags(string path, string typeName, string name, string returnType,
+        MethodImplAttributes required, params string[] parameters)
     {
         using var stream = File.OpenRead(path);
         using var pe = new PEReader(stream);
@@ -340,7 +344,7 @@ public static partial class AssemblyAudit
             foreach (var methodHandle in metadata.GetTypeDefinition(handle).GetMethods())
             {
                 var method = metadata.GetMethodDefinition(methodHandle);
-                if (metadata.GetString(method.Name) != name)
+                if (metadata.GetString(method.Name) != name || (method.ImplAttributes & required) != required)
                     continue;
                 var signature = method.DecodeSignature(SignatureNames.Unscoped, null);
                 if (signature.ReturnType == returnType && signature.ParameterTypes.SequenceEqual(parameters))

@@ -323,6 +323,10 @@ internal static class HskDesyncSmoke
         return outcome;
     }
 
-    private static void Write(Run run, string name, string status, string evidence) =>
+    private static void Write(Run run, string name, string status, string evidence)
+    {
+        if (HskFullQuicktest.Active && Log.ReachedMaxMessagesLimit)
+            Log.ResetMessageCount();
         Log.Message(FormattableString.Invariant($"HSK_SMOKE {run.Start}/{run.Map.uniqueID} {name} {status} {evidence}"));
+    }
 }

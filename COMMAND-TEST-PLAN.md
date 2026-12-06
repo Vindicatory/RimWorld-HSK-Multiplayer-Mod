@@ -93,11 +93,11 @@ The full suite also includes 15 new scenarios for 45 registrations that lacked a
 | Areas, stockpiles and designations | 10 | Create, rename, invert, assign and delete an area, set or copy storage settings, delete the stockpile, and add and remove a haul designation. |
 | Beds, bills, research, heating and gathering | 13 | Toggle medical use, assign a bed, paste and reorder bills, change bill storage, start and stop research, set and reset temperature, and toggle a gathering spot. |
 
-All 45 await paired verification. Another 63 of the 372 registrations without a paired pass in that run have synchronized settings scenarios.
+Run `25807-30466-3176` verified 35 of these 45 registrations through matching peer assertions before and after rejoin. The remaining ten are tracked in [PROGRESS.md](PROGRESS.md).
 
 ### Synchronized settings
 
-All 63 pending base-game and DLC fields have separate full-suite scenarios. Each scenario submits an edit through the native Multiplayer field watcher, verifies local rollback before replay, checks the exact target and value on each peer, and restores the starting value from the other peer. The initial and rejoin phases both exercise these cases.
+All 63 base-game and DLC settings in this batch have separate full-suite scenarios. Each scenario submits an edit through the native Multiplayer field watcher, verifies local rollback before replay, checks the exact target and value on each peer, and restores the starting value from the other peer. The initial and rejoin phases both exercise these cases.
 
 | Group | Fields | Checks |
 | --- | ---: | --- |
@@ -110,7 +110,20 @@ All 63 pending base-game and DLC fields have separate full-suite scenarios. Each
 | Biotech | 8 | Hemogen and gene-bank settings, mechanitor recharge thresholds, auto-repair, and carrier fill levels. |
 | Anomaly | 6 | Study, containment mode, bioferrite extraction, and activity and suppression settings. |
 
-The indexed cases check a second row for unintended changes. The DLC fixture buildings and pawns are retired before live tests. Paired verification is pending for all 63 settings. The 45 colony-management registrations and 63 settings account for 108 of the 372 previously unverified registrations. The other 264 fall outside these batches.
+The indexed cases check a second row for unintended changes. The DLC fixture buildings and pawns are retired before live tests. All 63 settings passed on both peers before and after rejoin in run `25807-30466-3176`. The latest overall comparison is in [PROGRESS.md](PROGRESS.md).
+
+### Map actions
+
+The next batch adds 16 full-suite scenarios for 22 registrations without a paired pass in run `25807-30466-3176`. Each scenario uses dedicated fixtures and checks the synchronized action and resulting state on both peers.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Building ownership | 8 | Assign and unassign a meditation spot, throne, deathrest casket and grave. Assert both the owner list and pawn ownership. |
+| Animals | 9 | Change the master and training request, toggle both follow columns, add and remove a slaughter mark and sterilization bill, and show and hide a species in the pen display. |
+| Matching zones | 2 | Create a stockpile from the trade beacon and a growing zone from the sun lamp. Compare the exact cells and delete the temporary zones. |
+| Gear | 3 | Drop one inventory item, order ingestion of the selected meal, and clear an apparel force flag while the pawn keeps wearing the item. |
+
+All 22 await paired verification. Another 257 of 279 registrations in the latest pending inventory are outside this batch.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

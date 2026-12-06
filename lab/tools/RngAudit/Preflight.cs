@@ -112,8 +112,14 @@ public static partial class ProfileAudit
             if (active.Overlaps(new[] { "ludeon.rimworld.ideology", "ludeon.rimworld.biotech", "ludeon.rimworld.anomaly" }) &&
                 (!AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable", "<CompGetGizmosExtra>b__8_0", "Void") ||
                  !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable", "<BeginTargeting>b__9_0", "Void", "Verse.LocalTargetInfo") ||
-                 !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable+<>c__DisplayClass9_0", "<BeginTargeting>b__3", "Void")))
+                 !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompPlantable+<>c__DisplayClass9_0", "<BeginTargeting>b__3", "Void") ||
+                 !AssemblyAudit.HasMethodWithImplFlags(mp, "Multiplayer.Client.Patches.HskPlantingGizmos", "ClearPlantingCells",
+                     "Void", System.Reflection.MethodImplAttributes.NoInlining, "RimWorld.CompPlantable")))
                 Error("Planting command binding", "The runtime planting, confirmation, and cancellation callbacks must match the synchronized patches.");
+            if (active.Contains("ludeon.rimworld.ideology") &&
+                !AssemblyAudit.HasMethod(gameAssembly, "RimWorld.CompAbilityEffect_StartRitual", "ConfirmationDialog", "Verse.Window",
+                    "Verse.LocalTargetInfo", "System.Action"))
+                Error("Ritual command binding", "The ritual confirmation callback must accept a target and a confirmation action.");
         }
         if (active.Contains("ceteam.combatextended") && active.Contains("rwmt.multiplayer"))
         {
