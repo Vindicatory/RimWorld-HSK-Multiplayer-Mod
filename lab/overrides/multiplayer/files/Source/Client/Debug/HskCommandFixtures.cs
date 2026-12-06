@@ -258,6 +258,10 @@ internal static partial class HskCommandFixtures
             PrepareDeviceActionFixtures(gameplay, map, footprint, created);
             stage = "facility action fixtures";
             PrepareFacilityActionFixtures(gameplay, map, footprint, created, zone => facilityGrowingZone = zone);
+            stage = "pawn order fixtures";
+            PreparePawnOrderFixtures(gameplay, map, footprint, created);
+            stage = "colony control fixtures";
+            PrepareColonyControlFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");

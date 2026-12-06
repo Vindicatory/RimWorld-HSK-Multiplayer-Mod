@@ -123,7 +123,7 @@ The next batch adds 16 full-suite scenarios for 22 registrations without a paire
 | Matching zones | 2 | Create a stockpile from the trade beacon and a growing zone from the sun lamp. Compare the exact cells and delete the temporary zones. |
 | Gear | 3 | Drop one inventory item, order ingestion of the selected meal, and clear an apparel force flag while the pawn keeps wearing the item. |
 
-All 22 await paired verification.
+Fourteen registrations are verified in retained paired reports. Eight await a paired pass.
 
 ### Cargo and caravan actions
 
@@ -136,7 +136,7 @@ This batch adds 12 scenarios and extends the existing portal scenario. It addres
 | Caravan actions | 5 | Order a route, pause and resume, equip and stow an item, and merge two selected caravans. Check the destination, gear ownership and surviving caravan ID. |
 | Quest and construction | 2 | Accept a fixture quest and cancel a reinstall blueprint while retaining the original building. |
 
-All 17 await paired verification.
+All 17 passed in the retained paired reports.
 
 ### DLC device actions
 
@@ -151,7 +151,7 @@ Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30
 | Pawn care | 4 | Toggle automatic waking, wake a deathresting pawn, create a surgery bill, and allow guest use of the neural supercharger. |
 | Anomaly harvesting | 2 | Toggle unloading and eject bioferrite while preserving the fractional balance. |
 
-All 20 await paired verification.
+Seventeen registrations are verified in retained paired reports. Three await a paired pass.
 
 ### Facility actions
 
@@ -164,7 +164,34 @@ Thirteen scenarios exercise 15 registrations without a paired pass in run `25807
 | Storage groups | 4 | Link two selected shelves and unlink one to dissolve the group. Create a separate group through the naming dialog and rename it in place. |
 | Workshop and Anomaly | 2 | Cancel an unfinished item and verify the quantity and identity of recovered cloth. Create a corpse stockpile and verify its cells and filter. |
 
-All 15 await paired verification. Across the four batches, 74 of the 279 pending registrations have new scenarios and 205 fall outside these batches.
+Twelve registrations are verified in retained paired reports. Three await a paired pass.
+
+### Pawn orders, treatment and containment
+
+Twenty-four scenarios exercise 27 registrations without a paired pass in run `25807-30466-3176`. Menu cases clear prior fixture orders, select the acting pawn, and replay the enabled callback with the selected map cell. They check the ordered job and its targets before the map resumes. Confirmation cases click the native dialog action and verify the resulting order, bill or selected patient on both peers.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Pawn orders | 14 | Issue movement, arrest, rescue, capture, medical rest and apparel reload orders. Check drafted carrying to beds, cryptosleep caskets and a holding platform, plus dropping a carried pawn. |
+| Prisoner interactions | 2 | Change and restore the primary interaction and a secondary interaction independently. |
+| Biotech | 8 | Order and cancel three treatments. Verify both gene extractor entry paths, including the confirmation callback for a donor with a replicating xenogerm. |
+| Anomaly | 3 | Cancel a capture request and a transfer, and toggle study on a fixture sample. Temporary fixtures use their own study properties so these paths can run before monolith activation. |
+
+All 27 await paired verification.
+
+### Colony utility and equipment controls
+
+Nineteen scenarios exercise 20 remaining registrations. Grouped controls use a third fixture to verify that the operation only changes the selected equipment. Plant cases restore any new designations from the test. Combat equipment cases check queued state or ejected contents on the paused map.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Utilities | 4 | Reconnect a device between separate power nets, reset an atmospheric heater, and change the selected buildings' fuel targets and scan mineral. |
+| Lighting | 3 | Set and restore a light color, paste one color across the selection, and toggle darklight between normal and dark in a group. |
+| Growing and work | 4 | Choose a crop, mark plants blocking a turbine, cut blighted crops while leaving healthy ones alone, and clear prioritized work. |
+| Pawn care and mechs | 4 | Change one infant feeder preference, toggle pod nutrition loading, interrupt the active biosculpter cycle, and verify carrier spawns against resource use and cooldown. |
+| Stock combat controls | 5 | Start a fuse, set and clear a stock turret target, toggle hold fire, and eject a loaded stock mortar shell. The stock turret and mortar cases require native building definitions in the active profile. |
+
+All 20 await paired verification. Across the six batches, 61 of the 212 registrations still pending in the retained reports have scenarios and 151 fall outside these batches.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

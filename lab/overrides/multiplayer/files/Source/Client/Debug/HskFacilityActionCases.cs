@@ -47,9 +47,9 @@ internal static partial class HskCommandScenarios
             ? DeviceToggle(trap, trap, "<GetGizmos>b__23_1", trap.GetGizmos, () => trap.autoRearm)
             : Prepared.Skip("no-player-trap");
 
-        private Prepared FirefoamRebuild() => Facility("popper") is Building_FirefoamPopper { Spawned: true } popper
+        private Prepared FirefoamRebuild() => Facility("popper") is Building_FirefoamPopper { Spawned: true, CanSetAutoRebuild: true } popper
             ? DeviceToggle(popper, popper, "<GetGizmos>b__6_1", popper.GetGizmos, () => popper.autoRebuild)
-            : Prepared.Skip("no-player-firefoam-popper");
+            : Prepared.Skip("no-firefoam-popper-with-rebuild-control");
 
         private Prepared PowerFlick()
         {

@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace Multiplayer.Client;
+
+internal static partial class HskCommandFixtures
+{
+    private static void PreparePawnOrderFixtures(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint,
+        List<Thing> created)
+    {
+        var visitor = Find.FactionManager.AllFactionsVisible.Where(faction =>
+            !faction.IsPlayer && !faction.HostileTo(Faction.OfPlayer) && !faction.defeated && faction.def.humanlikeFaction)
+            .OrderBy(faction => faction.loadID).FirstOrDefault();
+        var worker = AddPawn("worker");
+        AddPawn("soldier", drafted: true);
+        if (visitor != null)
+        {
+            AddPawn("visitor", visitor);
+            AddPawn("detainee", visitor, downed: true);
+            if (ModsConfig.IdeologyActive && AddPawn("slave", visitor, downed: true) is { } slave)
+                slave.guest.SetGuestStatus(Faction.OfPlayer, GuestStatus.Slave);
+            StartCarrying(AddPawn("prison-carrier", drafted: true), AddPawn("carried-detainee", visitor, downed: true));
+        }
+        AddPawn("patient", downed: true);
+        StartCarrying(AddPawn("carrier", drafted: true), AddPawn("passenger", downed: true));
+        if (DefDatabase<HediffDef>.GetNamedSilentFail("Bruise") is { } bruiseDef && AddPawn("resting") is { } resting)
+        {
+            var bruise = HediffMaker.MakeHediff(bruiseDef, resting, resting.RaceProps.body.corePart);
+            bruise.Severity = 12f;
+            resting.health.AddHediff(bruise);
+        }
+
+        AddBed("hospital", BedOwnerType.Colonist, medical: true);
+        AddBed("prison-bed", BedOwnerType.Prisoner);
+        if (ModsConfig.IdeologyActive)
+            AddBed("slave-bed", BedOwnerType.Slave);
+        AddBuilding("casket", "CryptosleepCasket");
+        if (worker != null && DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SmokepopBelt") is { } beltDef &&
+            beltDef.GetCompProperties<CompProperties_ApparelReloadable>()?.ammoDef is { } ammoDef &&
+            AddThing("belt-ammo", ammoDef.defName, count: 30) != null)
+        {
+            var belt = (Apparel)ThingMaker.MakeThing(beltDef, GenStuff.DefaultStuffFor(beltDef));
+            Keep("belt", belt);
+            belt.GetComp<CompApparelReloadable>().remainingCharges = 0;
+            worker.apparel.Wear(belt, dropReplacedApparel: false);
+        }
+
+        if (ModsConfig.AnomalyActive && DefDatabase<PawnKindDef>.GetNamedSilentFail("Sightstealer") is { } kind)
+        {
+            bool hasPlatform = Find.Anomaly.hasBuiltHoldingPlatform;
+            try
+            {
+                AddBuilding("platform", "HoldingPlatform");
+                var otherPlatform = AddBuilding("other-platform", "HoldingPlatform");
+                if (AddEntity("entity", kind)?.TryGetComp<CompHoldingPlatformTarget>() is { } pending)
+                    pending.targetHolder = otherPlatform;
+                StartCarrying(AddPawn("entity-carrier", drafted: true), AddEntity("carried-entity", kind));
+                if (AddBuilding("occupied-platform", "HoldingPlatform") is Building_HoldingPlatform heldPlatform &&
+                    AddEntity("held-entity", kind) is { } held && held.TryGetComp<CompHoldingPlatformTarget>() is { } transfer)
+                {
+                    held.DeSpawn();
+                    heldPlatform.GetDirectlyHeldThings().TryAdd(held, canMergeWithExistingStacks: false);
+                    transfer.targetHolder = otherPlatform;
+                }
+                UnlockFixtureStudy(AddThing("study-sample", "MonolithFragment"));
+            }
+            finally
+            {
+                Find.Anomaly.hasBuiltHoldingPlatform = hasPlatform;
+            }
+        }
+
+        if (ModsConfig.BiotechActive)
+        {
+            if (ReserveCell() is { IsValid: true } surrogateCell)
+                Generate("surrogate", PawnKindDefOf.Colonist, Faction.OfPlayer, surrogateCell,
+                    pawn => pawn.genes != null, gender: Gender.Female, age: 45f);
+            AddThing("embryo", "HumanEmbryo");
+            if (AddThing("ovum", "HumanOvum") is HumanOvum ovum && game.ExtraFixtures.GetValueOrDefault("mp-dlc-mother") is Pawn mother)
+                ovum.GetComp<CompHasPawnSources>().pawnSources.Add(mother);
+            if (AddThing("xenogerm", "Xenogerm") is Xenogerm xenogerm && DefDatabase<GeneDef>.GetNamedSilentFail("Robust") is { } gene)
+            {
+                xenogerm.geneSet = new GeneSet();
+                xenogerm.geneSet.AddGene(gene);
+                xenogerm.xenotypeName = "Quicktest genotype";
+                xenogerm.iconDef = XenotypeIconDefOf.Basic;
+            }
+            AddBuilding("extractor", "GeneExtractor");
+            AddBuilding("confirm-extractor", "GeneExtractor");
+            if (AddPawn("donor") is { } donor)
+                donor.health.AddHediff(HediffDefOf.XenogermReplicating);
+        }
+
+        IntVec3 ReserveCell() => CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
+
+        Pawn AddPawn(string key, Faction faction = null, bool downed = false, bool drafted = false)
+        {
+            var cell = ReserveCell();
+            if (!cell.IsValid) return null;
+            var pawn = faction == null ? SpawnPawn(map, cell, candidate => candidate.guest != null &&
+                !candidate.WorkTypeIsDisabled(WorkTypeDefOf.Hauling), created)
+                : Generate(key, PawnKindDefOf.Colonist, faction, cell, candidate => candidate.guest != null);
+            if (faction == null) Track(key, pawn);
+            if (downed) Down(pawn);
+            if (drafted) pawn.drafter.Drafted = true;
+            return pawn;
+        }
+
+        Pawn AddEntity(string key, PawnKindDef kind)
+        {
+            var cell = ReserveCell();
+            if (!cell.IsValid) return null;
+            var entity = Generate(key, kind, Faction.OfEntities, cell);
+            UnlockFixtureStudy(entity);
+            Down(entity);
+            return entity;
+        }
+
+        static void UnlockFixtureStudy(Thing thing)
+        {
+            if (thing?.TryGetComp<CompStudiable>() is not { } study || study.Props.minMonolithLevelForStudy == 0) return;
+            // Use the native commands before the colony activates its monolith. Keep the shared def intact.
+            var clone = (CompProperties_Studiable)AccessTools.Method(typeof(object), "MemberwiseClone").Invoke(study.Props, null);
+            clone.minMonolithLevelForStudy = 0;
+            study.props = clone;
+        }
+
+        Pawn Generate(string key, PawnKindDef kind, Faction faction, IntVec3 cell, Predicate<Pawn> validator = null,
+            Gender? gender = null, float? age = null)
+        {
+            var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, faction, forceGenerateNewPawn: true,
+                canGeneratePawnRelations: false, allowFood: false, allowAddictions: false, dontGiveWeapon: true,
+                validatorPreGear: validator, developmentalStages: DevelopmentalStage.Adult,
+                fixedGender: gender, fixedBiologicalAge: age, fixedChronologicalAge: age));
+            Keep(key, pawn);
+            GenSpawn.Spawn(pawn, cell, map);
+            return pawn;
+        }
+
+        void AddBed(string key, BedOwnerType owner, bool medical = false)
+        {
+            if (AddBuilding(key, "Bed") is not Building_Bed bed) return;
+            bed.ForOwnerType = owner;
+            bed.Medical = medical;
+        }
+
+        Building AddBuilding(string key, string defName)
+        {
+            if (DefDatabase<ThingDef>.GetNamedSilentFail(defName) is not { } def || !typeof(Building).IsAssignableFrom(def.thingClass))
+                return null;
+            var site = FindBuildingSite(map, footprint, def);
+            if (!site.Building.IsValid) return null;
+            var building = SpawnBuilding(map, def, site.Building, def.CanHaveFaction ? Faction.OfPlayer : null, created);
+            Track(key, building);
+            if (building.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+            return building;
+        }
+
+        Thing AddThing(string key, string defName, int count = 1)
+        {
+            if (DefDatabase<ThingDef>.GetNamedSilentFail(defName) is not { } def) return null;
+            var cell = ReserveCell();
+            if (!cell.IsValid) return null;
+            var thing = ThingMaker.MakeThing(def);
+            thing.stackCount = Math.Min(count, def.stackLimit);
+            Keep(key, thing);
+            GenSpawn.Spawn(thing, cell, map);
+            return thing;
+        }
+
+        static void Down(Pawn pawn)
+        {
+            if (pawn.Downed) return;
+            pawn.health.forceDowned = true;
+            pawn.health.MakeDowned(null, null);
+        }
+
+        static void StartCarrying(Pawn carrier, Pawn passenger)
+        {
+            if (carrier != null && passenger != null)
+                carrier.carryTracker.TryStartCarry(passenger);
+        }
+
+        void Keep(string key, Thing thing)
+        {
+            created.Add(thing);
+            Track(key, thing);
+        }
+
+        void Track(string key, Thing thing)
+        {
+            game.ExtraFixtures.Add("mp-pawn-order-" + key, thing);
+            game.ExtraIds.Add(thing.thingIDNumber);
+        }
+    }
+}

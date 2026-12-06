@@ -147,7 +147,8 @@ internal static partial class HskCommandScenarios
                     HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases())
                 .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases()).Concat(ColonyManagementCases())
                 .Concat(ColonySettingCases()).Concat(IndexedAndDlcSettingCases()).Concat(MapActionCases()).Concat(CargoActionCases())
-                .Concat(DeviceActionCases()).Concat(FacilityActionCases())
+                .Concat(DeviceActionCases()).Concat(FacilityActionCases()).Concat(PawnOrderCases()).Concat(PawnTreatmentCases())
+                .Concat(ColonyControlCases())
                 .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 
         public static IEnumerable<string> Names(bool full) => full
@@ -413,14 +414,15 @@ internal static partial class HskCommandScenarios
             if (pending.Length == 0 && seed?.PlantCells.Count is not > 0 && !HasColonyCleanup() &&
                 !SpawnedSettingGuests().Any() && !ActiveDlcSettingFixtures().Any() && !HasStabilizationFixture() &&
                 !ActiveMapActionFixtures().Any() && !ActiveCargoFixtures().Any() && !ActiveDeviceFixtures().Any() &&
-                !ActiveFacilityActionFixtures().Any() && FacilityGrowingZone == null)
+                !ActiveFacilityActionFixtures().Any() && FacilityGrowingZone == null && !ActivePawnOrderFixtures().Any() &&
+                !ActiveColonyControlFixtures().Any())
                 return new Prepared(new Queue<Step>(), -1);
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
                 () => (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains) ||
                     seed?.PlantCells.Count is > 0 || HasColonyCleanup() || SpawnedSettingGuests().Any() ||
                     ActiveDlcSettingFixtures().Any() || HasStabilizationFixture() || ActiveMapActionFixtures().Any() ||
                     ActiveCargoFixtures().Any() || ActiveDeviceFixtures().Any() || ActiveFacilityActionFixtures().Any() ||
-                    FacilityGrowingZone != null).ToString(), "False")
+                    FacilityGrowingZone != null || ActivePawnOrderFixtures().Any() || ActiveColonyControlFixtures().Any()).ToString(), "False")
                 with { Details = () => $"retired={string.Join(",", pending)}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
         }
@@ -443,7 +445,8 @@ internal static partial class HskCommandScenarios
                 pawn.Destroy(DestroyMode.Vanish);
             foreach (var thing in ActiveDlcSettingFixtures().OrderByDescending(thing => thing.thingIDNumber).ToArray())
                 if (!thing.Destroyed) thing.Destroy(DestroyMode.Vanish);
-            var actions = ActiveMapActionFixtures().Concat(ActiveCargoFixtures()).Concat(ActiveDeviceFixtures()).Concat(ActiveFacilityActionFixtures())
+            var actions = ActiveMapActionFixtures().Concat(ActiveCargoFixtures()).Concat(ActiveDeviceFixtures())
+                .Concat(ActiveFacilityActionFixtures()).Concat(ActivePawnOrderFixtures()).Concat(ActiveColonyControlFixtures())
                 .OrderByDescending(thing => thing.thingIDNumber).ToArray();
             foreach (var pawn in actions.OfType<Pawn>().Where(pawn => pawn.Spawned))
                 HskFullGameplay.StopFixtureJob(pawn);

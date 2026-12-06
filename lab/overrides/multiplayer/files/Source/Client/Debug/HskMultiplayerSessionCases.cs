@@ -60,6 +60,7 @@ internal static partial class HskCommandScenarios
         RetireCeAutoloader,
         CloseLeakedSessions,
         CreateActionCaravan, CreateActionCaravanPair, CreateGearCaravan, RemoveActionCaravans,
+        ClearPawnOrderJobs,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -123,6 +124,10 @@ internal static partial class HskCommandScenarios
                 break;
             case SessionFixtureAction.CloseLeakedSessions:
                 current.CloseLeakedSessions();
+                break;
+            case SessionFixtureAction.ClearPawnOrderJobs:
+                foreach (var worker in current.PawnOrderWorkers())
+                    HskFullGameplay.StopFixtureJob(worker);
                 break;
             default:
                 SetWorldFixture(fixtures, map, action);

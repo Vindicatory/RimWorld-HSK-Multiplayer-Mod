@@ -47,7 +47,8 @@ internal static partial class HskCommandFixtures
         var fuelDef = DefDatabase<ThingDef>.AllDefsListForReading
             .Where(def => def.BuildableByPlayer && typeof(Building).IsAssignableFrom(def.thingClass) &&
                 def.GetCompProperties<CompProperties_Refuelable>() is { showAllowAutoRefuelToggle: true, fuelIsMortarBarrel: false })
-            .OrderBy(def => def.defName == "Campfire" ? 0 : 1).ThenBy(def => def.defName, System.StringComparer.Ordinal).FirstOrDefault();
+            .OrderBy(def => def.GetCompProperties<CompProperties_Refuelable>().compClass == typeof(CompRefuelable) ? 0 : 1)
+            .ThenBy(def => def.defName == "Campfire" ? 0 : 1).ThenBy(def => def.defName, System.StringComparer.Ordinal).FirstOrDefault();
         if (fuelDef != null)
             AddBuilding("fuel", fuelDef.defName);
 
