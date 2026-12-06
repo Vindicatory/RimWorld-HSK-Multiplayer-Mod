@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using Verse;
+
+namespace Multiplayer.Client;
+
+internal static partial class HskCommandFixtures
+{
+    private static void PrepareDeviceActionFixtures(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint,
+        List<Thing> created)
+    {
+        if (ModsConfig.BiotechActive)
+        {
+            var assembler = AddBuilding<Building_GeneAssembler>("assembler", "GeneAssembler");
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("Genepack") is { } packDef &&
+                DefDatabase<GeneDef>.GetNamedSilentFail("Robust") is { } gene)
+            {
+                var nearAssembler = assembler == null ? null : CandidateCells(map)
+                    .Where(cell => cell.InHorDistOf(assembler.Position, 5f));
+                var bankBuilding = AddBuilding<Building>("gene-bank", "GeneBank", nearAssembler);
+                if (bankBuilding == null && nearAssembler != null)
+                    bankBuilding = AddBuilding<Building>("gene-bank", "GeneBank");
+                if (bankBuilding?.GetComp<CompGenepackContainer>() is { } bank)
+                {
+                    var packed = (Genepack)ThingMaker.MakeThing(packDef);
+                    packed.Initialize(new List<GeneDef> { gene });
+                    TrackContained("bank-pack", bank.GetDirectlyHeldThings(), packed);
+                }
+                var cell = ReserveCell();
+                if (cell.IsValid)
+                {
+                    var loose = (Genepack)ThingMaker.MakeThing(packDef);
+                    loose.Initialize(new List<GeneDef> { gene });
+                    Keep("loose-pack", loose);
+                    GenSpawn.Spawn(loose, cell, map);
+                }
+            }
+
+            if (AddBuilding<Building_GeneExtractor>("extractor-running", "GeneExtractor") is { } running &&
+                AddColonist("extractor-occupant") is { } occupant)
+                running.TryAcceptPawn(occupant);
+            if (AddBuilding<Building_GeneExtractor>("extractor-loading", "GeneExtractor") is { } loading &&
+                AddColonist("extractor-passenger") is { } passenger && loading.CanAcceptPawn(passenger).Accepted)
+                loading.selectedPawn = passenger;
+
+            var vacantVat = AddBuilding<Building_GrowthVat>("vat-loading", "GrowthVat");
+            if (vacantVat != null && DefDatabase<ThingDef>.GetNamedSilentFail("HumanEmbryo") is { } embryoDef)
+            {
+                var cell = ReserveCell();
+                if (cell.IsValid)
+                {
+                    var embryo = ThingMaker.MakeThing(embryoDef);
+                    Keep("embryo", embryo);
+                    GenSpawn.Spawn(embryo, cell, map);
+                }
+            }
+            if (AddBuilding<Building_GrowthVat>("vat-growing", "GrowthVat") is { } occupiedVat &&
+                AddColonist("vat-child", child: true) is { } child && occupiedVat.CanAcceptPawn(child).Accepted)
+            {
+                occupiedVat.selectedPawn = child;
+                occupiedVat.TryAcceptPawn(child);
+            }
+
+            if (AddBuilding<Building_SubcoreScanner>("scanner", "SubcoreSoftscanner") is { } scanner)
+            {
+                var ingredients = scanner.def.building.subcoreScannerFixedIngredients;
+                var ingredient = ingredients?.SelectMany(item => item.filter.AllowedThingDefs)
+                    .OrderBy(def => def.defName, System.StringComparer.Ordinal).FirstOrDefault();
+                if (ingredient != null)
+                    TrackContained("scanner-ingredient", scanner.GetDirectlyHeldThings(), ThingMaker.MakeThing(ingredient));
+            }
+
+            if (AddBuilding<Building>("atomizer", "WastepackAtomizer")?.GetComp<CompAtomizer>() is { } atomizer)
+                TrackContained("wastepack", atomizer.GetDirectlyHeldThings(), ThingMaker.MakeThing(atomizer.Props.thingDef));
+
+            if (DefDatabase<GeneDef>.GetNamedSilentFail("Deathrest") is { } deathrest && AddColonist("sleeper") is { } sleeper)
+            {
+                sleeper.genes.AddGene(deathrest, xenogene: true);
+                sleeper.health.AddHediff(HediffDefOf.Deathrest);
+            }
+        }
+
+        if (ModsConfig.AnomalyActive && AddBuilding<Building_BioferriteHarvester>("harvester", "BioferriteHarvester") is { } harvester)
+            harvester.containedBioferrite = 4.5f;
+
+        IntVec3 ReserveCell() => CandidateCells(map)
+            .FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
+
+        Pawn AddColonist(string key, bool child = false)
+        {
+            var cell = ReserveCell();
+            if (!cell.IsValid) return null;
+            var request = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, forceGenerateNewPawn: true,
+                canGeneratePawnRelations: false, allowFood: false, allowAddictions: false, dontGiveWeapon: true,
+                fixedBiologicalAge: child ? 8f : null, fixedChronologicalAge: child ? 8f : null,
+                developmentalStages: child ? DevelopmentalStage.Child : DevelopmentalStage.Adult,
+                validatorPreGear: pawn => pawn.RaceProps.Humanlike && pawn.genes != null);
+            var pawn = PawnGenerator.GeneratePawn(request);
+            Keep(key, pawn);
+            GenSpawn.Spawn(pawn, cell, map);
+            return pawn;
+        }
+
+        T AddBuilding<T>(string key, string defName, IEnumerable<IntVec3> candidates = null) where T : Building
+        {
+            if (DefDatabase<ThingDef>.GetNamedSilentFail(defName) is not { } def || !typeof(T).IsAssignableFrom(def.thingClass))
+                return null;
+            var site = FindBuildingSite(map, footprint, def, candidates);
+            if (!site.Building.IsValid) return null;
+            var building = (T)SpawnBuilding(map, def, site.Building, def.CanHaveFaction ? Faction.OfPlayer : null, created);
+            game.ExtraFixtures.Add("mp-device-" + key, building);
+            game.ExtraIds.Add(building.thingIDNumber);
+            if (building.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+            return building;
+        }
+
+        void TrackContained(string key, ThingOwner holder, Thing item)
+        {
+            if (holder.TryAdd(item, canMergeWithExistingStacks: false))
+                Keep(key, item);
+            else
+                item.Destroy();
+        }
+
+        void Keep(string key, Thing thing)
+        {
+            created.Add(thing);
+            game.ExtraFixtures.Add("mp-device-" + key, thing);
+            game.ExtraIds.Add(thing.thingIDNumber);
+        }
+    }
+}

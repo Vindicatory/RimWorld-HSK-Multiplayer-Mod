@@ -253,6 +253,8 @@ internal static partial class HskCommandFixtures
             PrepareMapActionFixtures(gameplay, map, footprint, created);
             stage = "cargo action fixtures";
             PrepareCargoActionFixtures(gameplay, map, footprint, created);
+            stage = "device action fixtures";
+            PrepareDeviceActionFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");

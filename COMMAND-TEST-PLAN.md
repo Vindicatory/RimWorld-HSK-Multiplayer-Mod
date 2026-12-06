@@ -136,7 +136,22 @@ This batch adds 12 scenarios and extends the existing portal scenario. It addres
 | Caravan actions | 5 | Order a route, pause and resume, equip and stow an item, and merge two selected caravans. Check the destination, gear ownership and surviving caravan ID. |
 | Quest and construction | 2 | Accept a fixture quest and cancel a reinstall blueprint while retaining the original building. |
 
-All 17 await paired verification. Across the map and cargo batches, 39 of the 279 pending registrations have new scenarios and 240 fall outside these batches.
+All 17 await paired verification.
+
+### DLC device actions
+
+Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Gene assembly and extraction | 4 | Start and reset an assembly order with a linked genepack. Cancel pending entry and active extraction on separate extractors. |
+| Growth vats | 3 | Select an embryo, cancel loading, and end growth to return the test pawn to the map. |
+| Subcore scanner | 2 | Initialize the scanner and eject the seeded ingredient. |
+| Storage and automation | 5 | Toggle genepack loading, eject the bank contents, toggle mech auto-repair, and toggle and unload the wastepack atomizer. |
+| Pawn care | 4 | Toggle automatic waking, wake a deathresting pawn, create a surgery bill, and allow guest use of the neural supercharger. |
+| Anomaly harvesting | 2 | Toggle unloading and eject bioferrite while preserving the fractional balance. |
+
+All 20 await paired verification. Across the map, cargo and device batches, 59 of the 279 pending registrations have new scenarios and 220 fall outside these batches.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 
