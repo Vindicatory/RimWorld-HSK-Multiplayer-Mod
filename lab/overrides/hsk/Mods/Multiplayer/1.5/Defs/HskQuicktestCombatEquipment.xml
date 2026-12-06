@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef ParentName="BuildingBase" MayRequire="ceteam.combatextended">
+    <defName>HSK_QuicktestCiws</defName>
+    <label>Quicktest interception turret</label>
+    <description>A test fixture for Combat Extended target filtering and fire arcs.</description>
+    <thingClass>CombatExtended.Building_CIWS_CE</thingClass>
+    <tickerType>Normal</tickerType>
+    <drawerType>MapMeshAndRealTime</drawerType>
+    <altitudeLayer>Building</altitudeLayer>
+    <passability>PassThroughOnly</passability>
+    <graphicData>
+      <texPath>Things/Building/Misc/ToolCabinet</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+    </graphicData>
+    <statBases><MaxHitPoints>100</MaxHitPoints></statBases>
+    <building>
+      <turretGunDef>HSK_QuicktestCiwsGun</turretGunDef>
+    </building>
+    <comps>
+      <li Class="CombatExtended.CompProperties_FireArc" />
+    </comps>
+  </ThingDef>
+  <ThingDef ParentName="BaseGun" MayRequire="ceteam.combatextended">
+    <defName>HSK_QuicktestCiwsGun</defName>
+    <label>Quicktest interceptor</label>
+    <description>The gun used by the test interception turret.</description>
+    <graphicData>
+      <texPath>Things/Item/Equipment/WeaponRanged/AssaultRifle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+    </graphicData>
+    <verbs>
+      <li Class="CombatExtended.VerbPropertiesCE">
+        <verbClass>CombatExtended.Verb_ShootCE</verbClass>
+        <defaultProjectile>Bullet_145x114mm_FMJ</defaultProjectile>
+        <range>30</range>
+      </li>
+      <li Class="CombatExtended.VerbProperties_CIWSProjectile">
+        <verbClass>CombatExtended.VerbCIWSProjectile</verbClass>
+        <defaultProjectile>Bullet_145x114mm_FMJ</defaultProjectile>
+        <maximumSpeed>10000</maximumSpeed>
+        <range>45</range>
+      </li>
+    </verbs>
+    <comps>
+      <li Class="CombatExtended.CompProperties_AmmoUser">
+        <magazineSize>30</magazineSize>
+        <ammoSet>AmmoSet_145x114mm</ammoSet>
+      </li>
+      <li><compClass>CombatExtended.CompVerbDisabler</compClass></li>
+    </comps>
+  </ThingDef>
+  <ThingDef Class="CombatExtended.WeaponPlatformDef" ParentName="BaseGun" MayRequire="ceteam.combatextended">
+    <defName>HSK_QuicktestWeaponPlatform</defName>
+    <label>Quicktest weapon platform</label>
+    <description>A test fixture with one attachment slot.</description>
+    <thingClass>CombatExtended.WeaponPlatform</thingClass>
+    <graphicData>
+      <texPath>Things/Item/Equipment/WeaponRanged/AssaultRifle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+    </graphicData>
+    <verbs>
+      <li Class="CombatExtended.VerbPropertiesCE">
+        <verbClass>CombatExtended.Verb_ShootCE</verbClass>
+        <defaultProjectile>Bullet_145x114mm_FMJ</defaultProjectile>
+        <range>30</range>
+      </li>
+    </verbs>
+    <attachmentLinks>
+      <li><attachment>HSK_QuicktestAttachment</attachment></li>
+    </attachmentLinks>
+  </ThingDef>
+  <ThingDef Class="CombatExtended.AttachmentDef" MayRequire="ceteam.combatextended">
+    <defName>HSK_QuicktestAttachment</defName>
+    <label>Quicktest attachment</label>
+    <description>An attachment used to check weapon and loadout configuration.</description>
+    <category>Item</category>
+    <thingClass>ThingWithComps</thingClass>
+    <graphicData>
+      <texPath>Things/Item/Equipment/WeaponRanged/AssaultRifle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+    </graphicData>
+    <attachmentGraphicData>
+      <texPath>Things/Item/Equipment/WeaponRanged/AssaultRifle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+    </attachmentGraphicData>
+    <slotTags><li>HSKQuicktest</li></slotTags>
+    <attachmentTags><li>HSKQuicktest</li></attachmentTags>
+    <statBases><Mass>0.1</Mass><MarketValue>1</MarketValue></statBases>
+  </ThingDef>
+</Defs>

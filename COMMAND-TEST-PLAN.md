@@ -69,7 +69,18 @@ Quicktest now supplies hidden test buildings for the three legacy hygiene assign
 | Dubs Bad Hygiene | Four registrations. Toggle the kick designation, assign and clear a bed, and cycle the legacy gender setting. | Pending |
 | Snap Out | Eight registrations. Check the safety command, run both recovery job drivers, and observe reservation, toil creation, attempt, chance calculation, and message selection in the live calming job. | Pending |
 | Shared filter API | Two registrations. Edit and restore both quality and hit point ranges on a dedicated stockpile. | Pending |
-| Multiplayer | First 26 of 71 remaining registrations have scenarios. Cover 14 colony settings, six filter actions, and six caravan planning and transfer commands. Next are the remaining caravan and trade sessions. | Pending |
+| Multiplayer | All 71 registrations from the backlog have scenarios. The earlier 26 cover colony settings, filters, and caravan planning. The final 45 are listed below. | The earlier 26 passed both peers in the initial phase of run `27276-19830-2014`. The rejoin phase and final batch await verification. |
+
+| Final Multiplayer batch | Registrations | Main checks |
+| --- | ---: | --- |
+| Trade and transport | 7 | Sell an item through orbital trade, cancel or reset a deal, toggle gift mode, and accept, reset, or remove a pod load. |
+| Caravans | 6 | Start departure, reform, and create, reset, cancel or accept a split. |
+| Quest, dialogs, styling, faction relations and world registration | 8 | Choose a quest branch, handle dialog versions, apply and restore appearance and faction relations, and register world objects and pawns. |
+| DLC controls and casts | 7 | Planting cells, baby food policies, genepack queues, embryo bills, pregnancy preferences, self-cast orders and ritual ability orders. |
+| Portal and ritual sessions | 9 | Create, reset, remove or accept portal loading and exercise ordinary and psychic ritual session callbacks. |
+| World travel menus | 2 | Reconstruct the caravan and transport pod menu callbacks against a dedicated world object and verify their arguments. |
+| Combat Extended controls | 5 | Apply and clear attachment configurations, set the fire arc and interception filter, and target and clear a world artillery order. |
+| Faction creation | 1 | Create a secondary faction without a base and restore the issuing peer's faction. Requires a multifaction session. |
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

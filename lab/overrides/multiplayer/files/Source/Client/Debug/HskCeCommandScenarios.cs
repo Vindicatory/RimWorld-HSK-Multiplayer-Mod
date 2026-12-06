@@ -162,7 +162,7 @@ internal static partial class HskCommandScenarios
 
         private Prepared PrepareCiwsFilter()
         {
-            var turret = fixtures.Turret;
+            var turret = OrderFixture("mp-ce-interceptor") as Building ?? fixtures.Turret;
             if (!Ce("Building_CIWS_CE").IsInstanceOfType(turret))
                 return Prepared.Skip("turret-without-ciws");
             var ignored = (List<ThingDef>)Field(turret, "ignoredDefs");
@@ -183,7 +183,8 @@ internal static partial class HskCommandScenarios
 
         private Prepared PrepareFireArc()
         {
-            var arc = fixtures.Turret.AllComps.FirstOrDefault(Ce("CompFireArc").IsInstanceOfType);
+            var turret = OrderFixture("mp-ce-interceptor") as Building ?? fixtures.Turret;
+            var arc = turret.AllComps.FirstOrDefault(Ce("CompFireArc").IsInstanceOfType);
             if (arc == null)
                 return Prepared.Skip("fixture-turret-without-fire-arc");
             var method = Command(typeof(HskCeFireArc), "SetConfiguration");
@@ -194,7 +195,7 @@ internal static partial class HskCommandScenarios
             string Read() => State((float)Field(arc, "CurrentCenterAngle"), (float)Field(arc, "CurrentSpan"), (bool)Field(arc, "turnedOn"));
             Step Set(int actor, bool on) => InvokeStep(actor, null, method, () => new object[] { arc, angle, width, on, true },
                 Read, State(angle, width, on));
-            return new Prepared(new Queue<Step>(new[] { Set(1, !enabled), Set(0, enabled) }), fixtures.Turret.thingIDNumber);
+            return new Prepared(new Queue<Step>(new[] { Set(1, !enabled), Set(0, enabled) }), turret.thingIDNumber);
         }
 
         private Prepared PrepareLoadout()

@@ -238,6 +238,12 @@ internal static partial class HskCommandFixtures
             PrepareHospitality(gameplay, map, footprint, created);
             stage = "utility-mod fixtures";
             PrepareUtilityFixtures(gameplay, map, footprint, created);
+            stage = "trade and transport fixtures";
+            PrepareMultiplayerSessionFixtures(gameplay, map, footprint, created);
+            stage = "DLC command fixtures";
+            PrepareMultiplayerDlcFixtures(gameplay, map, footprint, created);
+            stage = "Combat Extended controls";
+            PrepareMultiplayerCombatFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");

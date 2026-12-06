@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Multiplayer.Client.Persistent;
+using RimWorld;
+using Verse;
+using Verse.AI.Group;
+
+namespace Multiplayer.Client;
+
+internal static partial class HskCommandScenarios
+{
+    private static void SetRitualFixture(HskFullGameplay fixtures, Map map, SessionFixtureAction action)
+    {
+        var sessions = map.MpComp().sessionManager;
+        switch (action)
+        {
+            case SessionFixtureAction.ClearPortal:
+                var portal = (MapPortal)fixtures.ExtraFixtures["mp-dlc-portal"];
+                portal.CancelLoad();
+                portal.Destroy(DestroyMode.Vanish);
+                break;
+            case SessionFixtureAction.OpenRitual:
+                fixtures.TestRitualAccepted = false;
+                sessions.AddSession(new RitualSession(map, new RitualData
+                {
+                    assignments = new MpRitualAssignments(),
+                    action = _ => fixtures.TestRitualAccepted = true,
+                }));
+                break;
+            case SessionFixtureAction.AssignPsychicInvoker:
+                var psychic = sessions.GetFirstOfType<PsychicRitualSession>();
+                var caster = (Pawn)fixtures.ExtraFixtures["mp-dlc-caster"];
+                var invoker = psychic.assignments.RoleAssignments.Keys.First(role => role.defName == "Invoker");
+                psychic.assignments.TryAssign(caster, invoker, out _);
+                break;
+            case SessionFixtureAction.ClearPsychicRitual:
+                if (fixtures.ExtraFixtures.GetValueOrDefault("mp-dlc-caster") is Pawn pawn && pawn.GetLord() is { } lord)
+                    map.lordManager.RemoveLord(lord);
+                break;
+        }
+    }
+
+    private sealed partial class Run
+    {
+        private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> RitualCases()
+        {
+            yield return ("mp-map-portal-loading", run => run.MapPortalLoading());
+            yield return ("mp-ritual-session", run => run.StandardRitual());
+            yield return ("mp-psychic-ritual-session", run => run.PsychicRitual());
+        }
+
+        private Prepared MapPortalLoading()
+        {
+            if (OrderFixture("mp-dlc-portal") is not MapPortal { Spawned: true } portal ||
+                OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn)
+                return Prepared.Skip("no-portal-and-passenger");
+            var sessions = map.MpComp().sessionManager;
+            MapPortalSession Current() => sessions.AllSessions.OfType<MapPortalSession>().FirstOrDefault(value => value.portal == portal);
+            if (Current() != null) return Prepared.Skip("existing-portal-session");
+            MapPortalSession session = null;
+            Transferable Passenger() => session.GetTransferableByThingId(pawn.thingIDNumber);
+            Step Open(int actor) => InvokeStep(actor, null, Command(typeof(MapPortalSession), "CreateSession"),
+                () => new object[] { portal }, () => {
+                    session = Current();
+                    return (session != null && Passenger() != null).ToString();
+                }, "True");
+            System.Reflection.MethodInfo PortalMethod(string member) => Command(typeof(MapPortalSession), member);
+            return new Prepared(new Queue<Step>(new[]
+            {
+                Open(0),
+                TransferSelection(1, () => session, Passenger, 1),
+                SessionEdit(0, PortalMethod(nameof(MapPortalSession.Reset)), () => session,
+                    () => Passenger().CountToTransfer.ToString(), "0"),
+                SessionEdit(1, PortalMethod(nameof(MapPortalSession.Remove)), () => session,
+                    () => (Current() == null && !portal.LoadInProgress).ToString(), "True"),
+                Open(0),
+                TransferSelection(1, () => session, Passenger, 1),
+                SessionEdit(0, PortalMethod(nameof(MapPortalSession.TryAccept)), () => session,
+                    () => (Current() == null && portal.leftToLoad.Any(item => item.things.Contains(pawn) && item.CountToTransfer == 1)).ToString(), "True"),
+                SessionFixtureStep(1, SessionFixtureAction.ClearPortal, () => (!portal.Spawned).ToString(), "True"),
+            }), portal.thingIDNumber);
+        }
+
+        private Prepared StandardRitual()
+        {
+            if (!ModsConfig.IdeologyActive) return Prepared.Skip("ideology-unavailable");
+            var sessions = map.MpComp().sessionManager;
+            RitualSession Current() => sessions.GetFirstOfType<RitualSession>();
+            if (Current() != null) return Prepared.Skip("existing-ritual-session");
+            RitualSession session = null;
+            Step Open(int actor) => SessionFixtureStep(actor, SessionFixtureAction.OpenRitual,
+                () => ((session = Current()) != null && !fixtures.TestRitualAccepted).ToString(), "True");
+            return new Prepared(new Queue<Step>(new[]
+            {
+                Open(0),
+                SessionEdit(1, Command(typeof(RitualSession), nameof(RitualSession.Remove)), () => session,
+                    () => (Current() == null && !fixtures.TestRitualAccepted).ToString(), "True"),
+                Open(1),
+                SessionEdit(0, Command(typeof(RitualSession), nameof(RitualSession.Start)), () => session,
+                    () => (Current() == null && fixtures.TestRitualAccepted).ToString(), "True"),
+            }), -1);
+        }
+
+        private Prepared PsychicRitual()
+        {
+            if (OrderFixture("mp-dlc-psychic-spot") is not { Spawned: true } spot ||
+                OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn ||
+                DefDatabase<PsychicRitualDef>.GetNamedSilentFail("SummonAnimals") is not PsychicRitualDef_InvocationCircle ritual)
+                return Prepared.Skip("no-invocation-circle-fixture");
+            var sessions = map.MpComp().sessionManager;
+            PsychicRitualSession Current() => sessions.GetFirstOfType<PsychicRitualSession>();
+            if (Current() != null || pawn.GetLord() != null) return Prepared.Skip("existing-psychic-ritual");
+            PsychicRitualSession session = null;
+            Step Open(int actor) => InvokeStep(actor, null, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.CreateSession)),
+                () => new object[] { ritual, spot }, () => {
+                    session = Current();
+                    return (session?.ritual == ritual && session.map == map).ToString();
+                }, "True");
+            return new Prepared(new Queue<Step>(new[]
+            {
+                Open(0),
+                SessionEdit(1, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Remove)), () => session,
+                    () => (Current() == null).ToString(), "True"),
+                Open(1),
+                SessionFixtureStep(0, SessionFixtureAction.AssignPsychicInvoker,
+                    () => (session.assignments.RoleForPawn(pawn)?.defName == "Invoker").ToString(), "True"),
+                SessionEdit(1, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), () => session,
+                    () => (Current() == null && pawn.GetLord() != null).ToString(), "True"),
+                SessionFixtureStep(0, SessionFixtureAction.ClearPsychicRitual, () => (pawn.GetLord() == null).ToString(), "True"),
+            }), spot.thingIDNumber);
+        }
+    }
+}

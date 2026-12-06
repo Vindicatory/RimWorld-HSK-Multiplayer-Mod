@@ -50,17 +50,18 @@ internal static partial class HskCommandFixtures
             Keep("snap-out-pawn", pawn);
 
             var roomCell = CandidateCells(map).FirstOrFallback(c =>
-                footprint.TryReserve(new CellRect(c.x, c.z, 5, 5).Cells), IntVec3.Invalid);
+                footprint.TryReserve(new CellRect(c.x, c.z, 9, 5).Cells), IntVec3.Invalid);
             if (!roomCell.IsValid) return;
-            var room = new CellRect(roomCell.x, roomCell.z, 5, 5);
-            foreach (var position in room.EdgeCells)
+            var room = new CellRect(roomCell.x, roomCell.z, 9, 5);
+            var dividingWall = Enumerable.Range(1, 3).Select(z => roomCell + new IntVec3(4, 0, z));
+            foreach (var position in room.EdgeCells.Concat(dividingWall))
                 game.ExtraIds.Add(SpawnBuilding(map, ThingDefOf.Wall, position, Faction.OfPlayer, created).thingIDNumber);
             var bedDef = DefDatabase<ThingDef>.GetNamed("Bed");
             for (int i = 0; i < 2; i++)
             {
-                var bed = (Building_Bed)SpawnBuilding(map, bedDef, roomCell + new IntVec3(1 + 2 * i, 0, 1), Faction.OfPlayer, created);
+                var bed = (Building_Bed)SpawnBuilding(map, bedDef, roomCell + new IntVec3(1 + 4 * i, 0, 1), Faction.OfPlayer, created);
                 game.ExtraIds.Add(bed.thingIDNumber);
-                var sleeper = SpawnPawn(map, roomCell + new IntVec3(1 + 2 * i, 0, 3), created: created);
+                var sleeper = SpawnPawn(map, roomCell + new IntVec3(1 + 4 * i, 0, 3), created: created);
                 if (sleeper.ownership.ClaimBedIfNonMedical(bed))
                     Keep(i == 0 ? "snap-out-safety-attempt" : "snap-out-safety-driver", sleeper);
                 else

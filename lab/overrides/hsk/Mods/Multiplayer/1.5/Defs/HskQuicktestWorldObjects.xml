@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <WorldObjectDef>
+    <defName>HSK_QuicktestMenuTarget</defName>
+    <label>Quicktest menu target</label>
+    <worldObjectClass>Multiplayer.Client.HskQuicktestMenuTarget</worldObjectClass>
+    <texture>World/WorldObjects/Caravan</texture>
+  </WorldObjectDef>
+</Defs>

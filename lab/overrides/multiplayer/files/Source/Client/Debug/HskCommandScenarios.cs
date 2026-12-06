@@ -45,7 +45,8 @@ internal static partial class HskCommandScenarios
 
     private sealed record Step(int Player, object Target, MemberInfo Entry, Func<Action> ResolveControl,
         Func<string> Read, string Expected, Func<string> Details = null, Func<object, bool> TargetMatches = null,
-        Func<bool> Ready = null, SyncField FieldHandler = null, MethodBase ObservedSimulation = null);
+        Func<bool> Ready = null, SyncField FieldHandler = null, MethodBase ObservedSimulation = null,
+        SyncHandler ActionHandler = null);
 
     private sealed record Prepared(Queue<Step> Steps, int ThingId, string Reason = null)
     {
@@ -141,7 +142,8 @@ internal static partial class HskCommandScenarios
                 ($"{spec.Type}.{spec.Method}", (Func<Run, Prepared>)(run => run.PrepareBuildingSwitch(spec)))))
                 .Concat(adjustments.Select(spec => ($"{spec.Type}.{spec.Field}", (Func<Run, Prepared>)(run => run.Adjust(spec)))))
                 .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
-                    HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases()).Concat(FilterAndPlaySettingsCases());
+                    HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases())
+                .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases());
 
         public static IEnumerable<string> Names(bool full) => full
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
@@ -301,6 +303,14 @@ internal static partial class HskCommandScenarios
             if (active != null && (active.FieldHandler == handler ||
                 active.FieldHandler == null && active.Entry is FieldInfo field && IsDirectField(handler, field)))
                 Observe(command, active.Entry, target, handler.syncId);
+        }
+
+        public void ObserveAction(ScheduledCommand command)
+        {
+            if (active?.ActionHandler is not { } handler || command.type != CommandType.Sync ||
+                command.data.Length < sizeof(int) || BitConverter.ToInt32(command.data, 0) != handler.syncId)
+                return;
+            Observe(command, active.Entry, null, handler.syncId);
         }
 
         public void End(string reason)
@@ -631,5 +641,6 @@ internal static partial class HskCommandScenarios
         }
 
         static void Finalizer(ScheduledCommand __state) => replaying = __state;
+        static void Postfix(ScheduledCommand cmd) => current?.ObserveAction(cmd);
     }
 }

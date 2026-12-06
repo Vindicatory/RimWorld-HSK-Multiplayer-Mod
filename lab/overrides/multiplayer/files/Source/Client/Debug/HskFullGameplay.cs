@@ -8,6 +8,7 @@ using Multiplayer.Common;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Client.Patches;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 
@@ -55,6 +56,16 @@ internal sealed class HskFullGameplay
     internal Dictionary<string, Building> SwitchBuildings { get; } = new();
     internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
     internal Zone_Stockpile FilterStockpile { get; set; }
+    internal TradeShip ScenarioTradeShip { get; set; }
+    internal Pawn[] SplitCaravanPawns { get; set; }
+    internal Quest ScenarioQuest { get; set; }
+    internal Dialog_NodeTree ScenarioDialog { get; set; }
+    internal PersistentDialog ScenarioPersistentDialog { get; set; }
+    internal Pawn ScenarioWorldPawn { get; set; }
+    internal WorldObject ScenarioWorldObject { get; set; }
+    internal HskQuicktestMenuTarget ScenarioMenuTarget { get; set; }
+    internal HashSet<int> ScenarioPawnBufferIds { get; } = new();
+    internal bool TestRitualAccepted { get; set; }
     internal RimWorld.Planet.Caravan TestCaravan { get; set; }
     internal HskMapEventProbe SnapOutAttemptProbe { get; set; }
     internal HashSet<(Pawn Pawn, MethodBase Method)> SnapOutDriverObservations { get; } = new();
@@ -151,6 +162,22 @@ internal sealed class HskFullGameplay
 
     private int Rounds => (int)magazine.GetValue(ammo);
 
+    internal void RetireAutoloaderFixture(Map fixtureMap)
+    {
+        var ammoType = AccessTools.TypeByName("CombatExtended.CompAmmoUser");
+        foreach (string key in new[] { "ce-autoloader", "ce-autoloader-turret" })
+        {
+            if (!ExtraFixtures.TryGetValue(key, out var original) ||
+                fixtureMap.listerThings.AllThings.FirstOrDefault(item => item.thingIDNumber == original.thingIDNumber)
+                    is not ThingWithComps building)
+                continue;
+            // Despawning the loader otherwise drops a loose stack and encourages a reload job on the old fixture.
+            if (ammoType != null && building.AllComps.FirstOrDefault(ammoType.IsInstanceOfType) is { } ammo)
+                AccessTools.Property(ammoType, "CurMagCount").SetValue(ammo, 0);
+            building.Destroy(DestroyMode.Vanish);
+        }
+    }
+
     internal void ClearForRepeat(Map loadedMap)
     {
         // A join point reload replaces the objects, so resolve the fixture by its saved IDs.
@@ -164,13 +191,7 @@ internal sealed class HskFullGameplay
         ids.UnionWith(Formation.Select(pawn => pawn.thingIDNumber));
         ids.UnionWith(SwitchBuildings.Values.Select(building => building.thingIDNumber));
         ids.UnionWith(ExtraIds);
-        if (ExtraFixtures.GetValueOrDefault("ce-autoloader") is { } originalLoader &&
-            loadedMap.listerThings.AllThings.FirstOrDefault(thing => thing.thingIDNumber == originalLoader.thingIDNumber) is { } loader)
-        {
-            // The autoloader drops ammunition during despawn. Keep that stack out of the replacement fixture.
-            var loaderAmmo = AccessTools.Property(loader.GetType(), "CompAmmoUser").GetValue(loader);
-            AccessTools.Property(loaderAmmo.GetType(), "CurMagCount").SetValue(loaderAmmo, 0);
-        }
+        RetireAutoloaderFixture(loadedMap);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
