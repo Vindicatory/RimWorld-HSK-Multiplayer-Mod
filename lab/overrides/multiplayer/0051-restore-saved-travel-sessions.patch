@@ -1,0 +1,137 @@
+diff --git a/Source/Client/Persistent/CaravanFormingSession.cs b/Source/Client/Persistent/CaravanFormingSession.cs
+index a0a4b69..a449447 100644
+--- a/Source/Client/Persistent/CaravanFormingSession.cs
++++ b/Source/Client/Persistent/CaravanFormingSession.cs
+@@ -26,6 +26,8 @@ namespace Multiplayer.Client
+ 
+         public override Map Map => map;
+ 
++        public CaravanFormingSession(Map map) : this(null, map) { }
++
+         public CaravanFormingSession(Faction faction, Map map) : base(map)
+         {
+             this.map = map;
+@@ -165,8 +167,8 @@ namespace Multiplayer.Client
+         {
+             base.ExposeData();
+ 
++            Scribe_References.Look(ref faction, "faction");
+             Scribe_Values.Look(ref reform, "reform");
+-            Scribe_Values.Look(ref onClosed, "onClosed");
+             Scribe_Values.Look(ref mapAboutToBeRemoved, "mapAboutToBeRemoved");
+             Scribe_Values.Look(ref startingTile, "startingTile");
+             Scribe_Values.Look(ref destinationTile, "destinationTile");
+@@ -174,6 +176,9 @@ namespace Multiplayer.Client
+             Scribe_Values.Look(ref meetingSpot, "meetingSpot");
+ 
+             Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
++
++            if (Scribe.mode == LoadSaveMode.PostLoadInit)
++                faction ??= map?.ParentFaction ?? Faction.OfPlayer;
+         }
+ 
+         public Transferable GetTransferableByThingId(int thingId)
+diff --git a/Source/Client/Persistent/CaravanSplittingSession.cs b/Source/Client/Persistent/CaravanSplittingSession.cs
+index 02b36fd..3574bc2 100644
+--- a/Source/Client/Persistent/CaravanSplittingSession.cs
++++ b/Source/Client/Persistent/CaravanSplittingSession.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.Generic;
++using System.Linq;
+ using Verse;
+ using RimWorld;
+ using RimWorld.Planet;
+@@ -29,6 +30,8 @@ namespace Multiplayer.Client.Persistent
+         /// </summary>
+         public Caravan Caravan { get; private set; }
+ 
++        public override bool IsSessionValid => Caravan != null;
++
+         /// <summary>
+         /// Reference to the dialog that is being displayed.
+         /// </summary>
+@@ -106,7 +109,13 @@ namespace Multiplayer.Client.Persistent
+         public override void ExposeData()
+         {
+             base.ExposeData();
++            var caravan = Caravan;
++            Scribe_References.Look(ref caravan, "caravan");
++            Caravan = caravan;
+             Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
++            if (Scribe.mode == LoadSaveMode.PostLoadInit)
++                Caravan ??= transferables?.SelectMany(item => item.things).OfType<Pawn>()
++                    .Select(pawn => pawn.GetCaravan()).FirstOrDefault(owner => owner != null);
+         }
+ 
+         /// <summary>
+@@ -131,7 +140,7 @@ namespace Multiplayer.Client.Persistent
+         /// </summary>
+         [SyncMethod]
+         public void CancelSplittingSession() {
+-            dialog.Close();
++            dialog?.Close();
+             Multiplayer.WorldComp.sessionManager.RemoveSession(this);
+         }
+ 
+@@ -152,10 +161,10 @@ namespace Multiplayer.Client.Persistent
+         [SyncMethod]
+         public void AcceptSplitSession()
+         {
+-            if (dialog.TrySplitCaravan())
++            if ((dialog ?? PrepareDialogProxy()).TrySplitCaravan())
+             {
+                 SoundDefOf.Tick_High.PlayOneShotOnCamera();
+-                dialog.Close(false);
++                dialog?.Close(false);
+                 Multiplayer.WorldComp.sessionManager.RemoveSession(this);
+             }
+         }
+diff --git a/Source/Client/Persistent/SessionManager.cs b/Source/Client/Persistent/SessionManager.cs
+index 24143cd..b9d4721 100644
+--- a/Source/Client/Persistent/SessionManager.cs
++++ b/Source/Client/Persistent/SessionManager.cs
+@@ -221,6 +221,11 @@ public class SessionManager : IHasSessionData, ISessionManager
+             for (int i = exposableSessions.Count - 1; i >= 0; i--)
+             {
+                 var session = exposableSessions[i];
++                if (session == null)
++                {
++                    exposableSessions.RemoveAt(i);
++                    continue;
++                }
+                 if (!session.IsSessionValid)
+                 {
+                     // Removal from allSessions handled lower
+diff --git a/Source/Client/Persistent/TransporterLoadingSession.cs b/Source/Client/Persistent/TransporterLoadingSession.cs
+index b44690e..ff8cc31 100644
+--- a/Source/Client/Persistent/TransporterLoadingSession.cs
++++ b/Source/Client/Persistent/TransporterLoadingSession.cs
+@@ -20,6 +20,10 @@ namespace Multiplayer.Client
+ 
+         public bool uiDirty;
+ 
++        public TransporterLoading(Map map) : this(null, map) { }
++
++        public override bool IsSessionValid => transporters is { Count: > 0 };
++
+         public TransporterLoading(Faction faction, Map map) : base(map)
+         {
+             this.map = map;
+@@ -95,11 +99,15 @@ namespace Multiplayer.Client
+         {
+             base.ExposeData();
+ 
++            Scribe_References.Look(ref faction, "faction");
+             Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+             Scribe_Collections.Look(ref pods, "transporters", LookMode.Reference);
+ 
+-            if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)
+-                transporters = pods.Select(t => t.GetComp<CompTransporter>()).ToList();
++            if (Scribe.mode == LoadSaveMode.PostLoadInit)
++            {
++                transporters = pods?.Select(pod => pod?.GetComp<CompTransporter>()).Where(pod => pod != null).ToList();
++                faction ??= transporters?.FirstOrDefault()?.parent.Faction ?? map?.ParentFaction ?? Faction.OfPlayer;
++            }
+         }
+ 
+         public Transferable GetTransferableByThingId(int thingId)

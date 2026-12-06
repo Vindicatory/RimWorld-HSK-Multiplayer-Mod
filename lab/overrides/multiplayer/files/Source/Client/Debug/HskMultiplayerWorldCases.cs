@@ -57,9 +57,10 @@ internal static partial class HskCommandScenarios
                 fixtures.ScenarioPersistentDialog = null;
                 break;
             case SessionFixtureAction.CreateWorldObjects:
-                fixtures.ScenarioWorldPawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist,
-                    Faction.OfPlayer, forceGenerateNewPawn: true, canGeneratePawnRelations: false, dontGiveWeapon: true));
-                fixtures.ScenarioWorldObject = WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Site);
+                fixtures.ScenarioWorldPawn = GenerateWorldFixturePawn();
+                fixtures.ScenarioBufferedPawn = GenerateWorldFixturePawn();
+                fixtures.ScenarioWorldObject = WorldObjectMaker.MakeWorldObject(
+                    DefDatabase<WorldObjectDef>.GetNamed("HSK_QuicktestMenuTarget"));
                 fixtures.ScenarioWorldObject.Tile = FindUnoccupiedNeighbor(map);
                 break;
             case SessionFixtureAction.RemoveWorldObjects:
@@ -70,12 +71,22 @@ internal static partial class HskCommandScenarios
                     worldPawn.Destroy(DestroyMode.Vanish);
                 fixtures.ScenarioWorldObject = null;
                 fixtures.ScenarioWorldPawn = null;
+                fixtures.ScenarioBufferedPawn = null;
                 if (AccessTools.Field(typeof(FactionCreator), "pawnStore").GetValue(null) is Dictionary<int, List<Pawn>> store)
                     foreach (int id in fixtures.ScenarioPawnBufferIds)
                         store.Remove(id);
                 fixtures.ScenarioPawnBufferIds.Clear();
                 break;
         }
+    }
+
+    private static Pawn GenerateWorldFixturePawn()
+    {
+        var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist,
+            Faction.OfPlayer, forceGenerateNewPawn: true, canGeneratePawnRelations: false, dontGiveWeapon: true));
+        if (ModsConfig.IdeologyActive && Faction.OfPlayer.ideos.PrimaryIdeo is { } ideology)
+            pawn.ideo.SetIdeo(ideology);
+        return pawn;
     }
 
     private sealed partial class Run
@@ -101,11 +112,11 @@ internal static partial class HskCommandScenarios
             }
             return new Prepared(new Queue<Step>(new[]
             {
-                SessionFixtureStep(0, SessionFixtureAction.CreateQuest, Created, "True"),
+                SessionFixtureStep(SessionFixtureAction.CreateQuest, Created, "True"),
                 InvokeStep(1, null, Command(typeof(PatchQuestChoices), "Choose"),
                     () => new object[] { Part(), 1 },
                     () => (Part().choices.Count == 1 && Part().choices[0] == selected).ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.RemoveQuest, () => (fixtures.ScenarioQuest == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.RemoveQuest, () => (fixtures.ScenarioQuest == null).ToString(), "True"),
             }), -1);
         }
 
@@ -122,7 +133,7 @@ internal static partial class HskCommandScenarios
                 return (persistent ? fixtures.ScenarioPersistentDialog != null :
                     Find.WindowStack.WindowOfType<Dialog_NodeTree>() == fixtures.ScenarioDialog).ToString();
             }
-            steps.Enqueue(SessionFixtureStep(0, persistent ? SessionFixtureAction.OpenPersistentDialog : SessionFixtureAction.OpenNodeTree,
+            steps.Enqueue(SessionFixtureStep(persistent ? SessionFixtureAction.OpenPersistentDialog : SessionFixtureAction.OpenNodeTree,
                 Created, "True") with { Ready = () => persistent || Find.WindowStack.WindowOfType<Dialog_NodeTree>() == fixtures.ScenarioDialog });
             if (persistent)
             {
@@ -137,7 +148,7 @@ internal static partial class HskCommandScenarios
             else
                 steps.Enqueue(InvokeStep(1, null, Command(typeof(NodeTreeDialogSync), nameof(NodeTreeDialogSync.SyncDialogOptionByIndex)),
                     () => new object[] { 0 }, () => (fixtures.ScenarioDialog.curNode == expected).ToString(), "True"));
-            steps.Enqueue(SessionFixtureStep(0, SessionFixtureAction.CloseDialogs, () => (fixtures.ScenarioDialog == null).ToString(), "True"));
+            steps.Enqueue(SessionFixtureStep(SessionFixtureAction.CloseDialogs, () => (fixtures.ScenarioDialog == null).ToString(), "True"));
             return new Prepared(steps, -1);
         }
 
@@ -168,20 +179,20 @@ internal static partial class HskCommandScenarios
             string Sent()
             {
                 bool added = store.TryGetValue(player, out var pawns) && pawns.Count == 1 &&
-                    pawns[0].thingIDNumber == fixtures.ScenarioWorldPawn.thingIDNumber;
+                    pawns[0].thingIDNumber == fixtures.ScenarioBufferedPawn.thingIDNumber;
                 if (added) fixtures.ScenarioPawnBufferIds.Add(player);
                 return added.ToString();
             }
             return new Prepared(new Queue<Step>(new[]
             {
-                SessionFixtureStep(0, SessionFixtureAction.CreateWorldObjects, () => (fixtures.ScenarioWorldObject != null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.CreateWorldObjects, () => (fixtures.ScenarioWorldObject != null).ToString(), "True"),
                 InvokeStep(1, null, Command(typeof(FactionCreator), nameof(FactionCreator.SendPawn)),
-                    () => new object[] { player, fixtures.ScenarioWorldPawn }, Sent, "True"),
+                    () => new object[] { player, fixtures.ScenarioBufferedPawn }, Sent, "True"),
                 InvokeStep(0, null, Command(typeof(WorldPawnsAdd), "Add"), () => new object[] { fixtures.ScenarioWorldPawn },
                     () => Find.WorldPawns.AllPawnsAliveOrDead.Any(pawn => pawn.thingIDNumber == fixtures.ScenarioWorldPawn.thingIDNumber).ToString(), "True"),
                 InvokeStep(1, null, Command(typeof(WorldObjectAdd), "Add"), () => new object[] { fixtures.ScenarioWorldObject },
                     () => Find.WorldObjects.AllWorldObjects.Any(item => item.ID == fixtures.ScenarioWorldObject.ID && item.Tile == tile).ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.RemoveWorldObjects, () => (fixtures.ScenarioWorldObject == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.RemoveWorldObjects, () => (fixtures.ScenarioWorldObject == null).ToString(), "True"),
             }), -1);
         }
 

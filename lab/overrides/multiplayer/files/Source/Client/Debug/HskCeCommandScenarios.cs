@@ -16,7 +16,14 @@ internal static partial class HskCommandScenarios
     {
         private static Type Ce(string name) => turretType.Assembly.GetType("CombatExtended." + name, true);
         private static object Field(object value, string name) => AccessTools.Field(value.GetType(), name).GetValue(value);
-        private static object Property(object value, string name) => AccessTools.Property(value.GetType(), name).GetValue(value);
+        private static object Property(object value, string name)
+        {
+            var type = value.GetType();
+            for (var declaring = type; declaring != null; declaring = declaring.BaseType)
+                if (AccessTools.DeclaredProperty(declaring, name) is { } property)
+                    return property.GetValue(value);
+            throw new MissingMemberException(type.FullName, name);
+        }
         private static MethodInfo Command(Type type, string name)
         {
             var method = AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.FullName, name);

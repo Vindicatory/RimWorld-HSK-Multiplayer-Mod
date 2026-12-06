@@ -6,21 +6,22 @@ Updated 2026-12-06. Quicktest supports co-op and reconnects. The next release mi
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with a paired pass before and after rejoin | 192 / 650 verified | 458 |
+| Player registrations with a paired pass before and after rejoin | 249 / 650 verified | 401 |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
-| Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario, 71 to verify across both phases |
+| Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- Run `27276-19830-2014` had 176 passes, six skips and zero failures on both peers in the initial phase. The 26 previous Multiplayer registrations passed their initial cases. Reloading the colony logged CE autoloader job exceptions, then both peers failed to clear that fixture for the rejoin phase. The suite now retires the autoloader and its turret while still paused, and teardown resolves ammunition from live components.
-- Snap Out's recovery and safety fixtures now use separate rooms. RimWorld excludes owners of multiple occupied beds in the same barracks from the owned-room lookup.
-- The final 45 Multiplayer registrations have scenarios covering trade, transport, caravan sessions, dialogs, world registration, DLC controls, portal and ritual sessions, travel menus, CE controls, and faction creation. The faction-creation case requires a multifaction session. Next, run the normal suite through rejoin, then verify faction creation in a multifaction session. [Test plan](COMMAND-TEST-PLAN.md)
-- The new build and fixture definitions are installed in Quicktest. The offline suites passed 315 Multiplayer tests and 95 Lab tests. Profile preflight recorded zero errors and 41 review items.
+- Run `29762-29023-26161` completed both phases with 182/184 passes, 16 failures in each phase, and 9/7 skips. It confirmed 57 more player command registrations across both peers and phases. Trade execution, caravan departure and splitting, quest selection, styling and several DLC cases passed. The previous CE autoloader fixture no longer blocked rejoin.
+- Caravan reform selected the other colonists along with its designated traveler, leaving later tests without their pawns. The planning case then left the map paused at ticks 752/753. The reform scenario now checks its passenger list and the rest of the colony, the suite retires newly leaked sessions before live checks, and Multiplayer can reconstruct saved caravan and transporter sessions.
+- Host-only debug commands now implement fixture setup and cleanup. The CIWS case resolves shadowed properties, the CE attachment has a build cost, and the world registration case uses distinct pawns and an initialized world object. The preflight audit checks the save constructor of every concrete Multiplayer session type.
+- Quicktest has the new build. Preflight found two missing constructors in the previous binary and zero errors in the replacement, with 41 review items. All 96 Lab tests and 315 Multiplayer tests passed.
+- Next paired run should verify the caravan cases, resumed map ticks and live jobs after rejoin. The initial dialog cases skipped because a dialog was open and passed after rejoin. The faction-creation case requires a multifaction session. [Test plan](COMMAND-TEST-PLAN.md)
 
 ## Latest desync and open evidence
 
-- No new archive followed the latest run. Both logs confirm removal of While You're Up hooks on 21 targets. **Desync 59** first differed at tick 33783, where the client continued that mod's storage selection while the host proceeded to a hediff check. An extended manual stress retest is pending.
+- No new archive followed the latest run. In the preceding session, three manual battle spawns produced matching peer fingerprints, including RNG and ID state. Both logs confirm removal of While You're Up hooks on 21 targets. **Desync 59** first differed at tick 33783, where the client continued that mod's storage selection while the host proceeded to a hediff check. An extended manual stress retest is pending.
 - The startup reflection-only dependency warning still appears on both peers without the missing assembly name or a managed stack. Desync 58's earlier mood difference remains unattributed. [Optimizer review](lab/PERFORMANCE-OPTIMIZER.md)
 
 ## Evidence and history

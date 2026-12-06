@@ -86,6 +86,7 @@
     </attachmentGraphicData>
     <slotTags><li>HSKQuicktest</li></slotTags>
     <attachmentTags><li>HSKQuicktest</li></attachmentTags>
+    <costList><Steel>1</Steel></costList>
     <statBases><Mass>0.1</Mass><MarketValue>1</MarketValue></statBases>
   </ThingDef>
 </Defs>

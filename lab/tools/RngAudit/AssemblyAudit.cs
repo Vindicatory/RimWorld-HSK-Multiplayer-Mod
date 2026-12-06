@@ -295,6 +295,37 @@ public static partial class AssemblyAudit
         return missing.ToList();
     }
 
+    public static string[] MissingSaveConstructors(string path, string baseType, string argument)
+    {
+        using var stream = File.OpenRead(path);
+        using var pe = new PEReader(stream);
+        if (!pe.HasMetadata)
+            return Array.Empty<string>();
+        var metadata = pe.GetMetadataReader();
+        return metadata.TypeDefinitions.Where(handle =>
+        {
+            var type = metadata.GetTypeDefinition(handle);
+            return (type.Attributes & TypeAttributes.Abstract) == 0 && IsSaveType(type.BaseType) &&
+                !type.GetMethods().Select(metadata.GetMethodDefinition).Any(method =>
+                    metadata.GetString(method.Name) == ".ctor" &&
+                    (method.Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public &&
+                    method.DecodeSignature(SignatureNames.Unscoped, null).ParameterTypes.SequenceEqual(new[] { argument }));
+        }).Select(handle => TypeName(metadata, handle)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+        bool IsSaveType(EntityHandle parent)
+        {
+            while (!parent.IsNil)
+            {
+                if (TypeName(metadata, parent) == baseType)
+                    return true;
+                if (parent.Kind != HandleKind.TypeDefinition)
+                    break;
+                parent = metadata.GetTypeDefinition((TypeDefinitionHandle)parent).BaseType;
+            }
+            return false;
+        }
+    }
+
     internal static bool HasMethod(string path, string typeName, string name, string returnType, params string[] parameters)
     {
         using var stream = File.OpenRead(path);

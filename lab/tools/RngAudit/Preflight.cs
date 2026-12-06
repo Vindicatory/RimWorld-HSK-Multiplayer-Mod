@@ -95,9 +95,14 @@ public static partial class ProfileAudit
             Review("Unresolved assembly reference", $"{assembly} references {dependency}. The runtime may provide it separately.");
 
         if (File.Exists(mp))
+        {
             foreach (var harmony in dlls.Where(path => Path.GetFileName(path).Equals("0Harmony.dll", StringComparison.OrdinalIgnoreCase)))
                 foreach (var missing in AssemblyAudit.MissingApiMethods(mp, harmony, "0Harmony", "HarmonyLib.AccessTools"))
                     Error("Harmony API binding", $"{Path.GetRelativePath(run, harmony)} lacks {missing} required by Multiplayer.");
+
+            foreach (var session in AssemblyAudit.MissingSaveConstructors(mp, "Multiplayer.API.ExposableSession", "Verse.Map"))
+                Error("Multiplayer session save binding", $"{session} requires a public constructor taking only Verse.Map.");
+        }
 
         if (File.Exists(mp) && File.Exists(gameAssembly) && active.Contains("skyarkhangel.hsk"))
         {

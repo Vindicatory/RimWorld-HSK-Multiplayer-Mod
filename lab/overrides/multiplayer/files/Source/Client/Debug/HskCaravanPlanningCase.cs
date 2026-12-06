@@ -24,6 +24,8 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-passable-caravan-route");
 
             var pawn = fixtures.Opener;
+            if (!pawn.Spawned || pawn.Map != map || pawn.Downed)
+                return Prepared.Skip("no-available-route-planning-colonist");
             var start = Command(typeof(DialogFormCaravanCtorPatch), "StartFormingCaravan");
             CaravanFormingSession session = null;
             string Started()
@@ -39,7 +41,8 @@ internal static partial class HskCommandScenarios
             var countProperty = AccessTools.Property(typeof(MpTransferableReference), nameof(MpTransferableReference.CountToTransfer));
             Transferable Selection() => session.GetTransferableByThingId(pawn.thingIDNumber);
             var steps = new Queue<Step>();
-            steps.Enqueue(InvokeStep(1, null, start, () => new object[] { Faction.OfPlayer, map, false, null, null }, Started, "True"));
+            steps.Enqueue(InvokeStep(1, null, start,
+                () => new object[] { Faction.OfPlayer, map, false, pawn.Position, null }, Started, "True"));
             steps.Enqueue(Edit(0, nameof(CaravanFormingSession.SetAutoSelectTravelSupplies), () => session.autoSelectTravelSupplies.ToString(), "False", false));
             steps.Enqueue(new Step(players[1], null, countProperty,
                 () => () => countHandler.DoSync(new MpTransferableReference(session, Selection()), 1),

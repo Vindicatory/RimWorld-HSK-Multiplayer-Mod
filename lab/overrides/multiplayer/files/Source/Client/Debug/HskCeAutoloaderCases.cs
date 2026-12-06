@@ -91,7 +91,7 @@ internal static partial class HskCommandScenarios
                 return new Prepared(new Queue<Step>(new[]
                 {
                     new Step(players[1], loader, command, Control, Read, "ready-to-reload"),
-                    SessionFixtureStep(0, SessionFixtureAction.RetireCeAutoloader,
+                    SessionFixtureStep(SessionFixtureAction.RetireCeAutoloader,
                         () => (!loader.Spawned && !turret.Spawned).ToString(), "True"),
                 }), loader.thingIDNumber);
             }

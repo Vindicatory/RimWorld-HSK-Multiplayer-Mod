@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using Multiplayer.API;
 using Multiplayer.Client.AsyncTime;
+using Multiplayer.Client.Persistent;
 using Multiplayer.Common;
 using RimWorld;
 using RimWorld.Planet;
@@ -46,7 +48,7 @@ internal static partial class HskCommandScenarios
     private sealed record Step(int Player, object Target, MemberInfo Entry, Func<Action> ResolveControl,
         Func<string> Read, string Expected, Func<string> Details = null, Func<object, bool> TargetMatches = null,
         Func<bool> Ready = null, SyncField FieldHandler = null, MethodBase ObservedSimulation = null,
-        SyncHandler ActionHandler = null);
+        SyncHandler ActionHandler = null, string FixtureAction = null);
 
     private sealed record Prepared(Queue<Step> Steps, int ThingId, string Reason = null)
     {
@@ -143,7 +145,8 @@ internal static partial class HskCommandScenarios
                 .Concat(adjustments.Select(spec => ($"{spec.Type}.{spec.Field}", (Func<Run, Prepared>)(run => run.Adjust(spec)))))
                 .Concat(finalCases.Where(test => !test.Name.StartsWith("hygiene-unused-", StringComparison.Ordinal) ||
                     HasUnusedAssignment())).Concat(HospitalityCases()).Concat(UtilityCases())
-                .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases());
+                .Concat(MultiplayerSessionCases()).Concat(FilterAndPlaySettingsCases())
+                .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 
         public static IEnumerable<string> Names(bool full) => full
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
@@ -154,6 +157,8 @@ internal static partial class HskCommandScenarios
         private readonly Action<string, string, string> report;
         private readonly int[] players;
         private readonly List<string> evidence = new();
+        private readonly HashSet<Session> leakedSessions = new();
+        private HashSet<Session> sessionsBeforeCase;
         private int caseIndex;
         private Prepared prepared;
         private Step active;
@@ -178,7 +183,8 @@ internal static partial class HskCommandScenarios
             this.report = report;
             this.fixtures = fixtures;
             cases = fixtures == null ? standardCases : FullCases().Where(test => HskQuicktestResumePlan.RunCommand(
-                test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases)).ToArray();
+                test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases) ||
+                test.Name == "mp-session-cleanup").ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }
@@ -220,9 +226,11 @@ internal static partial class HskCommandScenarios
                     return false;
                 if (result == "replayed" && active.Ready != null && !active.Ready() && TickPatch.Timer - probe.Tick < 600)
                     return false;
-                string actual = active.Read();
+                string actual = result == "replayed" ? active.Read() : "not-replayed";
                 string entry = active.Entry is Type type ? type.FullName : $"{active.Entry.DeclaringType?.FullName}.{active.Entry.Name}";
                 string detail = FormattableString.Invariant($"{entry}@{probe.Tick}/p{active.Player}:{actual}");
+                if (active.FixtureAction != null)
+                    detail += $"|fixture={active.FixtureAction}";
                 if (result != "replayed" || actual != active.Expected)
                 {
                     FinishCase("FAIL", result == "replayed" ? $"unexpected-state:{detail}:expected={active.Expected}" : $"{result}:{detail}");
@@ -241,7 +249,12 @@ internal static partial class HskCommandScenarios
                 active = null;
             }
 
-            prepared ??= cases[caseIndex].Prepare(this);
+            if (prepared == null)
+            {
+                if (fixtures != null)
+                    sessionsBeforeCase = SessionManagers().SelectMany(manager => manager.AllSessions).ToHashSet();
+                prepared = cases[caseIndex].Prepare(this);
+            }
             if (prepared.Reason != null)
             {
                 FinishCase("SKIP", prepared.Reason);
@@ -362,6 +375,13 @@ internal static partial class HskCommandScenarios
         private void FinishCase(string status, string details)
         {
             var name = cases[caseIndex++].Name;
+            if (sessionsBeforeCase != null)
+            {
+                foreach (var session in SessionManagers().SelectMany(manager => manager.AllSessions))
+                    if (session.IsCurrentlyPausing(map) && !sessionsBeforeCase.Contains(session))
+                        leakedSessions.Add(session);
+                sessionsBeforeCase = null;
+            }
             if (status == "PASS")
                 foreach (int id in caseCommands) assertedCommands[id] = name;
             caseCommands.Clear();
@@ -375,6 +395,36 @@ internal static partial class HskCommandScenarios
             active = null;
             prepared = null;
             evidence.Clear();
+        }
+
+        private IEnumerable<SessionManager> SessionManagers()
+        {
+            yield return map.MpComp().sessionManager;
+            yield return Multiplayer.WorldComp.sessionManager;
+        }
+
+        private Prepared SessionCleanup()
+        {
+            var pending = SessionManagers().SelectMany(manager => manager.AllSessions)
+                .Where(leakedSessions.Contains).Select(session => session.GetType().Name).ToArray();
+            if (pending.Length == 0)
+                return new Prepared(new Queue<Step>(), -1);
+            var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
+                () => SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains).ToString(), "False")
+                with { Details = () => $"retired={string.Join(",", pending)}" };
+            return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
+        }
+
+        internal void CloseLeakedSessions()
+        {
+            foreach (var manager in SessionManagers())
+                foreach (var session in manager.AllSessions.Where(leakedSessions.Contains).ToArray())
+                    switch (session)
+                    {
+                        case CaravanFormingSession forming: forming.Cancel(); break;
+                        case CaravanSplittingSession splitting: splitting.CancelSplittingSession(); break;
+                        default: manager.RemoveSession(session); break;
+                    }
         }
 
         private Prepared PrepareHaul()

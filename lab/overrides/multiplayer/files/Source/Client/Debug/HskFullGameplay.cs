@@ -62,6 +62,7 @@ internal sealed class HskFullGameplay
     internal Dialog_NodeTree ScenarioDialog { get; set; }
     internal PersistentDialog ScenarioPersistentDialog { get; set; }
     internal Pawn ScenarioWorldPawn { get; set; }
+    internal Pawn ScenarioBufferedPawn { get; set; }
     internal WorldObject ScenarioWorldObject { get; set; }
     internal HskQuicktestMenuTarget ScenarioMenuTarget { get; set; }
     internal HashSet<int> ScenarioPawnBufferIds { get; } = new();

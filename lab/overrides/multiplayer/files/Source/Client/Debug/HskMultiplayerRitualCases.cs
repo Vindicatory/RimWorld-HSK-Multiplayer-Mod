@@ -18,7 +18,10 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.ClearPortal:
                 var portal = (MapPortal)fixtures.ExtraFixtures["mp-dlc-portal"];
                 portal.CancelLoad();
-                portal.Destroy(DestroyMode.Vanish);
+                if (portal.def.destroyable)
+                    portal.Destroy(DestroyMode.Vanish);
+                else if (portal.Spawned)
+                    portal.DeSpawn();
                 break;
             case SessionFixtureAction.OpenRitual:
                 fixtures.TestRitualAccepted = false;
@@ -78,7 +81,7 @@ internal static partial class HskCommandScenarios
                 TransferSelection(1, () => session, Passenger, 1),
                 SessionEdit(0, PortalMethod(nameof(MapPortalSession.TryAccept)), () => session,
                     () => (Current() == null && portal.leftToLoad.Any(item => item.things.Contains(pawn) && item.CountToTransfer == 1)).ToString(), "True"),
-                SessionFixtureStep(1, SessionFixtureAction.ClearPortal, () => (!portal.Spawned).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.ClearPortal, () => (!portal.Spawned).ToString(), "True"),
             }), portal.thingIDNumber);
         }
 
@@ -89,14 +92,14 @@ internal static partial class HskCommandScenarios
             RitualSession Current() => sessions.GetFirstOfType<RitualSession>();
             if (Current() != null) return Prepared.Skip("existing-ritual-session");
             RitualSession session = null;
-            Step Open(int actor) => SessionFixtureStep(actor, SessionFixtureAction.OpenRitual,
+            Step Open() => SessionFixtureStep(SessionFixtureAction.OpenRitual,
                 () => ((session = Current()) != null && !fixtures.TestRitualAccepted).ToString(), "True");
             return new Prepared(new Queue<Step>(new[]
             {
-                Open(0),
+                Open(),
                 SessionEdit(1, Command(typeof(RitualSession), nameof(RitualSession.Remove)), () => session,
                     () => (Current() == null && !fixtures.TestRitualAccepted).ToString(), "True"),
-                Open(1),
+                Open(),
                 SessionEdit(0, Command(typeof(RitualSession), nameof(RitualSession.Start)), () => session,
                     () => (Current() == null && fixtures.TestRitualAccepted).ToString(), "True"),
             }), -1);
@@ -123,11 +126,11 @@ internal static partial class HskCommandScenarios
                 SessionEdit(1, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Remove)), () => session,
                     () => (Current() == null).ToString(), "True"),
                 Open(1),
-                SessionFixtureStep(0, SessionFixtureAction.AssignPsychicInvoker,
+                SessionFixtureStep(SessionFixtureAction.AssignPsychicInvoker,
                     () => (session.assignments.RoleForPawn(pawn)?.defName == "Invoker").ToString(), "True"),
                 SessionEdit(1, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), () => session,
                     () => (Current() == null && pawn.GetLord() != null).ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.ClearPsychicRitual, () => (pawn.GetLord() == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.ClearPsychicRitual, () => (pawn.GetLord() == null).ToString(), "True"),
             }), spot.thingIDNumber);
         }
     }

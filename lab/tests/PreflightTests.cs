@@ -8,6 +8,34 @@ namespace HskLab.Tests
 {
     public class PreflightTests
     {
+        private sealed class SaveMap { }
+        private abstract class SavedSession { }
+        private abstract class IntermediateSession : SavedSession { }
+        private sealed class ValidSession : SavedSession
+        {
+            public ValidSession(SaveMap map) { }
+        }
+        private sealed class WrongConstructor : SavedSession
+        {
+            public WrongConstructor(SaveMap map, int faction) { }
+        }
+        private sealed class PrivateLoadConstructor : IntermediateSession
+        {
+            private PrivateLoadConstructor(SaveMap map) { }
+        }
+
+        [Test]
+        public void RejectsSessionsThatCannotBeReconstructedFromASavedMap()
+        {
+            var missing = AssemblyAudit.MissingSaveConstructors(typeof(PreflightTests).Assembly.Location,
+                typeof(SavedSession).FullName!, typeof(SaveMap).FullName!);
+
+            Assert.That(missing, Is.EquivalentTo(new[]
+            {
+                typeof(WrongConstructor).FullName, typeof(PrivateLoadConstructor).FullName,
+            }));
+        }
+
         [TestCase("Plant_TickLong")]
         [TestCase("ThoughtHandler_TotalMoodOffset")]
         [TestCase("FutureSimulationPatch")]

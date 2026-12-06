@@ -83,15 +83,15 @@ internal static partial class HskCommandScenarios
             var podHandler = Sync.handlers.OfType<SyncAction<FloatMenuOption, WorldObject, IEnumerable<IThingHolder>, CompLaunchable>>().Single();
             return new Prepared(new Queue<Step>(new[]
             {
-                SessionFixtureStep(0, SessionFixtureAction.CreateSplitCaravan, () => (Caravan() != null).ToString(), "True"),
-                SessionFixtureStep(1, SessionFixtureAction.OpenWorldMenuTarget, () => (Target()?.Spawned == true).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.CreateSplitCaravan, () => (Caravan() != null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.OpenWorldMenuTarget, () => (Target()?.Spawned == true).ToString(), "True"),
                 new Step(players[0], null, caravanMethod, () => Target().GetFloatMenuOptions(Caravan()).Single().action,
                     () => (Target().CaravanId == Caravan().ID).ToString(), "True", ActionHandler: caravanHandler),
                 new Step(players[1], null, podMethod,
                     () => Target().GetTransportPodsFloatMenuOptions(new IThingHolder[] { cargo }, launcher).Single().action,
                     () => $"{Target().LauncherId}/{Target().HolderCount}", $"{pod.thingIDNumber}/1", ActionHandler: podHandler),
-                SessionFixtureStep(0, SessionFixtureAction.CloseWorldMenuTarget, () => (Target() == null).ToString(), "True"),
-                SessionFixtureStep(1, SessionFixtureAction.RemoveSplitCaravans,
+                SessionFixtureStep(SessionFixtureAction.CloseWorldMenuTarget, () => (Target() == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.RemoveSplitCaravans,
                     () => (fixtures.SplitCaravanPawns == null).ToString(), "True"),
             }), pod.thingIDNumber);
         }

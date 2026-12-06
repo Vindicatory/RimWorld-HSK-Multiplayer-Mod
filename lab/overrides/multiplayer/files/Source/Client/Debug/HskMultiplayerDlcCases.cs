@@ -152,14 +152,15 @@ internal static partial class HskCommandScenarios
 
         private Prepared EmbryoBill()
         {
-            if (OrderFixture("mp-dlc-mother") is not Pawn pawn || OrderFixture("mp-dlc-embryo") is not HumanEmbryo embryo)
+            if (OrderFixture("mp-dlc-mother") is not Pawn { Spawned: true } pawn ||
+                OrderFixture("mp-dlc-embryo") is not HumanEmbryo { Spawned: true } embryo)
                 return Prepared.Skip("no-implantation-fixture");
             bool Assigned() => embryo.implantTarget == pawn && pawn.BillStack.Bills.Any(bill => bill.recipe == RecipeDefOf.ImplantEmbryo);
             return new Prepared(new Queue<Step>(new[]
             {
                 InvokeStep(1, null, Command(typeof(SyncDelegates), "SyncedCreateImplantEmbryoBill"),
                     () => new object[] { pawn, embryo }, () => Assigned().ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.ClearEmbryoBill, () => Assigned().ToString(), "False"),
+                SessionFixtureStep(SessionFixtureAction.ClearEmbryoBill, () => Assigned().ToString(), "False"),
             }), embryo.thingIDNumber);
         }
 
@@ -179,7 +180,8 @@ internal static partial class HskCommandScenarios
 
         private Prepared SelfCast(bool ritual)
         {
-            if (OrderFixture("mp-dlc-caster") is not Pawn pawn) return Prepared.Skip("no-caster-fixture");
+            if (OrderFixture("mp-dlc-caster") is not Pawn { Spawned: true } pawn)
+                return Prepared.Skip("no-spawned-caster-fixture");
             var ability = pawn.abilities.abilities.FirstOrDefault(value => ritual
                 ? value.EffectComps.Any(effect => effect is CompAbilityEffect_StartRitual)
                 : value.def.defName == "Invisibility");
@@ -192,7 +194,7 @@ internal static partial class HskCommandScenarios
             {
                 InvokeStep(1, null, entry, () => ritual ? new object[] { ability, new LocalTargetInfo(pawn), LocalTargetInfo.Invalid } :
                     new object[] { verb, pawn }, Cast, "True"),
-                SessionFixtureStep(0, SessionFixtureAction.ClearSelfCast, Cast, "False"),
+                SessionFixtureStep(SessionFixtureAction.ClearSelfCast, Cast, "False"),
             }), pawn.thingIDNumber);
         }
     }

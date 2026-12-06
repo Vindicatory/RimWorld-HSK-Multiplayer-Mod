@@ -58,6 +58,7 @@ internal static partial class HskCommandScenarios
         ClearPortal, OpenRitual, AssignPsychicInvoker, ClearPsychicRitual,
         OpenWorldMenuTarget, CloseWorldMenuTarget,
         RetireCeAutoloader,
+        CloseLeakedSessions,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -113,6 +114,9 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.RetireCeAutoloader:
                 fixtures.RetireAutoloaderFixture(map);
                 break;
+            case SessionFixtureAction.CloseLeakedSessions:
+                current.CloseLeakedSessions();
+                break;
             default:
                 SetWorldFixture(fixtures, map, action);
                 break;
@@ -165,7 +169,7 @@ internal static partial class HskCommandScenarios
                 return (session != null && Stock() != null && session.playerNegotiator == fixtures.Opener).ToString();
             }
             var steps = new Queue<Step>();
-            steps.Enqueue(SessionFixtureStep(0, SessionFixtureAction.OpenTrade, Opened, "True"));
+            steps.Enqueue(SessionFixtureStep(SessionFixtureAction.OpenTrade, Opened, "True"));
             steps.Enqueue(TransferSelection(1, () => session, Stock, -1));
             if (execute)
             {
@@ -182,7 +186,7 @@ internal static partial class HskCommandScenarios
                 steps.Enqueue(InvokeStep(1, null, Command(typeof(TradingWindow), "CancelTradeSession"),
                     () => new object[] { session }, () => (Trade() == null).ToString(), "True"));
             }
-            steps.Enqueue(SessionFixtureStep(0, SessionFixtureAction.CloseTrade, () => (fixtures.ScenarioTradeShip == null).ToString(), "True"));
+            steps.Enqueue(SessionFixtureStep(SessionFixtureAction.CloseTrade, () => (fixtures.ScenarioTradeShip == null).ToString(), "True"));
             return new Prepared(steps, stock.thingIDNumber);
 
             System.Reflection.MethodInfo TradeMethod(string name) => Command(typeof(MpTradeSession), name);
@@ -207,23 +211,24 @@ internal static partial class HskCommandScenarios
             System.Reflection.MethodInfo TransportMethod(string name) => Command(typeof(TransporterLoading), name);
             return new Prepared(new Queue<Step>(new[]
             {
-                SessionFixtureStep(0, SessionFixtureAction.OpenTransport, Opened, "True"),
+                SessionFixtureStep(SessionFixtureAction.OpenTransport, Opened, "True"),
                 TransferSelection(1, () => session, Cargo, 2),
                 SessionEdit(0, TransportMethod(nameof(TransporterLoading.Reset)), () => session,
                     () => (Cargo().CountToTransfer == 0).ToString(), "True"),
                 SessionEdit(1, TransportMethod(nameof(TransporterLoading.Remove)), () => session,
                     () => (Current() == null && !pod.LoadingInProgressOrReadyToLaunch).ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.OpenTransport, Opened, "True"),
+                SessionFixtureStep(SessionFixtureAction.OpenTransport, Opened, "True"),
                 TransferSelection(1, () => session, Cargo, 2),
                 SessionEdit(0, TransportMethod(nameof(TransporterLoading.TryAccept)), () => session, Loaded, "True"),
-                SessionFixtureStep(1, SessionFixtureAction.CancelTransportLoad,
+                SessionFixtureStep(SessionFixtureAction.CancelTransportLoad,
                     () => (!pod.LoadingInProgressOrReadyToLaunch).ToString(), "True"),
             }), thing.thingIDNumber);
         }
 
-        private Step SessionFixtureStep(int actor, SessionFixtureAction action, Func<string> read, string expected) =>
-            InvokeStep(actor, null, Command(typeof(HskCommandScenarios), nameof(SetSessionFixture)),
-                () => new object[] { action }, read, expected);
+        // The host owns debug fixtures. The actual player commands still run on both peers.
+        private Step SessionFixtureStep(SessionFixtureAction action, Func<string> read, string expected) =>
+            InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(SetSessionFixture)),
+                () => new object[] { action }, read, expected) with { FixtureAction = action.ToString() };
 
         private Step SessionEdit(int actor, System.Reflection.MethodInfo method, Func<object> session,
             Func<string> read, string expected, params object[] args) =>

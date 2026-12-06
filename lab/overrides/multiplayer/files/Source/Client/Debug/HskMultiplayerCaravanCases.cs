@@ -45,7 +45,10 @@ internal static partial class HskCommandScenarios
         var caravans = pawns.Select(pawn => pawn.GetCaravan()).Where(caravan => caravan != null).Distinct().ToArray();
         foreach (var caravan in caravans)
             if (caravan.PawnsListForReading.All(pawns.Contains))
+            {
+                caravan.RemoveAllPawns();
                 caravan.Destroy();
+            }
         foreach (var pawn in pawns)
             if (!pawn.Spawned && pawn.GetCaravan() == null && !pawn.Destroyed)
                 pawn.Destroy(DestroyMode.Vanish);
@@ -66,27 +69,34 @@ internal static partial class HskCommandScenarios
 
             CaravanFormingSession session = null;
             Transferable Traveler() => session.GetTransferableByThingId(pawn.thingIDNumber);
+            var otherColonists = map.mapPawns.FreeColonistsSpawned.Where(other => other != pawn).ToArray();
             string Opened()
             {
                 session = sessions.GetFirstOfType<CaravanFormingSession>();
                 return (session != null && session.reform == reform && Traveler() != null).ToString();
             }
             string Committed() => (sessions.GetFirstOfType<CaravanFormingSession>() == null &&
-                (reform ? pawn.GetCaravan() is { Faction: var faction } && faction == Faction.OfPlayer :
+                (reform ? pawn.GetCaravan() is { Faction: var faction } caravan && faction == Faction.OfPlayer &&
+                    caravan.PawnsListForReading.SequenceEqual(new[] { pawn }) && otherColonists.All(other => other.Map == map) :
                     pawn.GetLord()?.LordJob is LordJob_FormAndSendCaravan)).ToString();
             var steps = new Queue<Step>();
             steps.Enqueue(InvokeStep(0, null, Command(typeof(DialogFormCaravanCtorPatch), "StartFormingCaravan"),
                 () => new object[] { Faction.OfPlayer, map, reform, pawn.Position, null }, Opened, "True"));
-            if (!reform)
+            if (reform)
+                steps.Enqueue(SessionEdit(0, Command(typeof(CaravanFormingSession), nameof(CaravanFormingSession.Reset)),
+                    () => session, () => session.transferables.All(item => item.CountToTransfer == 0).ToString(), "True"));
+            else
                 steps.Enqueue(SessionEdit(1, Command(typeof(CaravanFormingSession), nameof(CaravanFormingSession.SetAutoSelectTravelSupplies)),
                     () => session, () => session.autoSelectTravelSupplies.ToString(), "False", false));
             steps.Enqueue(TransferSelection(1, () => session, Traveler, 1));
             steps.Enqueue(SessionEdit(0, Command(typeof(CaravanFormingSession), nameof(CaravanFormingSession.ChooseRoute)),
-                () => session, () => session.destinationTile.ToString(), destination.ToString(), destination));
+                () => session, () => session.destinationTile == destination &&
+                    TransferableUtility.GetPawnsFromTransferables(session.transferables).SequenceEqual(new[] { pawn })
+                    ? destination.ToString() : "unexpected-route-or-travelers", destination.ToString(), destination));
             steps.Enqueue(SessionEdit(1, Command(typeof(CaravanFormingSession), reform
                 ? nameof(CaravanFormingSession.TryReformCaravan) : nameof(CaravanFormingSession.TryFormAndSendCaravan)),
                 () => session, Committed, "True"));
-            steps.Enqueue(SessionFixtureStep(0, reform ? SessionFixtureAction.RemoveReformedCaravan : SessionFixtureAction.CancelCaravanDeparture,
+            steps.Enqueue(SessionFixtureStep(reform ? SessionFixtureAction.RemoveReformedCaravan : SessionFixtureAction.CancelCaravanDeparture,
                 () => (reform ? pawn.GetCaravan() == null : pawn.GetLord()?.LordJob is not LordJob_FormAndSendCaravan).ToString(), "True"));
             return new Prepared(steps, pawn.thingIDNumber);
         }
@@ -109,7 +119,7 @@ internal static partial class HskCommandScenarios
             System.Reflection.MethodInfo SplitMethod(string name) => Command(typeof(CaravanSplittingSession), name);
             return new Prepared(new Queue<Step>(new[]
             {
-                SessionFixtureStep(0, SessionFixtureAction.CreateSplitCaravan,
+                SessionFixtureStep(SessionFixtureAction.CreateSplitCaravan,
                     () => (fixtures.SplitCaravanPawns?.Length == 2 && Original()?.PawnsListForReading.Count == 2).ToString(), "True"),
                 Open(),
                 TransferSelection(0, () => session, Selection, 1),
@@ -122,7 +132,7 @@ internal static partial class HskCommandScenarios
                 SessionEdit(1, SplitMethod(nameof(CaravanSplittingSession.AcceptSplitSession)), () => session,
                     () => (Current() == null && Original()?.PawnsListForReading.Count == 1 &&
                         Traveler().GetCaravan() is { } split && split != Original() && split.PawnsListForReading.Count == 1).ToString(), "True"),
-                SessionFixtureStep(0, SessionFixtureAction.RemoveSplitCaravans, () => (fixtures.SplitCaravanPawns == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.RemoveSplitCaravans, () => (fixtures.SplitCaravanPawns == null).ToString(), "True"),
             }), -1);
         }
     }
