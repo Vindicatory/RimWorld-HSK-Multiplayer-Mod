@@ -39,10 +39,12 @@ internal sealed class HskFullGameplay
     private readonly FieldInfo holdFire;
     private readonly PropertyInfo magazine;
     private readonly int originalRounds;
+    private readonly IntVec3 firingCell;
     private HskScenarioReplay replay;
     private MethodInfo expected;
     private object commandTarget;
-    private IntVec3 shotCell;
+    private IntVec3 shotCell = IntVec3.Invalid;
+    private int nextShotSearch;
     private int roundsBeforeReload = -1;
     private TurretStage turretStage;
 
@@ -75,12 +77,13 @@ internal sealed class HskFullGameplay
 
     internal HskFullGameplay(Map map, Building turret, Building wreck, Building_Casket crate, Thing meal, Thing wreckMeal,
         Pawn hauler, Thing item, IntVec3 storage, Pawn operatorPawn, Pawn opener, Pawn salvager, Pawn[] formation,
-        HskGateFixture gate, Building meleeTarget, List<Thing> created)
+        HskGateFixture gate, Building meleeTarget, IntVec3 firingCell, List<Thing> created)
     {
         this.map = map;
         this.meal = meal;
         this.wreckMeal = wreckMeal;
         this.hauler = hauler;
+        this.firingCell = firingCell;
         haulItem = item;
         stockpileCell = storage;
         Turret = turret;
@@ -225,7 +228,8 @@ internal sealed class HskFullGameplay
             bool incapacitated = Salvager.Downed || Salvager.Dead;
             bool marked = map.designationManager.DesignationOn(Wreck, DesignationDefOf.Deconstruct) != null;
             Report("wreck-food-loot", incapacitated ? "SKIP" : "FAIL",
-                $"salvage-{(incapacitated ? "worker-incapacitated" : "not-completed")}|job={Salvager.CurJobDef?.defName ?? "none"}|designated={marked}|worker={Salvager.thingIDNumber}|wreck={Wreck.thingIDNumber}", report);
+                $"salvage-{(incapacitated ? "worker-incapacitated" : "not-completed")}|job={Salvager.CurJobDef?.defName ?? "none"}|designated={marked}|worker={Salvager.thingIDNumber}|wreck={Wreck.thingIDNumber}" +
+                (incapacitated ? $"|health={string.Join(",", Salvager.health.hediffSet.hediffs.OrderByDescending(condition => condition.Severity).Take(4).Select(condition => condition.def.defName))}" : ""), report);
         }
 
         if (SnapOutAttemptProbe is not { } probe || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
@@ -288,21 +292,22 @@ internal sealed class HskFullGameplay
         {
             if (replay == null)
             {
+                if (TickPatch.Timer < nextShotSearch)
+                    return;
+                nextShotSearch = TickPatch.Timer + 30;
                 var gun = AccessTools.Property(Turret.GetType(), "AttackVerb")?.GetValue(Turret) as Verb;
                 var origin = Turret.Position;
                 int centerDistance = origin.DistanceToSquared(map.Center);
                 var otherPawns = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != Operator).Select(pawn => pawn.Position).ToArray();
                 shotCell = HskFixtureFootprint<IntVec3>.BurstTargets(GenRadial.RadialCellsAround(Turret.Position, 18f, false),
                         cell => cell.DistanceToSquared(origin), cell => cell.DistanceToSquared(map.Center) > centerDistance)
-                    .FirstOrFallback(cell => cell.InBounds(map) &&
+                    .Prepend(firingCell).Distinct()
+                    .FirstOrFallback(cell => cell.IsValid && cell.InBounds(map) &&
                         cell.GetThingList(map).All(thing => thing is Plant or Filth) && gun?.CanHitTarget(cell) == true &&
                         !GenSight.PointsOnLineOfSight(origin, cell).Any(point =>
                             otherPawns.Any(pawnCell => pawnCell.DistanceToSquared(point) <= 9)), IntVec3.Invalid);
                 if (!shotCell.IsValid)
-                {
-                    TurretBurstFailed("no-clear-turret-target", report);
                     return;
-                }
                 Start(actor, Turret, attack, () => attack.Invoke(Turret, new object[] { new LocalTargetInfo(shotCell) }));
                 return;
             }
@@ -409,7 +414,10 @@ internal sealed class HskFullGameplay
     {
         var gunner = Turret.GetComp<CompMannable>()?.ManningPawn;
         string command = replay == null ? "not-queued" : replay.Result(TickPatch.Timer) ?? "pending";
+        string reason = turretStage == TurretStage.Burst && nextShotSearch > 0 && !shotCell.IsValid
+            ? "no-clear-turret-target"
+            : "live-test-timeout";
         return FormattableString.Invariant(
-            $"live-test-timeout|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}");
+            $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={Operator.CurJobDef?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}");
     }
 }

@@ -4,22 +4,22 @@ Updated 2026-12-06. Quicktest supports co-op and reconnects. The next release mi
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
-| Commands with scenarios in the previous HSK inventory | 190 / 190 implemented | 0 |
-| New Work Tab and Extended Loadout commands | 7 / 7 implemented, 0 / 7 verified on both peers | 7 to verify |
-| Registered commands with a historical paired pass, before the new registrations | 185 / 643 verified | 458 |
+| Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
+| Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
+| Player registrations with a paired pass before and after rejoin | 192 / 650 verified | 458 |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- Run `27044-993-27061` reported 150 passes and nine skips initially, then 151 passes and eight skips after reconnect, with zero failures. CE loadout pickup, apparel, and the host UI passed. The run reconfirmed 182 of 643 commands. Seven CE cases and the Dubs Bad Hygiene kick action still require fixtures or active definitions. Rimatomics panel trade was skipped initially and passed after reconnect.
-- Work Tab now replays whole-day and hourly edits for work types and individual tasks, as well as the manual-priorities toggle. The local preset menu is disabled during co-op because it can replace a pawn's live priority tracker with a peer-local preset. Extended Loadout now replays both of its replacement picker handlers and rebuilds combined requirements. Two new `--test-all` scenarios exercise these handlers.
-- Quicktest has the new Release build. It passed 314 Multiplayer tests and 95 lab tests. Preflight recorded zero errors and 41 review items across 148 packages and 209 DLLs. The static audit reports six While You're Up paths that read render frames or current game speed.
-- Next, run `--test-all` to verify Work and Assign on both peers and refresh the registry. Repeat manual colony and battle stress past tick 33813, including regular Pick Up And Haul. [Test plan](COMMAND-TEST-PLAN.md)
+- Run `19001-11850-6848` passed both Work Tab and Extended Loadout scenarios in both phases. It recorded 153 passes with eight skips initially, then 150 passes, one failure and ten skips after rejoin. Both peers failed to find a safe turret target before issuing a shot, which also skipped reload. The salvage order replayed on both peers. Its live check skipped when the worker became incapacitated.
+- Quicktest reserves a clear firing lane with the turret footprint before placing other fixtures and retries when pawns temporarily block the shot. The salvage timeout now records the worker's main health conditions. The next paired run should exercise turret burst, reload and salvage after rejoin.
+- The updated Quicktest build passed 315 Multiplayer tests and profile preflight with zero errors and 41 review items.
+- Of the 458 unverified player registrations, 367 are attributed to RimWorld, 71 to Multiplayer, two to the shared filter API, eight to Snap Out, six to Combat Extended and four to Dubs Bad Hygiene. The report counts paired passes. Commands covered only indirectly or skipped because of missing fixtures can still appear unverified. Next, prioritize the missing CE fixtures and the base-game scheduling and policy controls. [Test plan](COMMAND-TEST-PLAN.md)
 
 ## Latest desync and open evidence
 
-- **Desync 59** occurred after the suite during manual play. At tick 33783, trace entry 98 starts from matching RNG and allocation state. The client continues While You're Up storage selection for pawn 28851 while the host has moved to a hediff check. The first differing candidate remains unknown. Multiplayer removes all hooks owned by While You're Up because its hauling decisions use local render frames, transient caches, and game speed. Regular Pick Up And Haul keeps its own hooks.
-- Both peers reported an unresolved Work Tab priority tracker pawn reference for `Thing_Alien_Nova774` during load. The stale reference's origin remains open. Desync 58 first showed a mood difference before the client drew inspiration RNG. Mood diagnostics and the optimizer allowlist are deployed. [Optimizer review](lab/PERFORMANCE-OPTIMIZER.md)
+- No new archive followed the latest run. Both logs confirm removal of While You're Up hooks on 21 targets. **Desync 59** first differed at tick 33783, where the client continued that mod's storage selection while the host proceeded to a hediff check. An extended manual stress retest is pending.
+- The startup reflection-only dependency warning still appears on both peers without the missing assembly name or a managed stack. The previous Work Tab stale tracker warning did not recur. Desync 58's earlier mood difference remains unattributed. [Optimizer review](lab/PERFORMANCE-OPTIMIZER.md)
 
 ## Evidence and history
 

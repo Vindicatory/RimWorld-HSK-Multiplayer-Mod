@@ -53,6 +53,20 @@ namespace Multiplayer.Tests
                 Is.EqualTo(new[] { 36, 100, 121, 16 }));
         }
 
+        [Test]
+        public void ReservesTheTurretAndFirstUnblockedLaneBeforeOtherFixtures()
+        {
+            var prepared = new List<int>();
+            var plan = new HskFixtureFootprint<int>(cell => cell != 8, prepared.Add);
+            int[] Lane(int target) => target == 9 ? new[] { 7, 8, 9 } : new[] { 3, 4, 5 };
+
+            Assert.That(plan.TryReserveFirstRoute(new[] { 1, 2 }, new[] { 9, 5 }, Lane, out int target), Is.True);
+            Assert.That(target, Is.EqualTo(5));
+            Assert.That(prepared, Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
+            Assert.That(plan.TryReserve(new[] { 4, 6 }), Is.False);
+            Assert.That(plan.TryReserve(new[] { 6, 7 }), Is.True);
+        }
+
         [TestCase(25f, 100)]
         [TestCase(8f, -1)]
         public void ApparelTargetSearchUsesTheFullVerbRange(float range, int expected)

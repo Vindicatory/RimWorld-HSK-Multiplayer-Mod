@@ -127,8 +127,13 @@ internal static partial class HskCommandFixtures
         string stage = "buildings and pawns";
         try
         {
+            var firingCell = IntVec3.Invalid;
             var turretCells = FindBuildingSite(map, footprint, turretDef, CandidateCells(map)
-                .Where(cell => cell.DistanceToSquared(map.Center) >= 625 && !cell.CloseToEdge(map, 16)));
+                .Distinct().OrderByDescending(cell => cell.DistanceToSquared(map.Center) >= 625 && !cell.CloseToEdge(map, 16)),
+                reserveSite: (cells, origin) => footprint.TryReserveFirstRoute(cells,
+                    GenAdj.CardinalDirections.Select(direction => origin + direction * 12)
+                        .OrderByDescending(cell => cell.DistanceToSquared(map.Center)),
+                    target => FiringLane(origin, target), out firingCell));
             if (!turretCells.Building.IsValid)
                 turretCells = ReserveBuilding(map, footprint, turretDef);
             var crateCells = ReserveBuilding(map, footprint, crateDef, dropMargin: 1);
@@ -177,7 +182,7 @@ internal static partial class HskCommandFixtures
             var gate = previous == null ? CreateGateFixture(map, footprint, created) : previous.Gate?.AfterReload(map, reloadedGate);
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
-                operatorPawn, opener, salvager, formation, gate, meleeTarget, created);
+                operatorPawn, opener, salvager, formation, gate, meleeTarget, firingCell, created);
             gameplay.ExtraIds.AddRange(haulWalls.Select(wall => wall.thingIDNumber));
             var switchFixtures = HskCommandScenarios.FixtureTypes
                 .Select(name => (Name: name, Def: SwitchFixtureDef(name), Room: HskCommandScenarios.NeedsRoom(name)))
@@ -225,7 +230,7 @@ internal static partial class HskCommandFixtures
             PrepareUtilityFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
-            report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count}");
+            report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
             return gameplay;
         }
         catch (Exception error)
@@ -459,7 +464,8 @@ internal static partial class HskCommandFixtures
     }
 
     private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint,
-        ThingDef def, IEnumerable<IntVec3> candidates = null, int dropMargin = 0)
+        ThingDef def, IEnumerable<IntVec3> candidates = null, int dropMargin = 0,
+        Func<IEnumerable<IntVec3>, IntVec3, bool> reserveSite = null)
     {
         foreach (var cell in candidates ?? CandidateCells(map))
         {
@@ -470,12 +476,17 @@ internal static partial class HskCommandFixtures
             foreach (var worker in access)
             {
                 var dropCells = dropMargin == 0 ? new[] { worker } : CellRect.CenteredOn(worker, dropMargin).Cells;
-                if (!occupied.Contains(worker) && footprint.TryReserve(occupied.Cells.Concat(dropCells)))
+                var cells = occupied.Cells.Concat(dropCells);
+                if (!occupied.Contains(worker) && (reserveSite?.Invoke(cells, cell) ?? footprint.TryReserve(cells)))
                     return (cell, worker);
             }
         }
         return (IntVec3.Invalid, IntVec3.Invalid);
     }
+
+    private static IEnumerable<IntVec3> FiringLane(IntVec3 origin, IntVec3 target) =>
+        new CellRect(Math.Min(origin.x, target.x), Math.Min(origin.z, target.z),
+            Math.Abs(origin.x - target.x) + 1, Math.Abs(origin.z - target.z) + 1).ExpandedBy(1).Cells;
 
     private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)
         .Concat(CellRect.WholeMap(map).Cells).Where(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8));

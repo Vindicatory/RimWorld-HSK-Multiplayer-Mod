@@ -20,6 +20,21 @@ internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepa
         return true;
     }
 
+    internal bool TryReserveFirstRoute(IEnumerable<T> worksite, IEnumerable<T> destinations,
+        Func<T, IEnumerable<T>> route, out T destination)
+    {
+        var site = worksite.ToArray();
+        foreach (var candidate in destinations)
+        {
+            if (!TryReserve(site.Concat(route(candidate))))
+                continue;
+            destination = candidate;
+            return true;
+        }
+        destination = default;
+        return false;
+    }
+
     internal static int BuildingArea(int width, int height, bool needsRoom) =>
         needsRoom ? (width + 4) * (height + 4) : width * height + 1;
 
