@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- These buildings have no architect category. Quicktest places them directly. -->
+  <ThingDef ParentName="BuildingBase" MayRequire="ceteam.combatextended">
+    <defName>HSK_QuicktestAutoloader</defName>
+    <label>Quicktest autoloader</label>
+    <description>An isolated Combat Extended ammunition fixture.</description>
+    <thingClass>CombatExtended.Building_AutoloaderCE</thingClass>
+    <tickerType>Normal</tickerType>
+    <drawerType>MapMeshAndRealTime</drawerType>
+    <altitudeLayer>Building</altitudeLayer>
+    <passability>PassThroughOnly</passability>
+    <graphicData>
+      <texPath>Things/Building/Misc/ToolCabinet</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+    </graphicData>
+    <statBases>
+      <MaxHitPoints>100</MaxHitPoints>
+      <ReloadSpeed>1</ReloadSpeed>
+    </statBases>
+    <building />
+    <comps>
+      <li Class="CombatExtended.CompProperties_AmmoUser">
+        <magazineSize>400</magazineSize>
+        <reloadTime>5</reloadTime>
+        <ammoSet>AmmoSet_145x114mm</ammoSet>
+      </li>
+    </comps>
+  </ThingDef>
+  <ThingDef ParentName="BuildingBase" MayRequire="dubwise.dubsbadhygiene">
+    <defName>HSK_QuicktestHygieneFixture</defName>
+    <label>Quicktest hygiene fixture</label>
+    <description>An isolated fixture for legacy hygiene assignments and designations.</description>
+    <thingClass>Building</thingClass>
+    <altitudeLayer>Building</altitudeLayer>
+    <passability>PassThroughOnly</passability>
+    <graphicData>
+      <texPath>Things/Building/Misc/ToolCabinet</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+    </graphicData>
+    <statBases>
+      <MaxHitPoints>100</MaxHitPoints>
+    </statBases>
+    <building />
+    <comps>
+      <li Class="DubsBadHygiene.CompProperties_AssignableToPawn_Fixture_Unused">
+        <CanHaveOwners>true</CanHaveOwners>
+        <CanSetGender>true</CanSetGender>
+      </li>
+      <li>
+        <compClass>DubsBadHygiene.CompKickOver</compClass>
+      </li>
+    </comps>
+  </ThingDef>
+</Defs>

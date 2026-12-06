@@ -59,7 +59,17 @@ The full runner tests the building switches as a batch. It prepares one building
 | Named HSK commands in the previous runtime inventory | 190 of 190 player commands have scenarios. The inventory also contains eight internal Snap Out registrations exercised through the calming job where applicable. | 0 |
 | New Work Tab and Extended Loadout registrations | Seven commands have scenarios. The next paired run will refresh the registry and verify replay. | 0 |
 
-The final batch covers 31 registry IDs in 19 cases. The suite enables two legacy cases (three commands) only when a loaded building definition actually uses `CompAssignableToPawn_FixtureUnused`. The pinned HSK definitions contain no such reference. The other 28 commands have scheduled scenarios in both phases. Actual passes and skips are in the paired run report.
+Quicktest now supplies hidden test buildings for the three legacy hygiene assignment registrations, the kick designation, and the Combat Extended autoloader. The definitions are part of the HSK profile overlay and require their respective mods. Actual passes and skips are in the paired run report.
+
+### Current registry backlog
+
+| Batch | Scenario work | Paired verification |
+| --- | --- | --- |
+| Combat Extended | Six registrations. Exercise turret reload, autoloader policy and reload controls, and mech ammo pickup plus single and batched magazine settings. | Pending |
+| Dubs Bad Hygiene | Four registrations. Toggle the kick designation, assign and clear a bed, and cycle the legacy gender setting. | Pending |
+| Snap Out | Eight registrations. Check the safety command, run both recovery job drivers, and observe reservation, toil creation, attempt, chance calculation, and message selection in the live calming job. | Pending |
+| Shared filter API | Two registrations. Edit and restore both quality and hit point ranges on a dedicated stockpile. | Pending |
+| Multiplayer | First 26 of 71 remaining registrations have scenarios. Cover 14 colony settings, six filter actions, and six caravan planning and transfer commands. Next are the remaining caravan and trade sessions. | Pending |
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 
@@ -92,7 +102,7 @@ Each peer writes `HSK-CommandCoverage-<token>-<phase>.tsv` in its save-data dire
 | Rename Everything and RimFridge | Rename items and a fridge, recolour single items and a group, remove names, and toggle stack merging | Compare name, colour and merge state for the addressed objects, including controls that reconstruct their target after serialization. |
 | Packable Containers and Tech Advancing | Change packing through the synchronized field and toggle, then edit a saved Tech Advancing setting | Compare the packing flag and the full settings vector, including restoration from the other peer. |
 | Defensive Positions advanced controls | Toggle the advanced layout and set the last used slot | Compare both saved values and restore them from alternate peers. |
-| Snap Out job | Give a calming order through the mod's work giver | Check the target, reservation, and live interaction result. The eight internal registrations are accounted for through the gameplay path. |
+| Snap Out job | Give a calming order through the mod's work giver. Run safety and recovery jobs on separate fixture pawns. | Check the target, reservation, helper outputs, and live interaction. Record internal registrations only when the corresponding gameplay path is observed. |
 | Set Up Camp | Activate the camp gizmo on a disposable caravan | Require a new camp map and successful arrival of the fixture pawn, then return to the home map. |
 | CE autoloader | Toggle replacement policy and ask the loader to reload a neighboring turret | Compare the persistent policy and reload target. The pinned Quicktest profile has no active autoloader definition. |
 | CE bipod | Deploy and close from the drafted weapon's gizmos | Require matching manual deploy requests and cleared close state. The case checks the order while paused. |

@@ -26,6 +26,8 @@ internal static partial class HskCommandScenarios
             yield return ("tech-advancing-settings", run => run.PrepareTechSettings());
             yield return ("defensive-advanced-controls", run => run.PrepareAdvancedFormation());
             yield return ("snap-out-calm-order", run => run.PrepareSnapOutOrder());
+            yield return ("snap-out-safety-attempt", run => run.PrepareSnapOutSafetyAttempt());
+            yield return ("snap-out-recovery-drivers", run => run.PrepareSnapOutDrivers());
             yield return ("setup-camp-create-and-enter", run => run.PrepareCampOrder());
         }
 

@@ -54,8 +54,11 @@ internal sealed class HskFullGameplay
     private Thing TurretAmmo { get; }
     internal Dictionary<string, Building> SwitchBuildings { get; } = new();
     internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
+    internal Zone_Stockpile FilterStockpile { get; set; }
     internal RimWorld.Planet.Caravan TestCaravan { get; set; }
     internal HskMapEventProbe SnapOutAttemptProbe { get; set; }
+    internal HashSet<(Pawn Pawn, MethodBase Method)> SnapOutDriverObservations { get; } = new();
+    internal Dictionary<MethodBase, string> SnapOutCalmObservations { get; } = new();
     internal List<int> ExtraIds { get; } = new();
     internal HashSet<int> IrrigationZones { get; } = new();
     internal Building Wreck { get; }
@@ -161,6 +164,13 @@ internal sealed class HskFullGameplay
         ids.UnionWith(Formation.Select(pawn => pawn.thingIDNumber));
         ids.UnionWith(SwitchBuildings.Values.Select(building => building.thingIDNumber));
         ids.UnionWith(ExtraIds);
+        if (ExtraFixtures.GetValueOrDefault("ce-autoloader") is { } originalLoader &&
+            loadedMap.listerThings.AllThings.FirstOrDefault(thing => thing.thingIDNumber == originalLoader.thingIDNumber) is { } loader)
+        {
+            // The autoloader drops ammunition during despawn. Keep that stack out of the replacement fixture.
+            var loaderAmmo = AccessTools.Property(loader.GetType(), "CompAmmoUser").GetValue(loader);
+            AccessTools.Property(loaderAmmo.GetType(), "CurMagCount").SetValue(loaderAmmo, 0);
+        }
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         foreach (var thing in loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
@@ -168,6 +178,8 @@ internal sealed class HskFullGameplay
             thing.Destroy(DestroyMode.Vanish);
         if (loadedMap.zoneManager.ZoneAt(stockpileCell) is Zone_Stockpile { label: HskHaulScenario.StockpileLabel } stockpile)
             stockpile.Delete();
+        if (FilterStockpile != null)
+            loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FilterStockpile.ID)?.Delete();
     }
 
     internal (string Status, string Evidence) CheckEmptyInventory()
@@ -240,8 +252,14 @@ internal sealed class HskFullGameplay
             var (result, reason) = probe.ObserveCalming(timestamp, counselor.Downed || counselor.Dead,
                 subject.Downed || subject.Dead, subject.InMentalState, timedOut);
             if (result != null)
+            {
+                string observed = string.Join(",", SnapOutCalmObservations.OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
+                    .Select(pair => $"{pair.Key.Name}:{pair.Value}"));
                 Report(SnapOutAttempt, result,
-                    $"{reason}|pawn={subject.thingIDNumber}|order-map-tick={probe.StartedAt}|attempt={timestamp}|mental={subject.MentalState?.def.defName ?? "none"}|counselor={counselor.thingIDNumber}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|rng={map.AsyncTime().randState:X16}", report);
+                    $"{reason}|pawn={subject.thingIDNumber}|order-map-tick={probe.StartedAt}|attempt={timestamp}|mental={subject.MentalState?.def.defName ?? "none"}|counselor={counselor.thingIDNumber}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|rng={map.AsyncTime().randState:X16}|observed={observed}", report);
+                if (result == "PASS" && HskFullQuicktest.Active)
+                    HskFullQuicktest.RecordCoverage(SnapOutCalmObservations.Keys.ToDictionary(HskCommandScenarios.WireCommandId, _ => SnapOutAttempt));
+            }
         }
 
         if (Operator.Downed || Operator.Dead)
@@ -361,7 +379,11 @@ internal sealed class HskFullGameplay
         if (outcome != null && outcome != "replayed")
             Report(Reload, "FAIL", outcome, report);
         else if (outcome == "replayed" && Rounds > roundsBeforeReload)
+        {
             Report(Reload, "PASS", TurretEvidence(replay.Tick), report);
+            if (HskFullQuicktest.Active)
+                HskFullQuicktest.RecordCoverage(new() { [HskCommandScenarios.WireCommandId(reload)] = Reload });
+        }
     }
 
     private void TurretBurstFailed(string evidence, Action<string, string, string> report)

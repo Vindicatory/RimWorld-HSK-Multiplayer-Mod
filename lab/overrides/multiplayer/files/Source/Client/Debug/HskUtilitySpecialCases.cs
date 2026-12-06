@@ -41,6 +41,43 @@ internal static partial class HskCommandScenarios
             }), counselor.thingIDNumber);
         }
 
+        private Prepared PrepareSnapOutSafetyAttempt()
+        {
+            if (OrderFixture("snap-out-safety-attempt") is not Pawn pawn || pawn.ownership.OwnedRoom == null)
+                return Prepared.Skip("no-snap-out-owned-room");
+            var command = Command(AccessTools.TypeByName("SnapOut.SnapUtils"), "AttemptSendSafety");
+            var previous = pawn.CurJob;
+            bool Accepted() => pawn.CurJob == previous || pawn.CurJobDef?.defName == "SnapOut_GoToSafetyJob";
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(1, null, command, () => new object[] { pawn }, () => Accepted().ToString(), "True")
+                    with { Details = () => $"safety-attempt={pawn.thingIDNumber}/{pawn.CurJobDef?.defName ?? "none"}" },
+            }), pawn.thingIDNumber);
+        }
+
+        private Prepared PrepareSnapOutDrivers()
+        {
+            if (OrderFixture("snap-out-safety-driver") is not Pawn safety || safety.ownership.OwnedRoom == null ||
+                OrderFixture("snap-out-recovery-driver") is not Pawn recovery)
+                return Prepared.Skip("no-snap-out-driver-fixtures");
+            var entry = Command(typeof(Pawn_JobTracker), "TryTakeOrderedJob");
+            Step Start(int actor, Pawn pawn, string name)
+            {
+                var def = DefDatabase<JobDef>.GetNamed(name);
+                var driver = AccessTools.DeclaredMethod(def.driverClass, "MakeNewToils");
+                string Read() => pawn.CurJobDef == def && pawn.CurJob.targetB.Thing == pawn &&
+                    fixtures.SnapOutDriverObservations.Contains((pawn, driver)) ? name : "missing-driver-toils";
+                return new Step(players[actor], pawn.jobs, entry,
+                    () => () => pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(def), JobTag.Misc),
+                    Read, name, ObservedSimulation: driver);
+            }
+            return new Prepared(new Queue<Step>(new[]
+            {
+                Start(1, safety, "SnapOut_GoToSafetyJob"),
+                Start(0, recovery, "SnapOut_SnappingOutJob"),
+            }), safety.thingIDNumber);
+        }
+
         private Prepared PrepareCampOrder()
         {
             var caravan = fixtures.TestCaravan;

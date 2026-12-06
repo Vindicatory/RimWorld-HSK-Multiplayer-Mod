@@ -22,7 +22,9 @@ internal static partial class HskCommandFixtures
         var kind = DefDatabase<PawnKindDef>.AllDefsListForReading
             .Where(k => k.race?.race?.IsMechanoid == true &&
                 k.race.comps?.Any(c => mechType.IsAssignableFrom(c.compClass)) == true)
-            .OrderBy(k => k.defName, StringComparer.Ordinal).FirstOrDefault();
+            .OrderByDescending(k => k.defName == "Mech_Lancer")
+            .ThenByDescending(k => k.weaponTags?.Count > 0)
+            .ThenBy(k => k.defName, StringComparer.Ordinal).FirstOrDefault();
         if (kind == null) return;
         var origin = CandidateCells(map).FirstOrFallback(c =>
             footprint.TryReserve(new CellRect(c.x, c.z, 3, 2).Cells), IntVec3.Invalid);
@@ -36,7 +38,9 @@ internal static partial class HskCommandFixtures
             var mech = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true,
                 canGeneratePawnRelations: false, dontGiveWeapon: true));
             created.Add(mech);
-            if (mech.equipment == null || mech.drafter == null)
+            var cell = origin + new IntVec3(i * 2, 0, 0);
+            GenSpawn.Spawn(mech, cell, map);
+            if (mech.equipment == null)
             {
                 mech.Destroy();
                 continue;
@@ -49,9 +53,8 @@ internal static partial class HskCommandFixtures
             var mechAmmo = mech.AllComps.First(mechType.IsInstanceOfType);
             ((IDictionary)loadouts.GetValue(mechAmmo))[ammoDef] = i == 0 ? 2 : 1;
 
-            var cell = origin + new IntVec3(i * 2, 0, 0);
-            GenSpawn.Spawn(mech, cell, map);
-            mech.drafter.Drafted = true;
+            if (mech.drafter != null)
+                mech.drafter.Drafted = true;
             mech.jobs.StartJob(JobMaker.MakeJob(JobDefOf.Wait), JobCondition.InterruptForced);
             var stack = ThingMaker.MakeThing(ammoDef);
             created.Add(stack);
@@ -85,14 +88,12 @@ internal static partial class HskCommandScenarios
                 pawn.inventory.innerContainer.TotalStackCountOfDef(stack.def);
             if (count <= 0 || count > stack.stackCount) return Prepared.Skip("fixture-ammo-within-loadout");
             var command = Command(type, "TakeAmmoNow");
-            Action Control() => mechAmmo.CompGetGizmosExtra().OfType<Command_Action>()
-                .FirstOrDefault(g => !g.Disabled && g.action?.Method == command)?.action;
             string Read() => string.Join(",", pawn.jobs.AllJobs()
                 .Where(job => job.def.defName == "MTA_TakeAmmo")
                 .Select(job => $"{job.targetA.Thing?.thingIDNumber}/{job.count}"));
             return new Prepared(new Queue<Step>(new[]
             {
-                new Step(players[1], mechAmmo, command, Control, Read, $"{stack.thingIDNumber}/{count}"),
+                InvokeStep(1, mechAmmo, command, () => Array.Empty<object>(), Read, $"{stack.thingIDNumber}/{count}"),
             }), pawn.thingIDNumber);
         }
 

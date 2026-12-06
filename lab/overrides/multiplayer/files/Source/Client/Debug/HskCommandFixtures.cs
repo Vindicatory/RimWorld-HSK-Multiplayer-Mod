@@ -124,6 +124,7 @@ internal static partial class HskCommandFixtures
 
         var created = new List<Thing>();
         Zone_Stockpile stockpile = null;
+        Zone_Stockpile filterStockpile = null;
         string stage = "buildings and pawns";
         try
         {
@@ -183,6 +184,15 @@ internal static partial class HskCommandFixtures
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
                 operatorPawn, opener, salvager, formation, gate, meleeTarget, firingCell, created);
+            var filterCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
+            if (filterCell.IsValid)
+            {
+                filterStockpile = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager) { label = "HSK filter fixture" };
+                map.zoneManager.RegisterZone(filterStockpile);
+                filterStockpile.AddCell(filterCell);
+                filterStockpile.settings.filter.SetDisallowAll();
+                gameplay.FilterStockpile = filterStockpile;
+            }
             gameplay.ExtraIds.AddRange(haulWalls.Select(wall => wall.thingIDNumber));
             var switchFixtures = HskCommandScenarios.FixtureTypes
                 .Select(name => (Name: name, Def: SwitchFixtureDef(name), Room: HskCommandScenarios.NeedsRoom(name)))
@@ -236,6 +246,7 @@ internal static partial class HskCommandFixtures
         catch (Exception error)
         {
             stockpile?.Delete();
+            filterStockpile?.Delete();
             foreach (var thing in Enumerable.Reverse(created).Where(thing => !thing.Destroyed))
                 thing.Destroy(DestroyMode.Vanish);
             foreach (var (cell, surface, under) in paved)
