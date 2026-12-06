@@ -39,7 +39,7 @@ internal static partial class HskCommandScenarios
         }
     }
 
-    private static void RemoveFixtureCaravans(Pawn[] pawns)
+    internal static void RemoveFixtureCaravans(Pawn[] pawns)
     {
         if (pawns == null) return;
         var caravans = pawns.Select(pawn => pawn.GetCaravan()).Where(caravan => caravan != null).Distinct().ToArray();

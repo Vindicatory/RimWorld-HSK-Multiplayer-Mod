@@ -106,11 +106,35 @@ internal static partial class HskCommandScenarios
         private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> WorldCases()
         {
             yield return ("mp-quest-choice", run => run.QuestChoice());
+            yield return ("mp-quest-accept", run => run.QuestAccept());
             yield return ("mp-node-tree-option", run => run.DialogOption(false));
             yield return ("mp-persistent-dialog-version", run => run.DialogOption(true));
             yield return ("mp-styling", run => run.Styling());
             yield return ("mp-world-registration", run => run.WorldRegistration());
             yield return ("mp-faction-relation", run => run.FactionRelation());
+        }
+
+        private Prepared QuestAccept()
+        {
+            if (fixtures.ScenarioQuest != null || ColonyPawn is not { Spawned: true } pawn)
+                return Prepared.Skip("no-quest-acceptance-fixture");
+            Quest quest = null;
+            colonyCleanup.Add((() => quest != null && Find.QuestManager.Contains(quest),
+                () => SetWorldFixture(fixtures, map, SessionFixtureAction.RemoveQuest)));
+            var accept = Command(typeof(Quest), nameof(Quest.Accept));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                SessionFixtureStep(SessionFixtureAction.CreateQuest, () =>
+                {
+                    quest = fixtures.ScenarioQuest;
+                    return (quest?.State == QuestState.NotYetAccepted && Find.QuestManager.Contains(quest)).ToString();
+                }, "True"),
+                SessionEdit(1, accept, () => quest,
+                    () => (quest.State == QuestState.Ongoing && quest.AccepterPawn == pawn && quest.acceptanceTick >= 0).ToString(),
+                    "True", pawn),
+                SessionFixtureStep(SessionFixtureAction.RemoveQuest,
+                    () => (!Find.QuestManager.Contains(quest) && fixtures.ScenarioQuest == null).ToString(), "True"),
+            }), pawn.thingIDNumber);
         }
 
         private Prepared QuestChoice()

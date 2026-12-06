@@ -123,7 +123,20 @@ The next batch adds 16 full-suite scenarios for 22 registrations without a paire
 | Matching zones | 2 | Create a stockpile from the trade beacon and a growing zone from the sun lamp. Compare the exact cells and delete the temporary zones. |
 | Gear | 3 | Drop one inventory item, order ingestion of the selected meal, and clear an apparel force flag while the pawn keeps wearing the item. |
 
-All 22 await paired verification. Another 257 of 279 registrations in the latest pending inventory are outside this batch.
+All 22 await paired verification.
+
+### Cargo and caravan actions
+
+This batch adds 12 scenarios and extends the existing portal scenario. It addresses 17 registrations without a paired pass in run `25807-30466-3176`.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Containers and gene banks | 5 | Eject contents from a grave, crate, regular cryptosleep casket and ancient cryptosleep casket. Drop a genepack through the contents tab. Check the released object, its cell, and remaining contents. |
+| Transport and portal loading | 5 | Open a pod loading session through its native command, reduce queued cargo, eject loaded cargo, and cancel a pod and portal load. |
+| Caravan actions | 5 | Order a route, pause and resume, equip and stow an item, and merge two selected caravans. Check the destination, gear ownership and surviving caravan ID. |
+| Quest and construction | 2 | Accept a fixture quest and cancel a reinstall blueprint while retaining the original building. |
+
+All 17 await paired verification. Across the map and cargo batches, 39 of the 279 pending registrations have new scenarios and 240 fall outside these batches.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

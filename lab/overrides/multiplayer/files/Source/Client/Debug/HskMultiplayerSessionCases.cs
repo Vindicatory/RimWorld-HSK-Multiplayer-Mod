@@ -59,6 +59,7 @@ internal static partial class HskCommandScenarios
         OpenWorldMenuTarget, CloseWorldMenuTarget,
         RetireCeAutoloader,
         CloseLeakedSessions,
+        CreateActionCaravan, CreateActionCaravanPair, CreateGearCaravan, RemoveActionCaravans,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -96,6 +97,12 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.CreateSplitCaravan:
             case SessionFixtureAction.RemoveSplitCaravans:
                 SetCaravanFixture(fixtures, map, action);
+                break;
+            case SessionFixtureAction.CreateActionCaravan:
+            case SessionFixtureAction.CreateActionCaravanPair:
+            case SessionFixtureAction.CreateGearCaravan:
+            case SessionFixtureAction.RemoveActionCaravans:
+                SetCaravanActionFixture(fixtures, map, action);
                 break;
             case SessionFixtureAction.ClearEmbryoBill:
             case SessionFixtureAction.ClearSelfCast:

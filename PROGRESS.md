@@ -12,15 +12,16 @@ Updated 2026-12-06. Estimated project readiness is 60%, with combat and recovery
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
 | Synchronized base-game and DLC settings | 63 / 63 implemented and verified | 0 against this batch |
 | Building ownership, animal controls, matching zones and gear actions | 22 / 22 have scenarios | 22 awaiting a paired pass |
+| Cargo, caravan and world interface actions | 17 / 17 have scenarios | 17 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- The next full suite includes 16 scenarios for 22 registrations absent from the paired passes in run `25807-30466-3176`. The other 257 of 279 pending registrations are outside this batch. [Map action cases](COMMAND-TEST-PLAN.md#map-actions)
+- The full suite adds 22 map registrations and 17 cargo and caravan registrations to the latest pending inventory. All 39 await paired passes. Another 240 of the 279 pending registrations are outside these two batches. [Map actions](COMMAND-TEST-PLAN.md#map-actions) [Cargo and caravan actions](COMMAND-TEST-PLAN.md#cargo-and-caravan-actions)
 - Run `25807-30466-3176` lost its final report after both games hit RimWorld's logging limit. Matching assertions from attempts 0 and 2 and their four retained inventories verify 372/651 registrations, including all 63 settings. Twelve of 15 colony-management scenarios passed on both peers in both phases. Native work priority and bed unassignment failed, and research had no available project. Quicktest now reopens logging when the limit is reached. [Scenario groups](COMMAND-TEST-PLAN.md#synchronized-settings)
 - Ritual replay now resolves the exact confirmation overload. Bed unassignment reads the live assignment view, planting cancellation preserves its synchronized call boundary, and the work-priority check reads the native value alongside separate Work Tab tests. Recheck these actions in the next paired run.
 - CE turret reload no longer resolves the interaction cell while rebuilding toils before map spawn. Quicktest stops fixture jobs before discarding their targets and retires unused faction-test pawns before saving.
-- The map-action build is installed in Quicktest. All 323 Multiplayer tests passed, and preflight found zero errors across 148 packages. The previous recovery build also passed all 98 Lab tests.
+- The cargo and caravan build is installed in Quicktest. All 323 Multiplayer tests passed, and preflight found zero errors across 148 packages.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.
 - The compatibility inventory now records paired results for work priorities, loadouts, defensive positions, hygiene, reactor controls, hospitality, and other Quicktest scenarios. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence)
 

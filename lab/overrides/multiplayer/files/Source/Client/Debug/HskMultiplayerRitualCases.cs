@@ -63,6 +63,7 @@ internal static partial class HskCommandScenarios
             var sessions = map.MpComp().sessionManager;
             MapPortalSession Current() => sessions.AllSessions.OfType<MapPortalSession>().FirstOrDefault(value => value.portal == portal);
             if (Current() != null) return Prepared.Skip("existing-portal-session");
+            colonyCleanup.Add((() => portal.Spawned, () => SetRitualFixture(fixtures, map, SessionFixtureAction.ClearPortal)));
             MapPortalSession session = null;
             Transferable Passenger() => session.GetTransferableByThingId(pawn.thingIDNumber);
             Step Open(int actor) => InvokeStep(actor, null, Command(typeof(MapPortalSession), "CreateSession"),
@@ -83,6 +84,9 @@ internal static partial class HskCommandScenarios
                 TransferSelection(1, () => session, Passenger, 1),
                 SessionEdit(0, PortalMethod(nameof(MapPortalSession.TryAccept)), () => session,
                     () => (Current() == null && portal.leftToLoad.Any(item => item.things.Contains(pawn) && item.CountToTransfer == 1)).ToString(), "True"),
+                InvokeStep(1, portal, Command(typeof(MapPortal), nameof(MapPortal.CancelLoad)), () => Array.Empty<object>(),
+                    () => (!portal.LoadInProgress && portal.leftToLoad.NullOrEmpty() && !portal.GetDirectlyHeldThings().Contains(pawn)).ToString(),
+                    "True"),
                 SessionFixtureStep(SessionFixtureAction.ClearPortal, () => (!portal.Spawned).ToString(), "True"),
             }), portal.thingIDNumber);
         }

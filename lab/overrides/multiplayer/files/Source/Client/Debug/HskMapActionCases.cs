@@ -137,14 +137,14 @@ internal static partial class HskCommandScenarios
             }), pawn.thingIDNumber);
         }
 
-        private static void UsingSelection(Pawn pawn, Action action)
+        private static void UsingSelection(Thing thing, Action action)
         {
             var selector = Find.Selector;
             var previous = selector.SelectedObjects.ToArray();
             selector.ClearSelection();
             try
             {
-                selector.Select(pawn, false, false);
+                selector.Select(thing, false, false);
                 action();
             }
             finally

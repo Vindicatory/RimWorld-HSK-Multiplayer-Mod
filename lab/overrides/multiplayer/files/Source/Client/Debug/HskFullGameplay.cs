@@ -60,6 +60,8 @@ internal sealed class HskFullGameplay
     internal Zone_Stockpile FilterStockpile { get; set; }
     internal TradeShip ScenarioTradeShip { get; set; }
     internal Pawn[] SplitCaravanPawns { get; set; }
+    internal Pawn[] ActionCaravanPawns { get; set; }
+    internal Thing ActionCaravanWeapon { get; set; }
     internal Quest ScenarioQuest { get; set; }
     internal Dialog_NodeTree ScenarioDialog { get; set; }
     internal PersistentDialog ScenarioPersistentDialog { get; set; }
@@ -200,6 +202,12 @@ internal sealed class HskFullGameplay
         ids.UnionWith(SwitchBuildings.Values.Select(building => building.thingIDNumber));
         ids.UnionWith(ExtraIds);
         RetireAutoloaderFixture(loadedMap);
+        if (ActionCaravanPawns is { } oldCaravanPawns)
+        {
+            var caravanIds = oldCaravanPawns.Select(pawn => pawn.thingIDNumber).ToHashSet();
+            HskCommandScenarios.RemoveFixtureCaravans(Find.WorldPawns.AllPawnsAliveOrDead
+                .Where(pawn => caravanIds.Contains(pawn.thingIDNumber)).ToArray());
+        }
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
