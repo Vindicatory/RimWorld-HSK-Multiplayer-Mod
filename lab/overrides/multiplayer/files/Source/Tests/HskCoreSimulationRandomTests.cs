@@ -28,9 +28,43 @@ namespace Multiplayer.Tests
         public void Setup()
         {
             Client.Multiplayer.Client = new object();
+            RimWorld.WorkGiver.SpeculativeIds = 0;
             Rand.State = 100;
             UnityEngine.Random.Result = 3;
             Scribe.Values.Clear();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MedicalAndOtherWorkIsNotProbedByTheRefuelThrottle(bool reloading)
+        {
+            if (reloading)
+            {
+                Client.Multiplayer.Client = null;
+                Client.Multiplayer.reloading = true;
+            }
+            bool allowed = true;
+            var patient = new RimWorld.WorkGiver { OffersJob = true };
+            Assert.That(Patch_JobGiver_Work_PawnCanUseWorkGiver.Prefix(patient, ref allowed), Is.True);
+            Assert.That(allowed, Is.True);
+            Assert.That(RimWorld.WorkGiver.SpeculativeIds, Is.Zero);
+            Assert.That(Rand.State, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void PreservesTheTwoRefuelThrottlesAndSinglePlayerBehavior()
+        {
+            foreach (var scanner in new RimWorld.WorkGiver[] { new RimWorld.WorkGiver_Refuel(), new RimWorld.WorkGiver_Refuel_Turret() })
+            {
+                bool allowed = true;
+                Assert.That(Patch_JobGiver_Work_PawnCanUseWorkGiver.Prefix(scanner, ref allowed), Is.False);
+                Assert.That(allowed, Is.False);
+            }
+            Client.Multiplayer.Client = null;
+            bool result = false;
+            Assert.That(Patch_JobGiver_Work_PawnCanUseWorkGiver.Prefix(new RimWorld.WorkGiver { OffersJob = true }, ref result), Is.True);
+            Assert.That(RimWorld.WorkGiver.SpeculativeIds, Is.EqualTo(1));
+            Assert.That(Rand.State, Is.EqualTo(101));
         }
 
         [TearDown]
@@ -422,6 +456,43 @@ namespace UnityEngine
     }
 
     internal readonly record struct Vector2(float x, float y);
+}
+
+namespace RimWorld
+{
+    internal class WorkGiver
+    {
+        public static int SpeculativeIds;
+        public bool OffersJob;
+
+        public virtual object? NonScanJob()
+        {
+            if (!OffersJob) return null;
+            _ = Rand.Int;
+            SpeculativeIds++;
+            return new object();
+        }
+    }
+
+    internal sealed class WorkGiver_Refuel : WorkGiver { }
+    internal sealed class WorkGiver_Refuel_Turret : WorkGiver { }
+}
+
+namespace SK
+{
+    internal static class Patch_JobGiver_Work_PawnCanUseWorkGiver
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool Prefix(RimWorld.WorkGiver giver, ref bool allowed)
+        {
+            if (giver.NonScanJob() == null && giver is RimWorld.WorkGiver_Refuel or RimWorld.WorkGiver_Refuel_Turret)
+            {
+                allowed = false;
+                return false;
+            }
+            return true;
+        }
+    }
 }
 
 namespace Verse

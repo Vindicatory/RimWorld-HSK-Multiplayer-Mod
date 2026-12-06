@@ -101,7 +101,7 @@ public static partial class AssemblyAudit
         Dictionary<int, int>? byOffset = null;
         for (int i = 0; i < body.Count; i++)
         {
-            if (!body[i].IsCall || body[i].Symbol is not Call call || !AllocatesId(call))
+            if (!body[i].IsCall || body[i].Symbol is not Call call)
                 continue;
             int next = i + 1;
             while (next < body.Count && body[next].Code == OpCodes.Nop)
@@ -109,6 +109,14 @@ public static partial class AssemblyAudit
             if (next == body.Count)
                 continue;
             var use = body[next];
+            if (call.Name == "NonScanJob" && call.Type.StartsWith("RimWorld.WorkGiver", StringComparison.Ordinal) &&
+                (use.Code == OpCodes.Brfalse || use.Code == OpCodes.Brfalse_S || use.Code == OpCodes.Brtrue || use.Code == OpCodes.Brtrue_S ||
+                    (use.Code == OpCodes.Ldnull && next + 1 < body.Count && (body[next + 1].Code == OpCodes.Ceq || body[next + 1].Code == OpCodes.Cgt_Un))))
+                findings.Add(Finding("Shared ID", method, body[i].Offset,
+                    $"{call} is used only as a null check at IL_{use.Offset:X4}; the speculative job can consume a shared ID"));
+
+            if (!AllocatesId(call))
+                continue;
             if (use.Code == OpCodes.Pop)
             {
                 findings.Add(Finding("Shared ID", method, body[i].Offset, $"{call} result discarded at IL_{use.Offset:X4}"));

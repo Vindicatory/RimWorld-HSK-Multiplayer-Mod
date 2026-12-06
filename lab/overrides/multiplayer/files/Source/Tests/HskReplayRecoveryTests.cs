@@ -40,6 +40,16 @@ public class HskReplayRecoveryTests
     }
 
     [Test]
+    public void MatchingZonesMaySplitTheAreaButMustCoverEachCellExactlyOnce()
+    {
+        var expected = new HashSet<int> { 1, 2, 5, 6 };
+        Assert.That(HskReplayCompatibility.ZonesMatchCells(expected, new[] { new[] { 5, 6 }, new[] { 2, 1 } }), Is.True);
+        Assert.That(HskReplayCompatibility.ZonesMatchCells(expected, new[] { new[] { 1, 2 }, new[] { 5 } }), Is.False);
+        Assert.That(HskReplayCompatibility.ZonesMatchCells(expected, new[] { new[] { 1, 2, 3 }, new[] { 5, 6 } }), Is.False);
+        Assert.That(HskReplayCompatibility.ZonesMatchCells(expected, new[] { new[] { 1, 2 }, new[] { 2, 5, 6 } }), Is.False);
+    }
+
+    [Test]
     public void ReloadRebuildDefersBothInteractionCellReadsAndPreservesAmmoTravel()
     {
         var code = ReloadBody();

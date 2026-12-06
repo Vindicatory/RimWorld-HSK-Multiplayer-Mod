@@ -97,8 +97,10 @@ internal static partial class HskCommandScenarios
                 !vat.GetDirectlyHeldThings().Contains(child))
                 return Prepared.Skip("no-occupied-growth-vat");
             return SingleDeviceStep(vat, DeviceGizmo(1, vat, vat, "<GetGizmos>b__85_1", vat.GetGizmos,
-                () => (!vat.Working && vat.SelectedPawn == null && child.Spawned && child.Map == map &&
-                    !child.health.hediffSet.HasHediff(HediffDefOf.VatGrowing)).ToString(), "True",
+                () => (!vat.Working && vat.SelectedPawn == null && vat.GetDirectlyHeldThings().Count == 0 &&
+                    child.Spawned && child.Map == map &&
+                    (child.health.hediffSet.GetFirstHediffOfDef(HediffDefOf.VatGrowing) is not { } growth ||
+                        growth.TryGetComp<HediffComp_VatGrowing>()?.CompShouldRemove == true)).ToString(), "True",
                 visibleLabel: "CommandCancelGrowth".Translate().ToString()));
         }
 

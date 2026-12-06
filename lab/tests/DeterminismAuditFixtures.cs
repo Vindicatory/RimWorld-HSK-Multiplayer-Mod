@@ -37,6 +37,10 @@ namespace AuditFixtures
 
         public static int ReturnId() => RimWorld.UniqueIDsManager.GetNextJobID();
 
+        public static bool ProbeWorkGiver(RimWorld.WorkGiver giver) => giver.NonScanJob() != null;
+
+        public static Verse.Job ChooseNonScanWork(RimWorld.WorkGiver giver) => giver.NonScanJob();
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Publish(Verse.Job job) => GC.KeepAlive(job);
     }
@@ -132,6 +136,14 @@ namespace AuditFixtures
             profile.SetMode,
             profile.ClearPreview,
         };
+    }
+}
+
+namespace RimWorld
+{
+    internal sealed class WorkGiver
+    {
+        public Verse.Job NonScanJob() => Verse.JobMaker.MakeJob();
     }
 }
 

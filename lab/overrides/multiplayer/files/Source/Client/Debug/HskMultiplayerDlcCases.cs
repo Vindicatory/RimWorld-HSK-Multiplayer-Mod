@@ -125,16 +125,13 @@ internal static partial class HskCommandScenarios
                 candidate => candidate.InBounds(map) && plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
             if (!cell.IsValid) return Prepared.Skip("no-valid-planting-cell");
             var sync = Command(typeof(SyncMethods), "CompPlantable_AddCell");
-            var clear = Command(typeof(HskPlantingGizmos), nameof(HskPlantingGizmos.ClearPlantingCells));
             string Read() => (plantable.PlantCells.Count == 1 && plantable.PlantCells[0] == cell).ToString();
             Step Queue(int actor) => InvokeStep(actor, null, sync, () => new object[] { cell, plantable }, Read, "True");
             return new Prepared(new Queue<Step>(new[]
             {
                 Queue(1),
                 Queue(0),
-                new Step(players[1], null, clear,
-                    () => plantable.CompGetGizmosExtra().OfType<Command_Action>()
-                        .Single(command => command.hotKey == KeyBindingDefOf.Designator_Cancel).action,
+                DeviceGizmo(1, seed, plantable, "<CompGetGizmosExtra>b__8_0", plantable.CompGetGizmosExtra,
                     () => plantable.PlantCells.Count.ToString(), "0"),
             }), seed.thingIDNumber);
         }

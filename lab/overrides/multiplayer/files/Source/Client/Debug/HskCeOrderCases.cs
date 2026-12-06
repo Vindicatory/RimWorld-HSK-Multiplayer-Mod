@@ -16,6 +16,11 @@ internal static partial class HskCommandScenarios
     private sealed partial class Run
     {
         private Thing OrderFixture(string key) => fixtures.ExtraFixtures.GetValueOrDefault(key);
+        private IEnumerable<Thing> ActiveCeOrderFixtures() => fixtures.ExtraFixtures
+            .Where(pair => !pair.Value.Destroyed && (pair.Key.StartsWith("ce-orders-", StringComparison.Ordinal) ||
+                pair.Key.StartsWith("ce-order-", StringComparison.Ordinal) || pair.Key.StartsWith("ce-pickup-", StringComparison.Ordinal) ||
+                pair.Key is "ce-loadout-worker" or "ce-loadout-request"))
+            .Select(pair => pair.Value);
         private Pawn OrderWorker => OrderFixture("ce-orders-worker") as Pawn;
         private static Type CeOrders => Ce("HarmonyCE.FloatMenuMakerMap_Modify_AddHumanlikeOrders");
 

@@ -45,6 +45,31 @@ internal static class HskCoreSimulationRandom
     }
 
     [HarmonyPatch]
+    private static class RefuelWorkThrottle
+    {
+        private static readonly MethodInfo target = Methods("SK.Patch_JobGiver_Work_PawnCanUseWorkGiver", "Prefix")
+            .OfType<MethodInfo>().SingleOrDefault(method => method.ReturnType == typeof(bool) &&
+                method.GetParameters().Any(parameter => parameter.Name == "giver" && parameter.ParameterType.FullName == "RimWorld.WorkGiver"));
+        private static readonly Assembly workGivers = target?.GetParameters().Single(parameter => parameter.Name == "giver").ParameterType.Assembly;
+        private static readonly Type refuel = workGivers?.GetType("RimWorld.WorkGiver_Refuel");
+        private static readonly Type turretRefuel = workGivers?.GetType("RimWorld.WorkGiver_Refuel_Turret");
+
+        static bool Prepare() => target != null && refuel != null && turretRefuel != null;
+        static MethodBase TargetMethod() => target;
+
+        static bool Prefix(object giver, ref bool __result)
+        {
+            var worker = giver?.GetType();
+            if (!SharedGame || worker == refuel || worker == turretRefuel)
+                return true;
+
+            // Core SK only throttles these two scanners. Its probe builds a discarded job for unrelated work givers.
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch]
     private static class SimulationRolls
     {
         static bool Prepare() => TargetMethods().Any();

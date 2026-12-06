@@ -48,9 +48,20 @@ internal static partial class HskCommandScenarios
             {
                 InvokeStep(1, assignment, assign, () => new object[] { pawn },
                     () => (Listed() && assignment.AssignedAnything(pawn)).ToString(), "True"),
-                InvokeStep(0, assignment, remove, () => new object[] { pawn, true, false },
+                AssignmentRemovalStep(assignment, pawn, remove,
                     () => (!Listed() && !assignment.AssignedAnything(pawn)).ToString(), "True"),
             }), building.thingIDNumber);
+        }
+
+        private Step AssignmentRemovalStep(CompAssignableToPawn assignment, Pawn pawn, System.Reflection.MethodInfo method,
+            Func<string> read, string expected)
+        {
+            var handler = Sync.handlers.OfType<SyncMethod>().Single(entry => entry.method.Equals(method));
+            return new Step(players[0], assignment, method, () => () =>
+            {
+                if (!handler.DoSync(assignment, pawn, true, false))
+                    throw new InvalidOperationException($"Could not send unassignment for pawn {pawn.thingIDNumber} from building {assignment.parent.thingIDNumber}.");
+            }, read, expected);
         }
 
         private Prepared TradeBeaconStockpile() => ActionFixture("trade-beacon") is Building_OrbitalTradeBeacon beacon
@@ -79,18 +90,27 @@ internal static partial class HskCommandScenarios
             }));
             var open = Command(building.GetType(), method);
             var remove = Command(typeof(Zone), nameof(Zone.Delete));
-            T created = null;
-            return new Prepared(new Queue<Step>(new[]
-            {
-                new Step(players[1], building, open, () =>
-                    building.GetGizmos().OfType<Command_Action>()
-                        .SingleOrDefault(button => !button.Disabled && button.action?.Method == open)?.action, () =>
+            var steps = new Queue<Step>();
+            Zone[] created = null;
+            steps.Enqueue(new Step(players[1], building, open, () =>
+                building.GetGizmos().OfType<Command_Action>()
+                    .SingleOrDefault(button => !button.Disabled && button.action?.Method == open)?.action, () =>
+                {
+                    created = Added().OrderBy(zone => zone.ID).ToArray();
+                    if (created.Length == 0 || created.Any(zone => zone is not T) ||
+                        !HskReplayCompatibility.ZonesMatchCells(expected, created.Select(zone => zone.Cells))) return "False";
+
+                    for (int index = 0; index < created.Length; index++)
                     {
-                        created = Added().SingleOrDefault() as T;
-                        return (created != null && expected.SetEquals(created.Cells)).ToString();
-                    }, "True"),
-                SessionEdit(0, remove, () => created, () => original.SetEquals(map.zoneManager.AllZones).ToString(), "True"),
-            }), building.thingIDNumber);
+                        var zone = created[index];
+                        int remaining = created.Length - index - 1;
+                        steps.Enqueue(SessionEdit(0, remove, () => zone,
+                            () => (!map.zoneManager.AllZones.Contains(zone) && original.IsSubsetOf(map.zoneManager.AllZones) &&
+                                   Added().Count() == remaining).ToString(), "True"));
+                    }
+                    return "True";
+                }, "True", Details: () => "zones=" + string.Join(",", created.Select(zone => $"{zone.ID}/{zone.Cells.Count}"))));
+            return new Prepared(steps, building.thingIDNumber);
         }
 
         private Prepared GearDrop()

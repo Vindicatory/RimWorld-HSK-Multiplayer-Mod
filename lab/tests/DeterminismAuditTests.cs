@@ -84,6 +84,15 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FlagsANonScanJobUsedOnlyToProbeEligibility()
+    {
+        var finding = findings.Single(row => row.Method.EndsWith("JobFixture.ProbeWorkGiver", StringComparison.Ordinal));
+        Assert.That(finding.Category, Is.EqualTo("Shared ID"));
+        Assert.That(finding.Evidence, Does.Contain("NonScanJob").And.Contain("used only as a null check"));
+        Assert.That(findings.Any(row => row.Method.EndsWith("JobFixture.ChooseNonScanWork", StringComparison.Ordinal)), Is.False);
+    }
+
+    [Test]
     public void DetectsGameplayWritesFromGizmoDelegatesAndSkipsDrawingAndSyncedWrappers()
     {
         var finding = findings.Single(row => row.Method.EndsWith("FixtureTurret.ToggleLocally", StringComparison.Ordinal));

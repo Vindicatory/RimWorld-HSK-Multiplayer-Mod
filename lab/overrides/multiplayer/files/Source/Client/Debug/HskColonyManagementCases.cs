@@ -169,7 +169,7 @@ internal static partial class HskCommandScenarios
             var unassign = Command(typeof(CompAssignableToPawn_Bed), nameof(CompAssignableToPawn_Bed.TryUnassignPawn));
             queue.Enqueue(InvokeStep(1, assignment, assign, () => new object[] { pawn },
                 () => (pawn.ownership.OwnedBed == bed && assignment.AssignedPawnsForReading.Contains(pawn)).ToString(), "True"));
-            queue.Enqueue(InvokeStep(0, assignment, unassign, () => new object[] { pawn, true, false },
+            queue.Enqueue(AssignmentRemovalStep(assignment, pawn, unassign,
                 () => (pawn.ownership.OwnedBed == null && !assignment.AssignedPawnsForReading.Contains(pawn)).ToString(), "True"));
             return new Prepared(queue, bed.thingIDNumber);
         }

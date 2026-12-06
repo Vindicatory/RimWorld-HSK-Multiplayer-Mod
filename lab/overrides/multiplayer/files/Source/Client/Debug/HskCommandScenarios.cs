@@ -415,14 +415,15 @@ internal static partial class HskCommandScenarios
                 !SpawnedSettingGuests().Any() && !ActiveDlcSettingFixtures().Any() && !HasStabilizationFixture() &&
                 !ActiveMapActionFixtures().Any() && !ActiveCargoFixtures().Any() && !ActiveDeviceFixtures().Any() &&
                 !ActiveFacilityActionFixtures().Any() && FacilityGrowingZone == null && !ActivePawnOrderFixtures().Any() &&
-                !ActiveColonyControlFixtures().Any())
+                !ActiveColonyControlFixtures().Any() && !ActiveCeOrderFixtures().Any())
                 return new Prepared(new Queue<Step>(), -1);
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
                 () => (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains) ||
                     seed?.PlantCells.Count is > 0 || HasColonyCleanup() || SpawnedSettingGuests().Any() ||
                     ActiveDlcSettingFixtures().Any() || HasStabilizationFixture() || ActiveMapActionFixtures().Any() ||
                     ActiveCargoFixtures().Any() || ActiveDeviceFixtures().Any() || ActiveFacilityActionFixtures().Any() ||
-                    FacilityGrowingZone != null || ActivePawnOrderFixtures().Any() || ActiveColonyControlFixtures().Any()).ToString(), "False")
+                    FacilityGrowingZone != null || ActivePawnOrderFixtures().Any() || ActiveColonyControlFixtures().Any() ||
+                    ActiveCeOrderFixtures().Any()).ToString(), "False")
                 with { Details = () => $"retired={string.Join(",", pending)}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
         }
@@ -447,6 +448,7 @@ internal static partial class HskCommandScenarios
                 if (!thing.Destroyed) thing.Destroy(DestroyMode.Vanish);
             var actions = ActiveMapActionFixtures().Concat(ActiveCargoFixtures()).Concat(ActiveDeviceFixtures())
                 .Concat(ActiveFacilityActionFixtures()).Concat(ActivePawnOrderFixtures()).Concat(ActiveColonyControlFixtures())
+                .Concat(ActiveCeOrderFixtures())
                 .OrderByDescending(thing => thing.thingIDNumber).ToArray();
             foreach (var pawn in actions.OfType<Pawn>().Where(pawn => pawn.Spawned))
                 HskFullGameplay.StopFixtureJob(pawn);
