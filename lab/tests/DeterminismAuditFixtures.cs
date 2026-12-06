@@ -214,6 +214,17 @@ namespace Verse.AI.Group
     internal sealed class LordToil { }
 }
 
+namespace DubsMintMenus
+{
+    internal sealed class MP : Attribute { }
+
+    internal static class MintPlantFixture
+    {
+        [MP]
+        internal static void SetPlant() { }
+    }
+}
+
 namespace AuditFixtures
 {
     internal sealed class RaidCheckpoint

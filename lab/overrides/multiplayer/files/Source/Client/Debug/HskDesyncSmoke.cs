@@ -112,6 +112,14 @@ internal static class HskDesyncSmoke
                 return;
             }
 
+            // ConstantTicker runs outside the map tick that stamped jobs and buildings.
+            var previousTime = TimeSnapshot.GetAndSetFromMap(run.Map);
+            try { AdvanceRun(run); }
+            finally { previousTime?.Set(); }
+        }
+
+        private static void AdvanceRun(Run run)
+        {
             var mapTime = run.Map.AsyncTime();
             var clock = Clock(mapTime);
             if (run.LiveStart < 0)
@@ -138,7 +146,7 @@ internal static class HskDesyncSmoke
             }
 
             int elapsed = mapTime.mapTicks - run.MapTick;
-            bool timedOut = TickPatch.Timer - run.LiveStart >= (run.Completed == null ? 900 : 3000);
+            bool timedOut = HskLiveCheckBudget.Expired(elapsed, TickPatch.Timer - run.LiveStart, full: run.Completed != null);
             if (run.TickSample == null && (elapsed >= 60 || timedOut))
                 run.TickSample = elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
                     FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}"));

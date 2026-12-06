@@ -82,7 +82,7 @@ internal static partial class HskCommandFixtures
                     pawn => pawn.genes != null, gender: Gender.Female, age: 45f);
             AddThing("embryo", "HumanEmbryo");
             if (AddThing("ovum", "HumanOvum") is HumanOvum ovum && game.ExtraFixtures.GetValueOrDefault("mp-dlc-mother") is Pawn mother)
-                ovum.GetComp<CompHasPawnSources>().pawnSources.Add(mother);
+                ovum.GetComp<CompHasPawnSources>().AddSource(mother);
             if (AddThing("xenogerm", "Xenogerm") is Xenogerm xenogerm && DefDatabase<GeneDef>.GetNamedSilentFail("Robust") is { } gene)
             {
                 xenogerm.geneSet = new GeneSet();

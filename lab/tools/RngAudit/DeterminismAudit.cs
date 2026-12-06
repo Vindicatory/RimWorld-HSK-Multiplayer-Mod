@@ -246,7 +246,8 @@ public static partial class AssemblyAudit
         }
     }
 
-    private static bool IsSyncAttribute(string value) => value.EndsWith(".SyncMethodAttribute", StringComparison.Ordinal)
+    private static bool IsSyncAttribute(string value) => value == "DubsMintMenus.MP"
+        || value.EndsWith(".SyncMethodAttribute", StringComparison.Ordinal)
         || value.EndsWith("+SyncMethodAttribute", StringComparison.Ordinal)
         || value.EndsWith(".SyncMethod", StringComparison.Ordinal) || value.EndsWith("+SyncMethod", StringComparison.Ordinal);
 

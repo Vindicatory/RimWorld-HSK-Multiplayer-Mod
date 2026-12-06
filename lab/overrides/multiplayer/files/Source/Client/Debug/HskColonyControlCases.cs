@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -19,6 +20,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-controls-atmospheric-heater-reset", run => run.ResetAtmosphericHeater());
             yield return ("mp-controls-group-fuel-slider", run => run.FuelSlider());
             yield return ("mp-controls-growing-zone-crop-selection", run => run.SelectCrop());
+            yield return ("mp-controls-mint-menu-crop-selection", run => run.SelectCrop(mintMenu: true));
             yield return ("mp-controls-scanner-mineral-selection", run => run.SelectMineral());
             yield return ("mp-controls-glower-color", run => run.SetLightColor());
             yield return ("mp-controls-glower-paste", run => run.PasteLightColor());
@@ -89,7 +91,7 @@ internal static partial class HskCommandScenarios
                 "True", TargetMatches: target => target?.GetType() == method.DeclaringType));
         }
 
-        private Prepared SelectCrop()
+        private Prepared SelectCrop(bool mintMenu = false)
         {
             if (FacilityGrowingZone is not { } zone) return Prepared.Skip("no-test-growing-zone");
             var oldCrop = zone.GetPlantDefToGrow();
@@ -97,11 +99,25 @@ internal static partial class HskCommandScenarios
                 .Where(def => def != oldCrop && def.plant.sowMinSkill == 0 && Command_SetPlantToGrow.IsPlantAvailable(def, map))
                 .OrderBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
             if (newCrop == null) return Prepared.Skip("no-unlocked-alternative-crop");
+            if (mintMenu)
+            {
+                var mintCommand = HskMintPlantSync.Command;
+                if (mintCommand == null) return Prepared.Skip("no-mint-plant-menu");
+                RequireRegistration(mintCommand);
+                return new Prepared(new Queue<Step>(new[]
+                {
+                    InvokeStep(1, null, mintCommand, () => new object[] { zone, newCrop },
+                        () => zone.GetPlantDefToGrow().defName, newCrop.defName),
+                    InvokeStep(0, null, mintCommand, () => new object[] { zone, oldCrop },
+                        () => zone.GetPlantDefToGrow().defName, oldCrop.defName),
+                }), -1);
+            }
             var method = RegisteredLambda(typeof(Command_SetPlantToGrow), nameof(Command_SetPlantToGrow.ProcessInput), 2);
             return new Prepared(new Queue<Step>(new[]
             {
                 FloatingChoice(1, new object[] { zone }, method,
-                    () => new Command_SetPlantToGrow { settable = zone }.ProcessInput(new Event { type = EventType.MouseDown }),
+                    () => HskMintPlantSync.OpenVanillaMenu(() =>
+                        new Command_SetPlantToGrow { settable = zone }.ProcessInput(new Event { type = EventType.MouseDown })),
                     newCrop.LabelCap, () => zone.GetPlantDefToGrow() == newCrop),
             }), -1);
         }
@@ -252,8 +268,11 @@ internal static partial class HskCommandScenarios
             if (ControlFixture("priority-worker") is not Pawn { Spawned: true, Drafted: false } pawn ||
                 pawn.mindState.priorityWork is not { IsPrioritized: true } work || pawn.CurJob is not { playerForced: true } oldJob)
                 return Prepared.Skip("no-forced-priority-work");
-            return SingleDeviceStep(pawn, DeviceGizmo(1, pawn, work, "<GetGizmos>b__17_0", work.GetGizmos,
-                () => (!work.IsPrioritized && pawn.CurJob != oldJob && !pawn.jobs.jobQueue.AnyPlayerForced).ToString(), "True"));
+            int orderId = oldJob.loadID;
+            bool canInterrupt = pawn.jobs.IsCurrentJobPlayerInterruptible();
+            string Read() => $"{work.Cell.IsValid}/{pawn.jobs.jobQueue.AnyPlayerForced}/{pawn.CurJob?.loadID == orderId}";
+            return SingleDeviceStep(pawn, DeviceGizmo(1, pawn, work, "<GetGizmos>b__17_0", work.GetGizmos, Read,
+                $"False/False/{!canInterrupt}"));
         }
 
         private Prepared ChangeAutofeeder()

@@ -164,7 +164,7 @@ Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30
 | Pawn care | 4 | Toggle automatic waking, wake a deathresting pawn, create a surgery bill, and allow guest use of the neural supercharger. |
 | Anomaly harvesting | 2 | Toggle unloading and eject bioferrite while preserving the fractional balance. |
 
-Seventeen registrations are verified in retained paired reports. Three await a paired pass.
+Run `9216-26792-4204` passed 19 of the 20 registrations in both phases.
 
 ### Facility actions
 
@@ -177,7 +177,7 @@ Thirteen scenarios exercise 15 registrations without a paired pass in run `25807
 | Storage groups | 4 | Link two selected shelves and unlink one to dissolve the group. Create a separate group through the naming dialog and rename it in place. |
 | Workshop and Anomaly | 2 | Cancel an unfinished item and verify the quantity and identity of recovered cloth. Create a corpse stockpile and verify its cells and filter. |
 
-Twelve registrations are verified in retained paired reports. Three await a paired pass.
+Run `9216-26792-4204` passed 14 of the 15 registrations in both phases.
 
 ### Pawn orders, treatment and containment
 
@@ -190,21 +190,21 @@ Twenty-four scenarios exercise 27 registrations without a paired pass in run `25
 | Biotech | 8 | Order and cancel three treatments. Verify both gene extractor entry paths, including the confirmation callback for a donor with a replicating xenogerm. |
 | Anomaly | 3 | Cancel a capture request and a transfer, and toggle study on a fixture sample. Temporary fixtures use their own study properties so these paths can run before monolith activation. |
 
-All 27 await paired verification.
+Run `9216-26792-4204` passed 16 of the 27 registrations in both phases. The embryo cancellation scenario now reports the bill, target and spawn state individually.
 
 ### Colony utility and equipment controls
 
-Nineteen scenarios exercise 20 remaining registrations. Grouped controls use a third fixture to verify that the operation only changes the selected equipment. Plant cases restore any new designations from the test. Combat equipment cases check queued state or ejected contents on the paused map.
+Twenty scenarios exercise 21 registrations. Grouped controls use a third fixture to verify that the operation only changes the selected equipment. Plant cases restore any new designations from the test. Combat equipment cases check queued state or ejected contents on the paused map.
 
 | Group | Registrations | Checks |
 | --- | ---: | --- |
 | Utilities | 4 | Reconnect a device between separate power nets, reset an atmospheric heater, and change the selected buildings' fuel targets and scan mineral. |
 | Lighting | 3 | Set and restore a light color, paste one color across the selection, and toggle darklight between normal and dark in a group. |
-| Growing and work | 4 | Choose a crop, mark plants blocking a turbine, cut blighted crops while leaving healthy ones alone, and clear prioritized work. |
+| Growing and work | 5 | Choose a crop through either the base game or Dubs Mint Menus, mark plants blocking a turbine, cut blighted crops while leaving healthy ones alone, and clear prioritized work. |
 | Pawn care and mechs | 4 | Change one infant feeder preference, toggle pod nutrition loading, interrupt the active biosculpter cycle, and verify carrier spawns against resource use and cooldown. |
 | Stock combat controls | 5 | Start a fuse, set and clear a stock turret target, toggle hold fire, and eject a loaded stock mortar shell. The stock turret and mortar cases require native building definitions in the active profile. |
 
-All 20 await paired verification. Across the six batches, 61 of the 212 registrations still pending in the retained reports have scenarios and 151 fall outside these batches.
+Run `9216-26792-4204` passed 14 of the 20 then-registered controls in both phases. The Mint Menu path was added after the run.
 
 Purchases check the change in tradeable silver. Reactor filling checks the fuel definition in each slot. A single-field replay hook observes the reactor slider on the receiving peer, and the suite checks the resulting rod setting. The launch scenario verifies the destination, phase and countdown and removes its test pad before resuming ticks.
 

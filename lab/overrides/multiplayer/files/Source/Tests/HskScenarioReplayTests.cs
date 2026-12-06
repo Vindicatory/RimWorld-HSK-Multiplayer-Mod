@@ -4,6 +4,15 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [TestCase(1594, 3000, true, false)]
+    [TestCase(1800, 3001, true, true)]
+    [TestCase(2, 7200, true, true)]
+    [TestCase(2, 900, false, true)]
+    public void FullLiveChecksAllowMapTimeWhileKeepingADeadline(int mapTicks, int sessionTicks, bool full, bool expired)
+    {
+        Assert.That(HskLiveCheckBudget.Expired(mapTicks, sessionTicks, full), Is.EqualTo(expired));
+    }
+
     [TestCase(-1000, 66, true)]
     [TestCase(-1000, -1000, false)]
     [TestCase(61, 61, false)]

@@ -233,8 +233,9 @@ internal sealed class HskFullGameplay
 
     internal static void StopFixtureJob(Pawn pawn)
     {
-        if (pawn is { Destroyed: false })
-            pawn.jobs?.StopAll();
+        if (pawn is not { Destroyed: false }) return;
+        pawn.jobs?.StopAll();
+        pawn.pather?.StopDead();
     }
 
     internal (string Status, string Evidence) CheckEmptyInventory()

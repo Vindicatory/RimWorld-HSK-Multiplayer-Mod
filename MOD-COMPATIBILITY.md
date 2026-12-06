@@ -29,6 +29,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Pick Up And Haul | `mehni.pickupandhaul` | 🟡 Partially verified | Enabled | The order and no-unload checks passed in both phases. Delivery passed initially and was skipped in the rejoin phase when the test hauler was incapacitated. |
 | While You're Up (with add-on for PUAH) | `codeoptimist.jobsofopportunity` | 🟠 Fix awaiting retest | Hooks disabled with Multiplayer | Its opportunistic hauling changes job selection using render frames and transient caches. Ordinary Pick Up And Haul remains available. [Desync 59](PROGRESS.md#latest-desync-and-open-evidence) |
 | Work Tab | `fluffy.worktab` | 🟡 Partially verified | Enabled | Work type and individual task priority edits passed in both phases. The local preset menu is disabled during co-op. |
+| Dubs Mint Menus | `dubwise.dubsmintmenus` | 🟠 Fix awaiting retest | Enabled | The crop menu setter now has a Multiplayer registration. Quicktest checks setting and restoring the crop on both peers. |
 | Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | 🟡 Partially verified | Enabled | The item picker and loadout column edits passed before and after rejoin. |
 | Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | The pinned profile permits only seasonal plant tint caching and plant sway shaders. Preflight verifies the optimizer binary and both peers' settings. [Allowlist](lab/PERFORMANCE-OPTIMIZER.md) |
 | Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. |
@@ -100,7 +101,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Designator Shapes | `merthsoft.designatorshapes` | ⚪ Unknown |
 | Door Clearance | `owlchemist.doorclearance` | ⚪ Unknown |
 | DragSelect | `telardo.dragselect` | ⚪ Unknown |
-| Dubs Mint Menus | `dubwise.dubsmintmenus` | ⚪ Unknown |
 | Dubs Mint Minimap | `dubwise.dubsmintminimap` | ⚪ Unknown |
 | Dubs Performance Analyzer | `dubwise.dubsperformanceanalyzer.steam` | ⚪ Unknown |
 | Dynamic Trade Interface | `zeracronius.dynamictradeinterface` | ⚪ Unknown |

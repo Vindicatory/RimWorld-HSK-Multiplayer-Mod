@@ -1,0 +1,12 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index 7d0153e..989304d 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -94,6 +94,7 @@ namespace Multiplayer.Client
+                 HskCombatExtendedSync.Register();
+                 HskDefensivePositionsSync.Register();
+                 HskWorkTabSync.Register();
++                HskMintPlantSync.Register();
+                 Sync.PostInitHandlers();
+             }, "Loading"); // Right before the events from HandleCommandLine
+ 

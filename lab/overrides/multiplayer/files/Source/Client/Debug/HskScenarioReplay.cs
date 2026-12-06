@@ -1,5 +1,12 @@
 namespace Multiplayer.Client;
 
+internal static class HskLiveCheckBudget
+{
+    internal static bool Expired(int mapTicks, int sessionTicks, bool full) => full
+        ? mapTicks >= 1800 || sessionTicks >= 7200
+        : sessionTicks >= 900;
+}
+
 internal sealed record HskMapEventProbe(int StartedAt, int PreviousTimestamp)
 {
     internal bool Observed(int timestamp) => timestamp != PreviousTimestamp && timestamp >= StartedAt;

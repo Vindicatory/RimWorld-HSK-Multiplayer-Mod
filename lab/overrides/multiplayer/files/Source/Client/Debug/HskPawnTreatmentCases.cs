@@ -61,7 +61,7 @@ internal static partial class HskCommandScenarios
                 ConfirmOrder(1, embryo, method, () => embryo.CanImplantFloatOption(patient, pawnAsLabel: true).action(),
                     () => HasBill() && embryo.implantTarget == patient),
                 DeviceGizmo(0, embryo, embryo, "<GetGizmos>b__11_2", embryo.GetGizmos,
-                    () => (!HasBill() && embryo.implantTarget == null && embryo.Spawned).ToString(), "True"),
+                    () => $"{HasBill()}/{embryo.implantTarget?.thingIDNumber ?? -1}/{embryo.Spawned}", "False/-1/True"),
             }), embryo.thingIDNumber);
         }
 

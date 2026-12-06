@@ -121,6 +121,7 @@ public class DeterminismAuditTests
         var foreign = findings.Single(row => row.Method.EndsWith("FixtureTurret.OrderAttack", StringComparison.Ordinal));
         var registered = findings.Single(row => row.Method.EndsWith("FixtureTurret.RegisteredAttack", StringComparison.Ordinal));
         var api = findings.Single(row => row.Method.EndsWith("FixtureTurret.ApiOnlyAttack", StringComparison.Ordinal));
+        var mint = findings.Single(row => row.Method.EndsWith("MintPlantFixture.SetPlant", StringComparison.Ordinal));
 
         Assert.That(foreign.Status, Is.EqualTo("Review"));
         Assert.That(foreign.Evidence, Does.Contain("mod-specific sync attribute"));
@@ -128,6 +129,8 @@ public class DeterminismAuditTests
         Assert.That(registered.Evidence, Does.Contain("FixtureSyncStartup.Register"));
         Assert.That(api.Status, Is.EqualTo("Review"));
         Assert.That(api.Evidence, Does.Contain("Multiplayer.API.SyncMethodAttribute"));
+        Assert.That(mint.Status, Is.EqualTo("Review"));
+        Assert.That(mint.Evidence, Does.Contain("DubsMintMenus.MP"));
     }
 
     [Test]
