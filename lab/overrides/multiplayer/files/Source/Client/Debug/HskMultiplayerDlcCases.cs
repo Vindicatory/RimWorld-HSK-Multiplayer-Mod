@@ -43,10 +43,15 @@ internal static partial class HskCommandFixtures
         {
             AddThing("mp-dlc-plantable", "GauranlenSeed", origin + new IntVec3(2, 0, 1), count: 2);
             AddThing("mp-dlc-ritual-spot", "RitualSpot", origin + new IntVec3(3, 0, 2));
-            if (game.ExtraFixtures.TryGetValue("mp-dlc-plantable", out var seed))
-                game.SeedPlantingCells = GenRadial.RadialCellsAround(seed.Position, 24f, false)
-                    .Where(cell => cell.InBounds(map) && !cell.Roofed(map) &&
-                        footprint.TryReserve(new[] { cell }, HskFixtureSurface.Soil)).Take(2).ToArray();
+            if (game.ExtraFixtures.TryGetValue("mp-dlc-plantable", out var seed) &&
+                (seed as ThingWithComps)?.GetComp<CompPlantable>() is { } plantable)
+            {
+                var spacing = plantable.Props.plantDefToSpawn.plant.minSpacingBetweenSamePlant;
+                var candidates = GenRadial.RadialCellsAround(seed.Position, 24f, false)
+                    .Where(cell => cell.InBounds(map) && !cell.Roofed(map));
+                game.SeedPlantingCells = footprint.ReserveSeparatedPair(candidates, HskFixtureSurface.Soil,
+                    (first, second) => first != second && !first.InHorDistOf(second, spacing));
+            }
         }
         if (ModsConfig.AnomalyActive)
         {

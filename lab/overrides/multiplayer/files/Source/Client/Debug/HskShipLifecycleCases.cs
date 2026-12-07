@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using Multiplayer.API;
 using RimWorld;
 using RimWorld.Planet;
@@ -11,8 +10,9 @@ namespace Multiplayer.Client;
 
 internal static partial class HskFullQuicktest
 {
-    internal static bool OwnsShipCountdown(Building root) => fixtures?.ExtraFixtures.TryGetValue(
-        $"mp-device-ship-lifecycle-{root.thingIDNumber}", out var testRoot) == true && root == testRoot;
+    internal static bool OwnsShipCountdown(Building root) =>
+        root is Building_ShipComputerCore &&
+        fixtures?.ExtraFixtures.ContainsKey($"mp-device-ship-lifecycle-{root.thingIDNumber}") == true;
 }
 
 internal static partial class HskCommandFixtures
@@ -67,18 +67,6 @@ internal static partial class HskCommandScenarios
 {
     private static IEnumerable<Thing> ShipLifecycleFixtures(HskFullGameplay fixtures) => fixtures.ExtraFixtures
         .Where(pair => pair.Key.StartsWith("mp-device-ship-lifecycle-", StringComparison.Ordinal)).Select(pair => pair.Value);
-
-    [HarmonyPatch(typeof(ShipCountdown), nameof(ShipCountdown.ShipCountdownUpdate))]
-    private static class HoldTestShipCountdown
-    {
-        private static bool Prefix()
-        {
-            if (!ShipCountdown.CountingDown || ShipCountdown.shipRoot is not { } root || !HskFullQuicktest.OwnsShipCountdown(root))
-                return true;
-            if (!HskFullQuicktest.Active) ShipCountdown.CancelCountdown();
-            return false;
-        }
-    }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
     private static void SetTestShipReady(bool ready)

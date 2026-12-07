@@ -18,7 +18,7 @@ internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> cl
     {
         var footprint = cells.Distinct().ToArray();
         if (footprint.Select(site => site.Cell).Distinct().Count() != footprint.Length ||
-            footprint.Any(site => reserved.Contains(site.Cell) || !clear(site.Cell, site.Surface)))
+            footprint.Any(site => !CanReserve(site.Cell, site.Surface)))
             return false;
         reserved.UnionWith(footprint.Select(site => site.Cell));
         if (prepare != null)
@@ -41,6 +41,18 @@ internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> cl
         destination = default;
         return false;
     }
+
+    internal T[] ReserveSeparatedPair(IEnumerable<T> candidates, HskFixtureSurface surface, Func<T, T, bool> separated)
+    {
+        var sites = candidates.Where(cell => CanReserve(cell, surface)).ToArray();
+        foreach (var first in sites)
+            foreach (var second in sites)
+                if (separated(first, second) && TryReserve(new[] { first, second }, surface))
+                    return new[] { first, second };
+        return Array.Empty<T>();
+    }
+
+    private bool CanReserve(T cell, HskFixtureSurface surface) => !reserved.Contains(cell) && clear(cell, surface);
 
     internal static int BuildingArea(int width, int height, bool needsRoom) =>
         needsRoom ? (width + 4) * (height + 4) : width * height + 1;

@@ -126,6 +126,7 @@ internal static partial class HskCommandScenarios
         {
             var def = DefDatabase<LetterDef>.AllDefsListForReading.First(candidate => candidate.letterClass == typeof(T));
             var letter = (T)LetterMaker.MakeLetter(def);
+            letter.ID = -Find.UniqueIDsManager.GetNextThingID();
             letter.Label = "Quicktest choice";
             if (letter is ChoiceLetter choice)
             {
@@ -203,7 +204,10 @@ internal static partial class HskCommandScenarios
     internal static void ClearChoiceLetterFixture(HskFullGameplay fixtures, Map map)
     {
         if (fixtures.ChoiceLetterTest is not { } state) return;
-        var letter = Find.Archive.ArchivablesListForReading.OfType<Letter>().FirstOrDefault(item => item.ID == state.Letter?.ID);
+        var letter = state.Letter is { } fixtureLetter
+            ? HskLetterIdentity.Resolve(Find.LetterStack.LettersListForReading,
+                Find.Archive.ArchivablesListForReading.OfType<Letter>(), fixtureLetter.ID, fixtureLetter.GetType(), item => item.ID)
+            : null;
         if (letter is ChoiceLetter_RansomDemand ransom && ransom.faction.kidnapped.KidnappedPawnsListForReading.Contains(ransom.kidnapped))
             ransom.faction.kidnapped.RemoveKidnappedPawn(ransom.kidnapped);
         if (ActiveLetter(letter)) Find.LetterStack.RemoveLetter(letter);

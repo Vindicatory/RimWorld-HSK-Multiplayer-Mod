@@ -1,0 +1,103 @@
+diff --git a/Source/Client/ConstantTicker.cs b/Source/Client/ConstantTicker.cs
+index 6ad3ef3..f7c5fe7 100644
+--- a/Source/Client/ConstantTicker.cs
++++ b/Source/Client/ConstantTicker.cs
+@@ -16,7 +16,7 @@ namespace Multiplayer.Client
+ 
+             try
+             {
+-                TickShipCountdown(); // todo control the RNG seed here?
++                TickShipCountdown();
+                 TickNonSimulation();
+             }
+             finally
+@@ -90,20 +90,18 @@ namespace Multiplayer.Client
+         // Moved from RimWorld.ShipCountdown because the original one is called from Update
+         private static void TickShipCountdown()
+         {
+-            if (ShipCountdown.timeLeft > 0f)
+-            {
+-                ShipCountdown.timeLeft -= 1 / 60f;
+-
+-                if (ShipCountdown.timeLeft <= 0f)
+-                    ShipCountdown.CountdownEnded();
+-            }
++            if (HskShipCountdown.Advance(ref ShipCountdown.timeLeft, 1 / 60f,
++                HskFullQuicktest.OwnsShipCountdown(ShipCountdown.shipRoot)))
++                HskShipCountdown.Finish(ref Multiplayer.AsyncWorldTime.randState, Rand.PushState, Rand.PopState,
++                    () => Rand.StateCompressed, state => Rand.StateCompressed = state, ShipCountdown.CountdownEnded);
+         }
+     }
+ 
+     [HarmonyPatch(typeof(ShipCountdown), nameof(ShipCountdown.CancelCountdown))]
+     static class CancelCancelCountdown
+     {
+-        static bool Prefix() => Multiplayer.Client == null || Current.ProgramState != ProgramState.Playing;
++        static bool Prefix() => Multiplayer.Client == null || Current.ProgramState != ProgramState.Playing ||
++            Multiplayer.ExecutingCmds;
+     }
+ 
+     [HarmonyPatch(typeof(ShipCountdown), nameof(ShipCountdown.ShipCountdownUpdate))]
+diff --git a/Source/Client/Syncing/Dict/SyncDictRimWorld.cs b/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
+index c043a78..3eb47a7 100644
+--- a/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
++++ b/Source/Client/Syncing/Dict/SyncDictRimWorld.cs
+@@ -1189,11 +1189,14 @@ namespace Multiplayer.Client
+             {
+                 (ByteWriter data, Letter letter) => {
+                     WriteSync(data, letter.ID);
++                    WriteSync(data, letter.GetType());
+                 },
+                 (ByteReader data) =>
+                 {
+                     var id = data.ReadInt32();
+-                    return (Letter)Find.Archive.ArchivablesListForReading.Find(a => a is Letter l && l.ID == id);
++                    var type = ReadSync<Type>(data);
++                    return HskLetterIdentity.Resolve(Find.LetterStack.LettersListForReading,
++                        Find.Archive.ArchivablesListForReading.OfType<Letter>(), id, type, letter => letter.ID);
+                 }, true
+             },
+             #endregion
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index 9f5d270..4d937fb 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -594,8 +594,10 @@ namespace Multiplayer.Client
+                     if (precept.ID < 0)
+                         precept.ID = Find.UniqueIDsManager.GetNextPreceptID();
+ 
+-                ideo.development.ideo = ideo;
+-                ideo.style.ideo = ideo;
++                if (ideo.development is { } development)
++                    development.ideo = ideo;
++                if (ideo.style is { } style)
++                    style.ideo = ideo;
+             }
+         }
+ 
+diff --git a/Source/Common/Version.cs b/Source/Common/Version.cs
+index edfcb10..08bc3bb 100644
+--- a/Source/Common/Version.cs
++++ b/Source/Common/Version.cs
+@@ -3,7 +3,7 @@ namespace Multiplayer.Common
+     public static class MpVersion
+     {
+         public const string Version = "0.10.7";
+-        public const int Protocol = 4901; // HSK Lab registry handshake extension to protocol 49.
++        public const int Protocol = 4902; // HSK Lab registry handshake and typed letter payload.
+ 
+         public const string ApiAssemblyName = "0MultiplayerAPI";
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 97a5974..523a339 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -85,6 +85,8 @@
+       <Compile Include="../Client/Patches/HskPlacementRetry.cs" Link="HskPlacementRetry.cs" />
+       <Compile Include="../Client/Patches/HskSeedSowing.cs" Link="HskSeedSowing.cs" />
+       <Compile Include="../Client/Patches/HskPlantingOrders.cs" Link="HskPlantingOrders.cs" />
++      <Compile Include="../Client/HskShipCountdown.cs" Link="HskShipCountdown.cs" />
++      <Compile Include="../Client/HskLetterIdentity.cs" Link="HskLetterIdentity.cs" />
+       <Compile Include="../Client/Patches/HskReplayCompatibility.cs" Link="HskReplayCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCeReloadPath.cs" Link="HskCeReloadPath.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />

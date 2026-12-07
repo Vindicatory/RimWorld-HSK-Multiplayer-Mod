@@ -237,6 +237,7 @@ internal static partial class HskCommandScenarios
             }), () => (Match() != null).ToString(), "True", Details: () =>
             {
                 var job = Match();
+                if (job == null) return $"pawn={actor.thingIDNumber}:no-matching-job:cell={cell}";
                 return $"pawn={actor.thingIDNumber}:job={job.loadID}:{job.def.defName}:a={job.targetA}:b={job.targetB}";
             }, TargetMatches: target => target?.GetType() == method.DeclaringType);
         }
