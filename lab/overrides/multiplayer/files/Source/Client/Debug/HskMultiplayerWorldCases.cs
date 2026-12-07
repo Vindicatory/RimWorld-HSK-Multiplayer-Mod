@@ -36,6 +36,9 @@ internal static partial class HskCommandScenarios
                 var result = new DiaNode("Selected branch");
                 result.options.Add(new DiaOption("Close") { resolveTree = true });
                 node.options.Add(new DiaOption("Open branch") { link = result });
+                var alternate = new DiaNode("Alternate branch");
+                alternate.options.Add(new DiaOption("Close") { resolveTree = true });
+                node.options.Add(new DiaOption("Open alternate branch") { link = alternate });
                 fixtures.ScenarioDialog = new Dialog_NodeTree(node, false, false, "HSK dialogue fixture");
                 if (action == SessionFixtureAction.OpenPersistentDialog)
                 {
@@ -109,6 +112,11 @@ internal static partial class HskCommandScenarios
             yield return ("mp-quest-accept", run => run.QuestAccept());
             yield return ("mp-node-tree-option", run => run.DialogOption(false));
             yield return ("mp-persistent-dialog-version", run => run.DialogOption(true));
+            yield return ("mp-node-tree-option-host", run => run.DialogOption(false, actor: 0));
+            yield return ("mp-node-tree-alternate-option", run => run.DialogOption(false, branch: 1));
+            yield return ("mp-persistent-dialog-host-version", run => run.DialogOption(true, actor: 0));
+            yield return ("mp-persistent-dialog-alternate-option", run => run.DialogOption(true, branch: 1));
+            yield return ("mp-persistent-dialog-host-alternate-option", run => run.DialogOption(true, actor: 0, branch: 1));
             yield return ("mp-styling", run => run.Styling());
             yield return ("mp-world-registration", run => run.WorldRegistration());
             yield return ("mp-faction-relation", run => run.FactionRelation());
@@ -157,16 +165,16 @@ internal static partial class HskCommandScenarios
             }), -1);
         }
 
-        private Prepared DialogOption(bool persistent)
+        private Prepared DialogOption(bool persistent, int actor = 1, int branch = 0)
         {
-            if (Find.WindowStack.WindowOfType<Dialog_NodeTree>() != null) return Prepared.Skip("dialog-already-open");
+            if (!persistent && Find.WindowStack.WindowOfType<Dialog_NodeTree>() != null) return Prepared.Skip("dialog-already-open");
             var steps = new Queue<Step>();
             DiaNode original = null;
             DiaNode expected = null;
             string Created()
             {
                 original = fixtures.ScenarioDialog.curNode;
-                expected = original.options[0].link;
+                expected = original.options[branch].link;
                 return (persistent ? fixtures.ScenarioPersistentDialog != null :
                     Find.WindowStack.WindowOfType<Dialog_NodeTree>() == fixtures.ScenarioDialog).ToString();
             }
@@ -175,16 +183,18 @@ internal static partial class HskCommandScenarios
             if (persistent)
             {
                 var click = Command(typeof(PersistentDialog), nameof(PersistentDialog.Click));
-                steps.Enqueue(SessionEdit(1, click, () => fixtures.ScenarioPersistentDialog,
-                    () => (fixtures.ScenarioDialog.curNode == original && fixtures.ScenarioPersistentDialog.ver == 0).ToString(),
-                    "True", -1, 0));
-                steps.Enqueue(SessionEdit(0, click, () => fixtures.ScenarioPersistentDialog,
-                    () => (fixtures.ScenarioDialog.curNode == expected && fixtures.ScenarioPersistentDialog.ver == 1).ToString(),
-                    "True", 0, 0));
+                Step Click(int peer, int version, int expectedVersion) => SessionEdit(peer, click,
+                    () => fixtures.ScenarioPersistentDialog,
+                    () => (fixtures.ScenarioDialog.curNode == (expectedVersion == 0 ? original : expected) &&
+                        fixtures.ScenarioPersistentDialog.ver == expectedVersion).ToString(), "True", version, branch);
+                steps.Enqueue(Click(1 - actor, -1, 0));
+                steps.Enqueue(Click(1 - actor, 1, 0));
+                steps.Enqueue(Click(actor, 0, 1));
+                steps.Enqueue(Click(1 - actor, 0, 1));
             }
             else
-                steps.Enqueue(InvokeStep(1, null, Command(typeof(NodeTreeDialogSync), nameof(NodeTreeDialogSync.SyncDialogOptionByIndex)),
-                    () => new object[] { 0 }, () => (fixtures.ScenarioDialog.curNode == expected).ToString(), "True"));
+                steps.Enqueue(InvokeStep(actor, null, Command(typeof(NodeTreeDialogSync), nameof(NodeTreeDialogSync.SyncDialogOptionByIndex)),
+                    () => new object[] { branch }, () => (fixtures.ScenarioDialog.curNode == expected).ToString(), "True"));
             steps.Enqueue(SessionFixtureStep(SessionFixtureAction.CloseDialogs, () => (fixtures.ScenarioDialog == null).ToString(), "True"));
             return new Prepared(steps, -1);
         }

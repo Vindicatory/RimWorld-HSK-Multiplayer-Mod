@@ -1,0 +1,12 @@
+diff --git a/Source/Client/Syncing/Game/SyncMethods.cs b/Source/Client/Syncing/Game/SyncMethods.cs
+index 57029b9..9f5d270 100644
+--- a/Source/Client/Syncing/Game/SyncMethods.cs
++++ b/Source/Client/Syncing/Game/SyncMethods.cs
+@@ -153,6 +153,7 @@ namespace Multiplayer.Client
+             {
+                 var methods = typeof(ITargetingSource).AllImplementing()
+                     .Except(typeof(CompInteractableRocketswarmLauncher)) // Skip it, as all it does is open another targeter
++                    .Except(typeof(CompTargetable)) // HskTargetableItemSync sends the pawn selected by the targeter.
+                     .Where(t => t.Assembly == typeof(Game).Assembly)
+                     .Select(t => t.GetMethod(nameof(ITargetingSource.OrderForceTarget), AccessTools.allDeclared))
+                     .AllNotNull();

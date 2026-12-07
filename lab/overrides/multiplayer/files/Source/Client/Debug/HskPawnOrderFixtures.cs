@@ -24,10 +24,12 @@ internal static partial class HskCommandFixtures
             AddPawn("detainee", visitor, downed: true);
             if (ModsConfig.IdeologyActive && AddPawn("slave", visitor, downed: true) is { } slave)
                 slave.guest.SetGuestStatus(Faction.OfPlayer, GuestStatus.Slave);
-            StartCarrying(AddPawn("prison-carrier", drafted: true), AddPawn("carried-detainee", visitor, downed: true));
+            AddPawn("prison-carrier", drafted: true);
+            AddPawn("carried-detainee", visitor, downed: true);
         }
         AddPawn("patient", downed: true);
-        StartCarrying(AddPawn("carrier", drafted: true), AddPawn("passenger", downed: true));
+        AddPawn("carrier", drafted: true);
+        AddPawn("passenger", downed: true);
         if (DefDatabase<HediffDef>.GetNamedSilentFail("Bruise") is { } bruiseDef && AddPawn("resting") is { } resting)
         {
             var bruise = HediffMaker.MakeHediff(bruiseDef, resting, resting.RaceProps.body.corePart);
@@ -36,10 +38,20 @@ internal static partial class HskCommandFixtures
         }
 
         AddBed("hospital", BedOwnerType.Colonist, medical: true);
-        AddBed("prison-bed", BedOwnerType.Prisoner);
+        AddPrisonRoom();
         if (ModsConfig.IdeologyActive)
             AddBed("slave-bed", BedOwnerType.Slave);
         AddBuilding("casket", "CryptosleepCasket");
+        if (AddThing("targetable-serum", "MechSerumResurrector")?.TryGetComp<CompTargetable>() != null)
+        {
+            AddPawn("targetable-caster");
+            foreach (string key in new[] { "targetable-corpse-a", "targetable-corpse-b" })
+            {
+                if (AddPawn(key + "-pawn") is not { } patient) continue;
+                patient.Kill(null);
+                if (patient.Corpse is { } corpse) Keep(key, corpse);
+            }
+        }
         if (worker != null && DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SmokepopBelt") is { } beltDef &&
             beltDef.GetCompProperties<CompProperties_ApparelReloadable>()?.ammoDef is { } ammoDef &&
             AddThing("belt-ammo", ammoDef.defName, count: 30) != null)
@@ -59,7 +71,8 @@ internal static partial class HskCommandFixtures
                 var otherPlatform = AddBuilding("other-platform", "HoldingPlatform");
                 if (AddEntity("entity", kind)?.TryGetComp<CompHoldingPlatformTarget>() is { } pending)
                     pending.targetHolder = otherPlatform;
-                StartCarrying(AddPawn("entity-carrier", drafted: true), AddEntity("carried-entity", kind));
+                AddPawn("entity-carrier", drafted: true);
+                AddEntity("carried-entity", kind);
                 if (AddBuilding("occupied-platform", "HoldingPlatform") is Building_HoldingPlatform heldPlatform &&
                     AddEntity("held-entity", kind) is { } held && held.TryGetComp<CompHoldingPlatformTarget>() is { } transfer)
                 {
@@ -152,6 +165,21 @@ internal static partial class HskCommandFixtures
             bed.Medical = medical;
         }
 
+        void AddPrisonRoom()
+        {
+            var def = DefDatabase<ThingDef>.GetNamed("Bed");
+            var center = CandidateCells(map).FirstOrFallback(cell =>
+                footprint.TryReserve(CellRect.CenteredOn(cell, 3).Cells), IntVec3.Invalid);
+            if (!center.IsValid) return;
+            var entrance = center + IntVec3.South * 2;
+            foreach (var edge in CellRect.CenteredOn(center, 2).EdgeCells)
+                game.ExtraIds.Add(SpawnBuilding(map, edge == entrance ? ThingDefOf.Door : ThingDefOf.Wall,
+                    edge, Faction.OfPlayer, created).thingIDNumber);
+            var bed = (Building_Bed)SpawnBuilding(map, def, center, Faction.OfPlayer, created);
+            bed.ForOwnerType = BedOwnerType.Prisoner;
+            Track("prison-bed", bed);
+        }
+
         Building AddBuilding(string key, string defName)
         {
             if (DefDatabase<ThingDef>.GetNamedSilentFail(defName) is not { } def || !typeof(Building).IsAssignableFrom(def.thingClass))
@@ -186,7 +214,7 @@ internal static partial class HskCommandFixtures
         static void StartCarrying(Pawn carrier, Pawn passenger)
         {
             if (carrier != null && passenger != null)
-                carrier.carryTracker.TryStartCarry(passenger);
+                HskCommandScenarios.PrepareFixtureCarry(carrier, passenger);
         }
 
         void Keep(string key, Thing thing)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Multiplayer.API;
 using Multiplayer.Client.Patches;
 using Multiplayer.Client.Util;
 using RimWorld;
@@ -12,6 +13,28 @@ namespace Multiplayer.Client;
 
 internal static partial class HskCommandScenarios
 {
+    [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
+    private static void StagePawnOrderCarry(Pawn carrier, int passengerId)
+    {
+        if (!Multiplayer.ExecutingCmds || !HskFullQuicktest.Active || ActiveFixtures is not { } setup ||
+            carrier == null || !setup.ExtraIds.Contains(carrier.thingIDNumber)) return;
+        if (setup.ExtraFixtures.Values.FirstOrDefault(thing => thing.thingIDNumber == passengerId) is Pawn passenger)
+            PrepareFixtureCarry(carrier, passenger);
+    }
+
+    internal static void PrepareFixtureCarry(Pawn carrier, Pawn passenger)
+    {
+        if (!carrier.Spawned || carrier.Downed || !carrier.Drafted || carrier.carryTracker.CarriedThing != null ||
+            !passenger.Spawned || passenger.Map != carrier.Map) return;
+        HskFullGameplay.StopFixtureJob(passenger);
+        var cell = passenger.Position;
+        var rotation = passenger.Rotation;
+        var passengerMap = passenger.Map;
+        passenger.DeSpawn();
+        if (!carrier.carryTracker.innerContainer.TryAdd(passenger, canMergeWithExistingStacks: false))
+            GenSpawn.Spawn(passenger, cell, passengerMap, rotation);
+    }
+
     private sealed partial class Run
     {
         private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> PawnOrderCases()
@@ -24,15 +47,27 @@ internal static partial class HskCommandScenarios
             yield return ("mp-pawn-menu-carry-to-casket", run => run.CasketOrder());
             yield return ("mp-pawn-menu-capture-entity", run => run.EntityOrder(drafted: false));
             yield return ("mp-pawn-menu-reload-apparel", run => run.ReloadApparel());
-            yield return ("mp-pawn-menu-carried-to-bed", run => run.CarryOrder("carrier", "hospital", 3, JobDefOf.TakeDownedPawnToBedDrafted));
-            yield return ("mp-pawn-menu-carried-to-prison-bed", run => run.CarryOrder("prison-carrier", "prison-bed", 4, JobDefOf.CarryToPrisonerBedDrafted));
+            yield return ("mp-pawn-menu-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "hospital", 3, JobDefOf.TakeDownedPawnToBedDrafted));
+            yield return ("mp-pawn-menu-carried-to-prison-bed", run => run.CarryOrder("prison-carrier", "carried-detainee", "prison-bed", 4, JobDefOf.CarryToPrisonerBedDrafted));
             yield return ("mp-pawn-menu-carried-to-platform", run => run.EntityOrder(drafted: true));
-            yield return ("mp-pawn-menu-carried-to-casket", run => run.CarryOrder("carrier", "casket", 7, JobDefOf.CarryToCryptosleepCasketDrafted));
+            yield return ("mp-pawn-menu-carried-to-casket", run => run.CarryOrder("carrier", "passenger", "casket", 7, JobDefOf.CarryToCryptosleepCasketDrafted));
             yield return ("mp-pawn-menu-medical-bed", run => run.UseMedicalBed());
             yield return ("mp-pawn-drop-carried", run => run.DropCarriedPawn());
             yield return ("mp-pawn-prisoner-exclusive-interaction", run => run.PrisonerInteraction(nonExclusive: false));
             yield return ("mp-pawn-prisoner-secondary-interaction", run => run.PrisonerInteraction(nonExclusive: true));
+            yield return ("mp-pawn-host-arrest", run => run.BedOrder("soldier", "visitor", "prison-bed", 0, JobDefOf.Arrest, GuestStatus.Prisoner, peer: 0));
+            yield return ("mp-pawn-host-rescue", run => run.BedOrder("worker", "patient", "hospital", 6, JobDefOf.Rescue, peer: 0));
+            yield return ("mp-pawn-host-return-slave", run => run.BedOrder("worker", "slave", "slave-bed", 7, JobDefOf.Rescue, GuestStatus.Slave, peer: 0));
+            yield return ("mp-pawn-host-capture", run => run.BedOrder("worker", "detainee", "prison-bed", 8, JobDefOf.Capture, GuestStatus.Prisoner, peer: 0));
+            yield return ("mp-pawn-host-carry-to-casket", run => run.CasketOrder(peer: 0));
+            yield return ("mp-pawn-host-capture-entity", run => run.EntityOrder(drafted: false, peer: 0));
+            yield return ("mp-pawn-client-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "hospital", 3, JobDefOf.TakeDownedPawnToBedDrafted, peer: 1));
+            yield return ("mp-pawn-client-carried-to-prison-bed", run => run.CarryOrder("prison-carrier", "carried-detainee", "prison-bed", 4, JobDefOf.CarryToPrisonerBedDrafted, peer: 1));
+            yield return ("mp-pawn-client-carried-to-platform", run => run.EntityOrder(drafted: true, peer: 1));
+            yield return ("mp-pawn-client-carried-to-casket", run => run.CarryOrder("carrier", "passenger", "casket", 7, JobDefOf.CarryToCryptosleepCasketDrafted, peer: 1));
+            yield return ("mp-pawn-host-drop-carried", run => run.DropCarriedPawn(peer: 0));
             foreach (var scenario in InterfaceOrderCases()) yield return scenario;
+            foreach (var scenario in TargetableItemCases()) yield return scenario;
         }
 
         private Thing PawnOrderFixture(string key) => OrderFixture("mp-pawn-order-" + key);
@@ -41,7 +76,7 @@ internal static partial class HskCommandScenarios
             .Where(pair => pair.Key.StartsWith("mp-pawn-order-", StringComparison.Ordinal) && !pair.Value.Destroyed)
             .Select(pair => pair.Value);
 
-        internal IEnumerable<Pawn> PawnOrderWorkers() => new[] { "worker", "soldier", "resting", "carrier", "prison-carrier", "entity-carrier", "shuttle-carrier" }
+        internal IEnumerable<Pawn> PawnOrderWorkers() => new[] { "worker", "soldier", "resting", "carrier", "prison-carrier", "entity-carrier", "shuttle-carrier", "targetable-caster" }
             .Select(PawnOrderFixture).OfType<Pawn>().Where(pawn => pawn.Spawned);
 
         private static MethodInfo RegisteredLambda(Type type, string parent, int ordinal)
@@ -64,17 +99,17 @@ internal static partial class HskCommandScenarios
             return MenuJobCase(pawn, MenuJob(1, pawn, cell, method, job => job.def == JobDefOf.Goto && job.targetA.Cell == cell));
         }
 
-        private Prepared BedOrder(string actorKey, string patientKey, string bedKey, int ordinal, JobDef def, GuestStatus? owner = null)
+        private Prepared BedOrder(string actorKey, string patientKey, string bedKey, int ordinal, JobDef def, GuestStatus? owner = null, int peer = 1)
         {
             if (PawnOrderFixture(actorKey) is not Pawn { Spawned: true } worker ||
                 PawnOrderFixture(patientKey) is not Pawn { Spawned: true } patient || PawnOrderFixture(bedKey) is not Building_Bed)
                 return Prepared.Skip("no-pawn-and-bed-fixture");
             var bed = RestUtility.FindBedFor(patient, worker, checkSocialProperness: false, ignoreOtherReservations: true, guestStatus: owner);
             if (bed == null) return Prepared.Skip("no-reachable-bed-for-pawn");
-            return HumanlikeJob(ordinal, worker, patient, job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == bed);
+            return HumanlikeJob(ordinal, worker, patient, job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == bed, peer);
         }
 
-        private Prepared CasketOrder()
+        private Prepared CasketOrder(int peer = 1)
         {
             if (PawnOrderFixture("worker") is not Pawn { Spawned: true } worker ||
                 PawnOrderFixture("patient") is not Pawn { Spawned: true, Downed: true } patient)
@@ -82,10 +117,10 @@ internal static partial class HskCommandScenarios
             var casket = Building_CryptosleepCasket.FindCryptosleepCasketFor(patient, worker, ignoreOtherReservations: true);
             if (casket == null) return Prepared.Skip("no-empty-cryptosleep-casket");
             return HumanlikeJob(9, worker, patient, job => job.def == JobDefOf.CarryToCryptosleepCasket &&
-                job.targetA.Thing == patient && job.targetB.Thing == casket);
+                job.targetA.Thing == patient && job.targetB.Thing == casket, peer);
         }
 
-        private Prepared EntityOrder(bool drafted)
+        private Prepared EntityOrder(bool drafted, int? peer = null)
         {
             if (PawnOrderFixture(drafted ? "entity-carrier" : "worker") is not Pawn { Spawned: true } worker ||
                 PawnOrderFixture(drafted ? "carried-entity" : "entity") is not Pawn entity ||
@@ -94,14 +129,13 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-capturable-entity-and-platform");
             if (drafted)
             {
-                if (worker.carryTracker.CarriedThing != entity) return Prepared.Skip("no-carried-entity");
                 var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddDraftedOrders", 5);
-                return MenuJobCase(worker, MenuJob(0, worker, platform.Position, method,
+                return CarryMenuCase(worker, entity, MenuJob(peer ?? 0, worker, platform.Position, method,
                     job => job.def == JobDefOf.CarryToEntityHolderAlreadyHolding && job.targetA.Thing == platform && job.targetB.Thing == entity));
             }
             return HumanlikeJob(12, worker, entity, job => job.def == JobDefOf.CarryToEntityHolder &&
                 job.targetA.Thing is Building_HoldingPlatform { Occupied: false } destination && destination == holding.targetHolder &&
-                job.targetB.Thing == entity);
+                job.targetB.Thing == entity, peer ?? 1);
         }
 
         private Prepared ReloadApparel()
@@ -113,13 +147,14 @@ internal static partial class HskCommandScenarios
                 (job.targetB.Thing == ammo || job.targetQueueB?.Any(target => target.Thing == ammo) == true));
         }
 
-        private Prepared CarryOrder(string actorKey, string destinationKey, int ordinal, JobDef def)
+        private Prepared CarryOrder(string actorKey, string passengerKey, string destinationKey, int ordinal, JobDef def, int peer = 0)
         {
             if (PawnOrderFixture(actorKey) is not Pawn { Spawned: true, Drafted: true } actor ||
-                actor.carryTracker.CarriedThing is not Pawn patient || PawnOrderFixture(destinationKey) is not { Spawned: true } destination)
+                PawnOrderFixture(passengerKey) is not Pawn { Dead: false, Downed: true } patient ||
+                PawnOrderFixture(destinationKey) is not { Spawned: true } destination)
                 return Prepared.Skip("no-carried-pawn-and-destination");
             var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddDraftedOrders", ordinal);
-            return MenuJobCase(actor, MenuJob(0, actor, destination.Position, method,
+            return CarryMenuCase(actor, patient, MenuJob(peer, actor, destination.Position, method,
                 job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == destination));
         }
 
@@ -134,13 +169,13 @@ internal static partial class HskCommandScenarios
                 () => bed.GetBedRestFloatMenuOption(patient)?.action));
         }
 
-        private Prepared DropCarriedPawn()
+        private Prepared DropCarriedPawn(int peer = 1)
         {
             if (PawnOrderFixture("carrier") is not Pawn { Spawned: true, Drafted: true } carrier ||
-                carrier.carryTracker.CarriedThing is not Pawn passenger)
+                PawnOrderFixture("passenger") is not Pawn { Dead: false, Downed: true } passenger)
                 return Prepared.Skip("no-carried-pawn");
             var tracker = carrier.carryTracker;
-            return SingleDeviceStep(carrier, DeviceGizmo(1, carrier, tracker, "<GetGizmos>b__22_0", tracker.GetGizmos,
+            return CarryMenuCase(carrier, passenger, DeviceGizmo(peer, carrier, tracker, "<GetGizmos>b__22_0", tracker.GetGizmos,
                 () => (tracker.CarriedThing == null && passenger.Spawned && passenger.Map == map &&
                     passenger.Position.InHorDistOf(carrier.Position, 3f)).ToString(), "True"));
         }
@@ -166,18 +201,20 @@ internal static partial class HskCommandScenarios
             return new Prepared(new Queue<Step>(new[] { Edit(1, true), Edit(0, false) }), prisoner.thingIDNumber);
         }
 
-        private Prepared HumanlikeJob(int ordinal, Pawn worker, Thing clicked, Func<Job, bool> expected)
+        private Prepared HumanlikeJob(int ordinal, Pawn worker, Thing clicked, Func<Job, bool> expected, int peer = 1)
         {
             var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddHumanlikeOrders", ordinal);
-            return MenuJobCase(worker, MenuJob(1, worker, clicked.Position, method, expected));
+            return MenuJobCase(worker, MenuJob(peer, worker, clicked.Position, method, expected));
         }
 
-        private Prepared MenuJobCase(Pawn worker, Step order) => new(new Queue<Step>(new[]
-        {
-            SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs,
-                () => PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()).ToString(), "False"),
-            order,
-        }), worker.thingIDNumber);
+        private Prepared MenuJobCase(Pawn worker, params Step[] orders) => new(new Queue<Step>(
+            new[] { SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs,
+                () => PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()).ToString(), "False") }.Concat(orders)), worker.thingIDNumber);
+
+        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order) => MenuJobCase(carrier,
+            InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(StagePawnOrderCarry)),
+                () => new object[] { carrier, passenger.thingIDNumber },
+                () => (carrier.carryTracker.CarriedThing == passenger && !passenger.Spawned).ToString(), "True"), order);
 
         private Step MenuJob(int peer, Pawn actor, IntVec3 cell, MethodInfo method, Func<Job, bool> expected, Func<Action> control = null)
         {

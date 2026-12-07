@@ -266,6 +266,18 @@ The full suite includes 43 additional scenarios using the same test pawns, workt
 
 These scenarios extend existing registration coverage with target and index isolation. All 43 await a matching pass in both phases.
 
+### Pawn orders, targeted items and dialogue replay
+
+| Scenarios added to `--test-all` | Count | Paired assertions |
+| --- | ---: | --- |
+| Pawn orders from the other peer | 11 | Arrest, capture, rescue, return a slave, carry to a casket, capture an entity, deliver a carried pawn or entity to four destinations, and drop a carried pawn. Check the exact job or drop result. |
+| Targeted item orders | 6 | Order the resurrector from both peers against two corpses and reject a living target. Check the caster's item and destination and check the other pawn's job queue. |
+| Dialogue replay | 5 | Select both branches, switch between host and client, reject older or future versions, and reject a duplicate click after the branch changes. |
+
+An enclosed prison cell and a synchronized carry setup repair seven previously skipped pawn-order scenarios. Persistent dialogues use the saved dialogue object, so another window on screen no longer blocks their scenario. The unversioned dialogue still requires a clear native window slot.
+
+Targeted items now send the pawn selected by the UI with the item and target. The new handler replaces the previous `CompTargetable.OrderForceTarget` registration. Offline tests cover replay with a pending local targeting selection and restoration after a replay exception. The last recorded registry had 549 of 652 registrations paired-verified, with 103 pending. These additions await the first paired run with the revised registry.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

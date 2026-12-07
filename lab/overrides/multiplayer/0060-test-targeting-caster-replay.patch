@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 5e5af0e..97a5974 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -57,6 +57,7 @@
+       <Compile Include="../Client/Patches/HskClearAreaOrder.cs" Link="HskClearAreaOrder.cs" />
+       <Compile Include="../Client/Patches/HskBillWorkSafety.cs" Link="HskBillWorkSafety.cs" />
+       <Compile Include="../Client/Patches/HskAlienPawnCopy.cs" Link="HskAlienPawnCopy.cs" />
++      <Compile Include="../Client/Patches/HskTargetingReplay.cs" Link="HskTargetingReplay.cs" />
+       <Compile Include="../Client/Patches/HskCeShieldOwner.cs" Link="HskCeShieldOwner.cs" />
+       <Compile Include="../Client/Patches/HskMoodCacheIsolation.cs" Link="HskMoodCacheIsolation.cs" />
+       <Compile Include="../Client/Patches/HskSkynetCorpseMap.cs" Link="HskSkynetCorpseMap.cs" />
