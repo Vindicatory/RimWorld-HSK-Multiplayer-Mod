@@ -64,6 +64,7 @@ internal static partial class HskCommandScenarios
         BeginCaravanRoster, CreateSupplyCaravan, CreateTradingCaravan, CreateRequestCaravan,
         CreateSettlementCaravan, CreateSettlementEncounter, CreateSettlementToAbandon, RemoveSettlementFixture,
         ClearAdvancedActionJobs,
+        OpenRoleTestRitual,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -124,6 +125,7 @@ internal static partial class HskCommandScenarios
                 break;
             case SessionFixtureAction.ClearPortal:
             case SessionFixtureAction.OpenRitual:
+            case SessionFixtureAction.OpenRoleTestRitual:
             case SessionFixtureAction.AssignPsychicInvoker:
             case SessionFixtureAction.ClearPsychicRitual:
                 SetRitualFixture(fixtures, map, action);

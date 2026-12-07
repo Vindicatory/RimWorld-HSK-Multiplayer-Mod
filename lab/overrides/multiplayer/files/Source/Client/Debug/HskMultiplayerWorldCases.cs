@@ -112,6 +112,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-styling", run => run.Styling());
             yield return ("mp-world-registration", run => run.WorldRegistration());
             yield return ("mp-faction-relation", run => run.FactionRelation());
+            foreach (var scenario in ChoiceLetterCases()) yield return scenario;
         }
 
         private Prepared QuestAccept()

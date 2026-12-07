@@ -267,6 +267,8 @@ internal static partial class HskCommandFixtures
             PrepareColonyControlFixtures(gameplay, map, footprint, created);
             stage = "royalty and targeted interaction fixtures";
             PrepareAdvancedActionFixtures(gameplay, map, footprint, created);
+            stage = "choice letter fixtures";
+            PrepareLetterCells(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             gameplay.GroundChanges = groundChanges;

@@ -31,6 +31,9 @@ internal static partial class HskCommandScenarios
                     action = _ => fixtures.TestRitualAccepted = true,
                 }));
                 break;
+            case SessionFixtureAction.OpenRoleTestRitual:
+                OpenRoleTestRitual(fixtures, map);
+                break;
             case SessionFixtureAction.AssignPsychicInvoker:
                 var psychic = sessions.GetFirstOfType<PsychicRitualSession>();
                 var caster = (Pawn)fixtures.ExtraFixtures["mp-dlc-caster"];
@@ -50,6 +53,8 @@ internal static partial class HskCommandScenarios
         {
             yield return ("mp-map-portal-loading", run => run.MapPortalLoading());
             yield return ("mp-ritual-session", run => run.StandardRitual());
+            yield return ("mp-ritual-role-assignment", run => run.StandardRitualAssignments());
+            yield return ("mp-psychic-ritual-role-assignment", run => run.PsychicRitualAssignments());
             yield return ("mp-psychic-ritual-session", run => run.PsychicRitual());
         }
 

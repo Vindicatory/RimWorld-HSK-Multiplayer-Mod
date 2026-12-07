@@ -176,6 +176,20 @@ Twelve scenarios exercise 15 additional registrations. Work orders are asserted 
 
 All 15 await paired verification.
 
+### Choice letters and ritual roles
+
+Fifteen scenarios cover 21 further player registrations. Letter tests exercise the native callbacks, inspect the quest signal or pawn state, and remove temporary letters, quests and pawns before the live phase. Ritual tests use Multiplayer sessions to replay role changes and verify the final assignment.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Quest rewards and join offers | 5 | Select a specific reward pawn and accept or reject joiner and visitor letters. Verify the distinct quest signals and their subjects where present. |
+| Ransom decisions | 2 | Confirm release returns the captive to the map and rejection keeps the pawn with the captors. |
+| Childhood and growth | 3 | Enslave or emancipate a child and check the selected passion and trait on the growth letter. |
+| Creep joiners | 3 | Accept, reject or arrest the joiner. Check the emitted signals and whether the letter stays open. |
+| Ordinary and psychic ritual roles | 8 | Assign a spectator or chanter, assign and replace a role, and remove a participant in each session type. |
+
+All 21 await paired verification.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

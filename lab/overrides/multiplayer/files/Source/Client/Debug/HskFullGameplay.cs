@@ -66,6 +66,8 @@ internal sealed class HskFullGameplay
     internal Settlement ActionCaravanSettlement { get; set; }
     internal int? ActionCaravanGoodwill { get; set; }
     internal HskCommandScenarios.SettlementFixture SettlementTest { get; set; }
+    internal IntVec3[] LetterCells { get; set; } = Array.Empty<IntVec3>();
+    internal HskCommandScenarios.ChoiceLetterFixture ChoiceLetterTest { get; set; }
     internal Quest ScenarioQuest { get; set; }
     internal Dialog_NodeTree ScenarioDialog { get; set; }
     internal PersistentDialog ScenarioPersistentDialog { get; set; }
@@ -217,6 +219,7 @@ internal sealed class HskFullGameplay
         }
         HskCommandScenarios.ClearCaravanSettlement(this);
         HskCommandScenarios.ClearSettlementFixture(this, loadedMap);
+        HskCommandScenarios.ClearChoiceLetterFixture(this, loadedMap);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
