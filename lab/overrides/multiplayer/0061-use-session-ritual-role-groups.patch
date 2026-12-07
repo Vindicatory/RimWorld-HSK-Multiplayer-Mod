@@ -1,0 +1,14 @@
+diff --git a/Source/MultiplayerLoader/SyncRituals.cs b/Source/MultiplayerLoader/SyncRituals.cs
+index 24a1c4a..5b0d549 100644
+--- a/Source/MultiplayerLoader/SyncRituals.cs
++++ b/Source/MultiplayerLoader/SyncRituals.cs
+@@ -30,6 +30,9 @@ public static class SyncRituals
+     // The second pass with module == null is called from Sync initialization and registers SyncMethods
+     public static void ApplyPrepatches(ModuleDefinition module)
+     {
++        if (module != null)
++            HskRitualRoleReplay.Apply(module);
++
+         void Register(Type baseType, string method, Type derivedType, Action<ISyncMethodForPrepatcher> postProcess = null)
+         {
+             if (module != null)

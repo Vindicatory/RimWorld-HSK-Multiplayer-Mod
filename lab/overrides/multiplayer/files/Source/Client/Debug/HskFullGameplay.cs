@@ -94,7 +94,7 @@ internal sealed class HskFullGameplay
     internal List<int> ExtraIds { get; } = new();
     internal Zone_Stockpile ColonyStockpile { get; set; }
     internal Zone_Growing FacilityGrowingZone { get; set; }
-    internal IntVec3 SeedPlantingCell { get; set; } = IntVec3.Invalid;
+    internal IntVec3[] SeedPlantingCells { get; set; } = Array.Empty<IntVec3>();
     internal IReadOnlyList<HskCommandFixtures.FixtureGroundChange> GroundChanges { get; set; } = Array.Empty<HskCommandFixtures.FixtureGroundChange>();
     internal Bill_Production[] ColonyBills { get; set; }
     internal Hediff_Injury CeStabilizeInjury { get; set; }

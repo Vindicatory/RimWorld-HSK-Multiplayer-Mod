@@ -57,6 +57,15 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsCommandsThatReadAListRebuiltByDrawing()
+    {
+        var rows = findings.Where(row => row.Category == "Drawing scratch state").ToArray();
+        Assert.That(rows.Single(row => row.Method.EndsWith("RitualRoleWidgetFixture.TryAssignAnyRole")).Evidence,
+            Does.Contain("rolesGroupedTmp").And.Contain("DrawPawnList"));
+        Assert.That(rows.Any(row => row.Method.EndsWith("RitualRoleWidgetFixture.PickAfterRebuilding")), Is.False);
+    }
+
+    [Test]
     public void FlagsLocalFrameReadsInPawnDecisionsAndSkipsPlainDrawing()
     {
         var rows = findings.Where(row => row.Category == "Local simulation input").ToArray();

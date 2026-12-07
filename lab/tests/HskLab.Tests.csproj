@@ -11,15 +11,21 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.3.2" />
         <PackageReference Include="NUnit" Version="3.13.3" />
         <PackageReference Include="NUnit3TestAdapter" Version="4.2.1" />
+        <PackageReference Include="Lib.Harmony" Version="2.3.6" GeneratePathProperty="true" ExcludeAssets="all" />
+        <PackageReference Include="Krafs.Publicizer" Version="2.2.1" PrivateAssets="all" />
     </ItemGroup>
 
     <ItemGroup>
+        <Publicize Include="0Harmony" />
+        <DoNotPublicize Include="0Harmony:System.MemoryExtensions" />
+        <Reference Include="0Harmony" HintPath="$(PkgLib_Harmony)/lib/net48/0Harmony.dll" />
         <ProjectReference Include="../tools/RngAudit/RngAudit.csproj" />
         <ProjectReference Include="../tools/HskLab/HskLab.Cli.csproj" />
         <ProjectReference Include="fixtures/RngDependency/RngDependency.csproj" />
         <Compile Remove="fixtures/**/*.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestResumePlan.cs" Link="HskQuicktestResumePlan.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskFixtureCleanup.cs" Link="HskFixtureCleanup.cs" />
+        <Compile Include="../overrides/multiplayer/files/Source/MultiplayerLoader/HskRitualRoleIl.cs" Link="HskRitualRoleIl.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestRejoinRequest.cs" Link="HskQuicktestRejoinRequest.cs" />
         <None Include="../../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Test-HSK.cmd" Link="Test-HSK.cmd" CopyToOutputDirectory="PreserveNewest" />

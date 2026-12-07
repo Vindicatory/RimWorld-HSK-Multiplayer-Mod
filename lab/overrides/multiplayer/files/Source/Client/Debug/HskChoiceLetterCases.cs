@@ -14,23 +14,27 @@ internal static partial class HskCommandFixtures
 {
     private static void PrepareLetterCells(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
     {
-        var origin = CandidateCells(map).FirstOrFallback(cell =>
-            footprint.TryReserve(new CellRect(cell.x, cell.z, 2, 2).Cells), IntVec3.Invalid);
-        if (origin.IsValid) game.LetterCells = new CellRect(origin.x, origin.z, 2, 2).Cells.ToArray();
+        // Reserve the letter pawns' cells and the prison entrance together so the native arrest check has a route.
+        CellRect LetterArea(IntVec3 cell) => new(cell.x, cell.z, 2, 2);
+        var prison = ModsConfig.AnomalyActive && DefDatabase<ThingDef>.GetNamedSilentFail("Bed") != null
+            ? CandidateCells(map).FirstOrFallback(center => footprint.TryReserve(CellRect.CenteredOn(center, 2).Cells
+                .Concat(LetterArea(center + new IntVec3(-4, 0, 0)).Cells)), IntVec3.Invalid)
+            : IntVec3.Invalid;
+        if (!prison.IsValid)
+        {
+            var origin = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(LetterArea(cell).Cells), IntVec3.Invalid);
+            if (origin.IsValid) game.LetterCells = LetterArea(origin).Cells.ToArray();
+            return;
+        }
 
-        if (!origin.IsValid || !ModsConfig.AnomalyActive || DefDatabase<ThingDef>.GetNamedSilentFail("Bed") is not { } bedDef) return;
-        var prison = CandidateCells(map).OrderBy(cell => cell.DistanceToSquared(origin)).FirstOrFallback(cell =>
-            footprint.TryReserve(CellRect.CenteredOn(cell, 2).Cells), IntVec3.Invalid);
-        if (!prison.IsValid) return;
-        var doorway = CellRect.CenteredOn(prison, 2).EdgeCells.OrderBy(cell => cell.DistanceToSquared(origin)).First();
-        if (doorway.x != prison.x && doorway.z != prison.z)
-            doorway = new IntVec3(doorway.x, 0, prison.z);
+        game.LetterCells = LetterArea(prison + new IntVec3(-4, 0, 0)).Cells.ToArray();
+        var doorway = prison + new IntVec3(-2, 0, 0);
         foreach (var cell in CellRect.CenteredOn(prison, 2).EdgeCells)
         {
             var wall = SpawnBuilding(map, cell == doorway ? ThingDefOf.Door : ThingDefOf.Wall, cell, Faction.OfPlayer, created);
             game.ExtraIds.Add(wall.thingIDNumber);
         }
-        var bed = (Building_Bed)SpawnBuilding(map, bedDef, prison, Faction.OfPlayer, created);
+        var bed = (Building_Bed)SpawnBuilding(map, DefDatabase<ThingDef>.GetNamed("Bed"), prison, Faction.OfPlayer, created);
         bed.ForOwnerType = BedOwnerType.Prisoner;
         game.ExtraIds.Add(bed.thingIDNumber);
     }

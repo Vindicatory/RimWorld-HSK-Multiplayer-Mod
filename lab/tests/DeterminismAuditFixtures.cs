@@ -2,6 +2,26 @@ using System.Runtime.CompilerServices;
 
 namespace AuditFixtures
 {
+    internal sealed class RitualRoleWidgetFixture
+    {
+        private static readonly List<int> rolesGroupedTmp = new();
+
+        public static void DrawPawnList(IEnumerable<int> roles)
+        {
+            rolesGroupedTmp.Clear();
+            rolesGroupedTmp.AddRange(roles);
+        }
+
+        public static int TryAssignAnyRole() => rolesGroupedTmp.Count == 0 ? -1 : rolesGroupedTmp[0];
+
+        public static int PickAfterRebuilding(IEnumerable<int> roles)
+        {
+            rolesGroupedTmp.Clear();
+            rolesGroupedTmp.AddRange(roles);
+            return rolesGroupedTmp.Count == 0 ? -1 : rolesGroupedTmp[0];
+        }
+    }
+
     internal static class CacheFixture
     {
         private static readonly Dictionary<int, bool> cachedResults = new();

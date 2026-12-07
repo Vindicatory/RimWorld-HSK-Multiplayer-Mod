@@ -41,12 +41,12 @@ internal static partial class HskCommandFixtures
         }
         if (ModsConfig.IdeologyActive)
         {
-            AddThing("mp-dlc-plantable", "GauranlenSeed", origin + new IntVec3(2, 0, 1));
+            AddThing("mp-dlc-plantable", "GauranlenSeed", origin + new IntVec3(2, 0, 1), count: 2);
             AddThing("mp-dlc-ritual-spot", "RitualSpot", origin + new IntVec3(3, 0, 2));
             if (game.ExtraFixtures.TryGetValue("mp-dlc-plantable", out var seed))
-                game.SeedPlantingCell = GenRadial.RadialCellsAround(seed.Position, 24f, false).FirstOrFallback(
-                    cell => cell.InBounds(map) && !cell.Roofed(map) &&
-                        footprint.TryReserve(new[] { cell }, HskFixtureSurface.Soil), IntVec3.Invalid);
+                game.SeedPlantingCells = GenRadial.RadialCellsAround(seed.Position, 24f, false)
+                    .Where(cell => cell.InBounds(map) && !cell.Roofed(map) &&
+                        footprint.TryReserve(new[] { cell }, HskFixtureSurface.Soil)).Take(2).ToArray();
         }
         if (ModsConfig.AnomalyActive)
         {
@@ -63,10 +63,11 @@ internal static partial class HskCommandFixtures
             Keep("mp-dlc-caster", caster);
         }
 
-        void AddThing(string key, string name, IntVec3 cell)
+        void AddThing(string key, string name, IntVec3 cell, int count = 1)
         {
             if (DefDatabase<ThingDef>.GetNamedSilentFail(name) is not { } def) return;
             var thing = ThingMaker.MakeThing(def);
+            thing.stackCount = Math.Min(count, def.stackLimit);
             created.Add(thing);
             GenSpawn.Spawn(thing, cell, map);
             Keep(key, thing);
@@ -126,7 +127,7 @@ internal static partial class HskCommandScenarios
         {
             if (OrderFixture("mp-dlc-plantable") is not ThingWithComps seed || seed.GetComp<CompPlantable>() is not { } plantable)
                 return Prepared.Skip("no-plantable-fixture");
-            var cell = fixtures.SeedPlantingCell;
+            var cell = fixtures.SeedPlantingCells.FirstOrFallback(candidate => plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
             if (!cell.IsValid || !plantable.CanPlantAt(cell, map).Accepted)
                 cell = GenRadial.RadialCellsAround(seed.Position, 24f, true).FirstOrFallback(
                     candidate => candidate.InBounds(map) && plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
@@ -148,8 +149,8 @@ internal static partial class HskCommandScenarios
             if (OrderFixture("mp-dlc-plantable") is not ThingWithComps { Spawned: true } seed ||
                 seed.GetComp<CompPlantable>() is not { } plantable || plantable.PlantCells.Count != 0)
                 return Prepared.Skip("no-seed-with-empty-planting-queue");
-            var cells = GenRadial.RadialCellsAround(seed.Position, 18f, true).Where(cell =>
-                cell.InBounds(map) && !cell.Fogged(map) && plantable.CanPlantAt(cell, map).Accepted).Take(2).ToArray();
+            if (seed.stackCount < 2) return Prepared.Skip("seed-stack-has-fewer-than-two-items");
+            var cells = fixtures.SeedPlantingCells.Where(cell => plantable.CanPlantAt(cell, map).Accepted).ToArray();
             if (cells.Length != 2) return Prepared.Skip("fewer-than-two-valid-planting-cells");
             var add = Command(typeof(SyncMethods), "CompPlantable_AddCell");
             var clear = Command(typeof(HskPlantingGizmos), nameof(HskPlantingGizmos.ClearPlantingCells));

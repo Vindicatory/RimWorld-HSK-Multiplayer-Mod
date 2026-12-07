@@ -27,6 +27,7 @@ public static partial class AssemblyAudit
         }
 
         FindReplayContracts(methods, roots, findings, runPath);
+        FindDrawingScratchReads(roots, findings);
         FindVisualMutations(roots, findings);
         FindCommands(methods, roots, findings);
         FindPawnGeneration(methods, findings);
@@ -66,6 +67,37 @@ public static partial class AssemblyAudit
                 findings.Add(Finding("Local cache", method, instruction.Offset,
                     $"{storage} field {field.FullName} ({field.FieldType}) read on a path with a cache lookup or branch"));
             }
+        }
+    }
+
+    private static void FindDrawingScratchReads(Method[] methods, List<DeterminismFinding> findings)
+    {
+        static bool Draws(Method method) => IsUiEntry(method) || method.Key.Name.StartsWith("Draw", StringComparison.Ordinal);
+
+        static IEnumerable<(FieldUse Field, int Offset, bool Clears)> Reads(Method method)
+        {
+            var body = method.Details!.Instructions;
+            for (int i = 0; i < body.Count; i++)
+                if (body[i].Code == OpCodes.Ldsfld && body[i].Symbol is FieldUse field &&
+                    field.FieldType.Contains("System.Collections.Generic.List", StringComparison.Ordinal))
+                    yield return (field, body[i].Offset, i + 1 < body.Count && body[i + 1].IsCall &&
+                        body[i + 1].Symbol is Call { Name: "Clear" });
+        }
+
+        var writers = new Dictionary<FieldUse, Method>();
+        foreach (var drawing in methods.Where(Draws))
+            foreach (var access in Reads(drawing).Where(access => access.Clears))
+                writers.TryAdd(access.Field, drawing);
+        if (writers.Count == 0) return;
+
+        foreach (var reader in methods.Where(method => !Draws(method) &&
+            method.Details!.Instructions.Any(instruction => instruction.Code.FlowControl == FlowControl.Cond_Branch)))
+        {
+            var accesses = Reads(reader).GroupBy(access => access.Field);
+            foreach (var group in accesses)
+                if (writers.TryGetValue(group.Key, out var writer) && group.All(access => !access.Clears))
+                    findings.Add(Finding("Drawing scratch state", reader, group.First().Offset,
+                        $"reads static list {group.Key.FullName} rebuilt by {writer.FullName}; replay can see a different list"));
         }
     }
 
