@@ -21,6 +21,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-growth-vat-cancel-growth", run => run.CancelVatGrowth());
             yield return ("mp-subcore-scanner-initialize-eject", run => run.InitializeAndEjectScanner());
             yield return ("mp-genepack-autoload-gizmo", run => run.GenepackAutoLoad());
+            yield return ("mp-gene-assembler-eject-single-pack", run => run.EjectAssemblerGenepack());
             yield return ("mp-genebank-eject-all", run => run.EjectGenepacks());
             yield return ("mp-mech-auto-repair-gizmo", run => run.MechAutoRepairGizmo());
             yield return ("mp-atomizer-autoload-eject", run => run.AtomizerControls());
@@ -28,6 +29,8 @@ internal static partial class HskCommandScenarios
             yield return ("mp-health-surgery-bill", run => run.SurgeryBill());
             yield return ("mp-neural-supercharger-allow-guests", run => run.SuperchargerGuestGizmo());
             yield return ("mp-bioferrite-harvester-unload-eject", run => run.BioferriteHarvester());
+            foreach (var scenario in MechanitorCommandCases()) yield return scenario;
+            foreach (var scenario in HealthAndIdeologyCommandCases()) yield return scenario;
             foreach (var scenario in AdvancedActionCases()) yield return scenario;
         }
 

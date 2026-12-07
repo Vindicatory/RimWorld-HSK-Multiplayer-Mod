@@ -26,6 +26,9 @@ internal static partial class HskCommandFixtures
                     var packed = (Genepack)ThingMaker.MakeThing(packDef);
                     packed.Initialize(new List<GeneDef> { gene });
                     TrackContained("bank-pack", bank.GetDirectlyHeldThings(), packed);
+                    var menuPack = (Genepack)ThingMaker.MakeThing(packDef);
+                    menuPack.Initialize(new List<GeneDef> { gene });
+                    TrackContained("bank-menu-pack", bank.GetDirectlyHeldThings(), menuPack);
                 }
                 var cell = ReserveCell();
                 if (cell.IsValid)
@@ -81,17 +84,39 @@ internal static partial class HskCommandFixtures
             }
         }
 
-        if (ModsConfig.AnomalyActive && AddBuilding<Building_BioferriteHarvester>("harvester", "BioferriteHarvester") is { } harvester)
-            harvester.containedBioferrite = 4.5f;
+        if (ModsConfig.IdeologyActive && Find.FactionManager.AllFactionsVisible.FirstOrDefault(faction =>
+                !faction.IsPlayer && faction.def.humanlikeFaction && faction.ideos?.PrimaryIdeo != null &&
+                !faction.HostileTo(Faction.OfPlayer)) is { } visitorFaction)
+        {
+            AddColonist("conversion-prisoner", faction: visitorFaction)?.guest.SetGuestStatus(Faction.OfPlayer, GuestStatus.Prisoner);
+            if (AddColonist("execution-cancel-slave", faction: visitorFaction) is { } slave)
+            {
+                slave.guest.SetGuestStatus(Faction.OfPlayer, GuestStatus.Slave);
+                slave.guest.slaveInteractionMode = SlaveInteractionModeDefOf.Execute;
+            }
+        }
+
+        if (ModsConfig.AnomalyActive)
+        {
+            if (AddBuilding<Building_BioferriteHarvester>("harvester", "BioferriteHarvester") is { } harvester)
+                harvester.containedBioferrite = 4.5f;
+            if (DefDatabase<HediffDef>.GetNamedSilentFail("DeathRefusal") is { } refusal &&
+                AddColonist("death-refusal-pawn") is { } patient)
+            {
+                patient.health.AddHediff(refusal);
+                patient.Kill(null);
+                if (patient.Corpse is { } corpse) Keep("death-refusal-corpse", corpse);
+            }
+        }
 
         IntVec3 ReserveCell() => CandidateCells(map)
             .FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
 
-        Pawn AddColonist(string key, bool child = false)
+        Pawn AddColonist(string key, bool child = false, Faction faction = null)
         {
             var cell = ReserveCell();
             if (!cell.IsValid) return null;
-            var request = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, forceGenerateNewPawn: true,
+            var request = new PawnGenerationRequest(PawnKindDefOf.Colonist, faction ?? Faction.OfPlayer, forceGenerateNewPawn: true,
                 canGeneratePawnRelations: false, allowFood: false, allowAddictions: false, dontGiveWeapon: true,
                 fixedBiologicalAge: child ? 8f : null, fixedChronologicalAge: child ? 8f : null,
                 developmentalStages: child ? DevelopmentalStage.Child : DevelopmentalStage.Adult,

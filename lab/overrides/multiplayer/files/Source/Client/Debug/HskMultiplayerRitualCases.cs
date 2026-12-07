@@ -41,8 +41,12 @@ internal static partial class HskCommandScenarios
                 psychic.assignments.TryAssign(caster, invoker, out _);
                 break;
             case SessionFixtureAction.ClearPsychicRitual:
-                if (fixtures.ExtraFixtures.GetValueOrDefault("mp-dlc-caster") is Pawn pawn && pawn.GetLord() is { } lord)
+                if (fixtures.ExtraFixtures.GetValueOrDefault("mp-dlc-caster") is Pawn pawn &&
+                    pawn.GetLord() is { LordJob: LordJob_PsychicRitual job } lord)
+                {
                     map.lordManager.RemoveLord(lord);
+                    Find.PsychicRitualManager.ClearCooldown(job.def);
+                }
                 break;
         }
     }
@@ -55,6 +59,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-ritual-session", run => run.StandardRitual());
             yield return ("mp-ritual-role-assignment", run => run.StandardRitualAssignments());
             yield return ("mp-psychic-ritual-role-assignment", run => run.PsychicRitualAssignments());
+            yield return ("mp-psychic-ritual-leave-and-cancel", run => run.LeaveAndCancelPsychicRitual());
             yield return ("mp-psychic-ritual-session", run => run.PsychicRitual());
         }
 
@@ -141,7 +146,48 @@ internal static partial class HskCommandScenarios
                     () => (session.assignments.RoleForPawn(pawn)?.defName == "Invoker").ToString(), "True"),
                 SessionEdit(1, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), () => session,
                     () => (Current() == null && pawn.GetLord() != null).ToString(), "True"),
-                SessionFixtureStep(SessionFixtureAction.ClearPsychicRitual, () => (pawn.GetLord() == null).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.ClearPsychicRitual, () => (pawn.GetLord() == null &&
+                    Find.PsychicRitualManager.GetAvailableTick(ritual) == Find.TickManager.TicksGame).ToString(), "True"),
+            }), spot.thingIDNumber);
+        }
+
+        private Prepared LeaveAndCancelPsychicRitual()
+        {
+            if (OrderFixture("mp-dlc-psychic-spot") is not { Spawned: true } spot ||
+                OrderFixture(TestRitualCaster) is not Pawn { Spawned: true, Downed: false } invoker ||
+                OrderFixture(TestRitualPartner) is not Pawn { Spawned: true, Downed: false } chanter ||
+                DefDatabase<PsychicRitualDef>.GetNamedSilentFail("SummonAnimals") is not PsychicRitualDef_InvocationCircle def)
+                return Prepared.Skip("no-psychic-ritual-with-two-pawns");
+            var sessions = map.MpComp().sessionManager;
+            PsychicRitualSession Session() => sessions.GetFirstOfType<PsychicRitualSession>();
+            if (Session() != null || invoker.GetLord() != null || chanter.GetLord() != null ||
+                !Find.PsychicRitualManager.CanInvoke(def, map).Accepted)
+                return Prepared.Skip("existing-psychic-ritual-or-cooldown");
+            PsychicRitual Active() => (invoker.GetLord()?.CurLordToil as LordToil_PsychicRitual)?.RitualData.psychicRitual;
+            var leave = Command(typeof(PsychicRitual), nameof(Verse.AI.Group.PsychicRitual.LeavePsychicRitual));
+            var cancel = Command(typeof(PsychicRitual), nameof(Verse.AI.Group.PsychicRitual.CancelPsychicRitual));
+            var observe = Command(typeof(PsychicRitualRoleAssignments), nameof(PsychicRitualRoleAssignments.TryAssignSpectate));
+            var reason = (TaggedString)"Quicktest ended the ritual";
+            PsychicRitual running = null;
+            colonyCleanup.Add((() => Active()?.def == def, () => Active().CancelPsychicRitual(reason)));
+            Step ReplayRitual(int peer, System.Reflection.MethodInfo entry, Func<object[]> args, Func<bool> changed) =>
+                new(players[peer], null, entry, () => () => entry.Invoke(running, args()), () => changed().ToString(), "True",
+                    TargetMatches: target => ReferenceEquals(target, running));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(0, null, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.CreateSession)),
+                    () => new object[] { def, spot }, () => (Session()?.ritual == def).ToString(), "True"),
+                SessionFixtureStep(SessionFixtureAction.AssignPsychicInvoker,
+                    () => (Session().assignments.RoleForPawn(invoker)?.defName == "Invoker").ToString(), "True"),
+                new Step(players[1], null, observe, () => () => Session().assignments.TryAssignSpectate(chanter),
+                    () => Session().assignments.IsChanter(chanter).ToString(), "True",
+                    TargetMatches: target => ReferenceEquals(target, Session().assignments)),
+                SessionEdit(0, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), Session,
+                    () => ((running = Active())?.def == def && chanter.GetLord() == running.lord).ToString(), "True"),
+                ReplayRitual(1, leave, () => new object[] { chanter, reason },
+                    () => chanter.GetLord() == null && !running.lord.ownedPawns.Contains(chanter) && invoker.GetLord() == running.lord && !running.canceled),
+                ReplayRitual(0, cancel, () => new object[] { reason }, () => running.canceled && invoker.GetLord() == null &&
+                    Find.PsychicRitualManager.GetAvailableTick(def) == Find.TickManager.TicksGame),
             }), spot.thingIDNumber);
         }
     }

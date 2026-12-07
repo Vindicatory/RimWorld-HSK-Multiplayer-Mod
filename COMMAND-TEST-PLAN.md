@@ -190,6 +190,19 @@ Fifteen scenarios cover 21 further player registrations. Letter tests exercise t
 
 All 21 await paired verification.
 
+### Mechanitor controls, treatment and ritual interactions
+
+Ten scenarios and two expanded ritual scenarios exercise 16 further player registrations. The checks use dedicated pawns, equipment and ritual sessions.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Mechanitor controls | 6 | Move a mech between groups through both menus, select a work mode, change the mech color, disconnect a mech and start band node tuning. |
+| Gene assembler and treatment | 2 | Eject only the chosen genepack from its bank and verify that Death Refusal consumes a charge and starts resurrection. |
+| Prisoner and slave menus | 2 | Set the target ideology for conversion and cancel an execution selection. |
+| Ritual participation | 6 | Join or change roles via left and right clicks for both ritual interfaces, then check a chanter leaving and the invoker canceling an active psychic ritual. |
+
+All 16 await paired verification. The resurrection scenario checks command acceptance and the timer while the map is paused.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

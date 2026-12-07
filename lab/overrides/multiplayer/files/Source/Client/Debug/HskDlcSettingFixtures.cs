@@ -30,6 +30,14 @@ internal static partial class HskCommandFixtures
                 if (tracker.GetControlGroup(carrier) == null)
                     tracker.AssignPawnControlGroup(carrier);
             }
+            if (mechanitor?.mechanitor is { } overseer &&
+                SpawnSettingPawn("disconnect-mech", "Mech_Lifter", Faction.OfPlayer) is { } lifter)
+            {
+                mechanitor.relations.AddDirectRelation(PawnRelationDefOf.Overseer, lifter);
+                if (overseer.GetControlGroup(lifter) == null)
+                    overseer.AssignPawnControlGroup(lifter);
+            }
+            AddBuilding("band-node", "BandNode");
             AddBuilding("gene-bank", "GeneBank");
         }
 

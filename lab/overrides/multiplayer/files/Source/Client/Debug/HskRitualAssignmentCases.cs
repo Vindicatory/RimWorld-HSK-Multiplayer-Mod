@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
 using Verse.AI.Group;
@@ -91,6 +92,8 @@ internal static partial class HskCommandScenarios
                 () => () => method.Invoke(target(), arguments()), () => changed().ToString(), "True", TargetMatches: matches);
             bool AssignmentsMatch(object target) => ReferenceEquals(state(), target);
             bool WidgetMatches(object target) => target is TWidget current && ReferenceEquals(widgetState(current), state());
+            MethodInfo Click(int ordinal) => Command(typeof(TWidget), MpMethodUtil.GetLambda(
+                typeof(PawnRoleSelectionWidgetBase<TRole>), "DrawPawnListInternal", lambdaOrdinal: ordinal).Name);
 
             yield return Invoke(1, Command(assignmentType, nameof(ILordJobAssignmentsManager<TRole>.TryAssignSpectate)),
                 () => state(), () => new object[] { first, null }, () => isObserver(first), AssignmentsMatch);
@@ -102,6 +105,13 @@ internal static partial class HskCommandScenarios
                 () => IsAssigned(second) && !IsAssigned(first), WidgetMatches);
             yield return Invoke(0, Command(assignmentType, nameof(ILordJobAssignmentsManager<TRole>.RemoveParticipant)),
                 () => state(), () => new object[] { second }, () => hasNoRole(second) && !isObserver(second), AssignmentsMatch);
+            yield return Invoke(1, Click(2), () => widget(), () => new object[] { second },
+                () => isObserver(second) && !IsAssigned(second), WidgetMatches);
+            yield return Invoke(0, Command(typeof(TWidget), "TryAssign"), () => widget(),
+                () => new object[] { second, RoleGroup(), true, null, false, false },
+                () => IsAssigned(second) && !isObserver(second), WidgetMatches);
+            yield return Invoke(1, Click(7), () => widget(), () => new object[] { second },
+                () => isObserver(second) && !IsAssigned(second), WidgetMatches);
         }
     }
 }
