@@ -75,16 +75,11 @@ internal static partial class HskCommandFixtures
             if (DefDatabase<ThingDef>.GetNamedSilentFail(defName) is not { } def) return;
             var candidates = CandidateCells(map);
             if (needsGrowingCells)
-            {
                 zoneRadius = def.specialDisplayRadius;
-                candidates = candidates.Where(candidate => GenAdj.CellsAdjacentCardinal(candidate, Rot4.North, def.Size)
-                    .Any(adjacent => adjacent.InBounds(map) && adjacent.GetFertility(map) >= 0.5f &&
-                        map.zoneManager.ZoneAt(adjacent) == null && adjacent.Standable(map)));
-            }
             if (zoneRadius > 0f)
                 candidates = candidates.Where(candidate => GenRadial.RadialCellsAround(candidate, zoneRadius, true)
                     .Where(adjacent => adjacent.InBounds(map)).All(adjacent => map.zoneManager.ZoneAt(adjacent) == null));
-            var site = FindBuildingSite(map, footprint, def, candidates);
+            var site = FindBuildingSite(map, footprint, def, candidates, needsPlantingSpace: needsGrowingCells);
             if (site.Building.IsValid)
                 Keep(key, SpawnBuilding(map, def, site.Building, Faction.OfPlayer, created));
         }

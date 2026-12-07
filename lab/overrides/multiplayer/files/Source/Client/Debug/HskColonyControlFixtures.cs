@@ -132,7 +132,8 @@ internal static partial class HskCommandFixtures
 
         Plant AddPlant(string key, ThingDef def, IEnumerable<IntVec3> candidates)
         {
-            var cell = Reserve(candidates);
+            var cell = candidates.FirstOrFallback(candidate => footprint.TryReserve(new[] { candidate }, HskFixtureSurface.Soil),
+                IntVec3.Invalid);
             if (!cell.IsValid) return null;
             var plant = (Plant)ThingMaker.MakeThing(def);
             plant.Growth = 0.75f;

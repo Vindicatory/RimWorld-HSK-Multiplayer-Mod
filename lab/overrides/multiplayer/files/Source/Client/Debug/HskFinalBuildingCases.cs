@@ -23,6 +23,7 @@ internal static partial class HskCommandScenarios
     private const string RodPath = "Rimatomics.reactorCore//TargetControlRodTo";
     private static readonly string[] FinalFixtureTypes = { Bench, Pad, Upgrade, GenderComp, Unused, Irrigation, Outlet };
     internal static bool NeedsRoom(string type) => type is Fixture or GenderComp or Unused;
+    internal static bool NeedsPlantingSpace(string type) => type == Irrigation;
     private static bool HasUnusedAssignment() => DefDatabase<ThingDef>.AllDefs.Any(d =>
         d.category == ThingCategory.Building && d.comps?.Any(p => p.compClass?.FullName == Unused) == true);
 

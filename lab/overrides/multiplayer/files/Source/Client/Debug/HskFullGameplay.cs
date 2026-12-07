@@ -81,6 +81,8 @@ internal sealed class HskFullGameplay
     internal List<int> ExtraIds { get; } = new();
     internal Zone_Stockpile ColonyStockpile { get; set; }
     internal Zone_Growing FacilityGrowingZone { get; set; }
+    internal IntVec3 SeedPlantingCell { get; set; } = IntVec3.Invalid;
+    internal IReadOnlyList<HskCommandFixtures.FixtureGroundChange> GroundChanges { get; set; } = Array.Empty<HskCommandFixtures.FixtureGroundChange>();
     internal Bill_Production[] ColonyBills { get; set; }
     internal Hediff_Injury CeStabilizeInjury { get; set; }
     internal HashSet<int> IrrigationZones { get; } = new();
@@ -229,6 +231,7 @@ internal sealed class HskFullGameplay
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == ColonyStockpile.ID)?.Delete();
         if (FacilityGrowingZone != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FacilityGrowingZone.ID)?.Delete();
+        HskCommandFixtures.RestoreFixtureGround(loadedMap, GroundChanges);
     }
 
     internal static void StopFixtureJob(Pawn pawn)

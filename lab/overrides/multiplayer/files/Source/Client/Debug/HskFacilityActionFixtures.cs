@@ -52,7 +52,7 @@ internal static partial class HskCommandFixtures
         if (fuelDef != null)
             AddBuilding("fuel", fuelDef.defName);
 
-        var growingCell = ReserveCell(cell => Designator_ZoneAdd.IsZoneableCell(cell, map));
+        var growingCell = ReserveCell(cell => Designator_ZoneAdd.IsZoneableCell(cell, map), HskFixtureSurface.Soil);
         if (growingCell.IsValid)
         {
             var zone = new Zone_Growing(map.zoneManager);
@@ -89,7 +89,7 @@ internal static partial class HskCommandFixtures
         {
             var treeCell = ReserveCell(cell => Designator_ZoneAdd.IsZoneableCell(cell, map) &&
                 GenRadial.RadialCellsAround(cell, 7f, true).Where(near => near.InBounds(map))
-                    .All(near => map.zoneManager.ZoneAt(near) == null));
+                    .All(near => map.zoneManager.ZoneAt(near) == null), HskFixtureSurface.Soil);
             if (treeCell.IsValid)
             {
                 var tree = (HarbingerTree)ThingMaker.MakeThing(treeDef);
@@ -99,8 +99,8 @@ internal static partial class HskCommandFixtures
             }
         }
 
-        IntVec3 ReserveCell(System.Func<IntVec3, bool> valid) => CandidateCells(map)
-            .FirstOrFallback(cell => valid(cell) && footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
+        IntVec3 ReserveCell(System.Func<IntVec3, bool> valid, HskFixtureSurface surface = HskFixtureSurface.Concrete) => CandidateCells(map)
+            .FirstOrFallback(cell => valid(cell) && footprint.TryReserve(new[] { cell }, surface), IntVec3.Invalid);
 
         Building AddBuilding(string key, string defName)
         {

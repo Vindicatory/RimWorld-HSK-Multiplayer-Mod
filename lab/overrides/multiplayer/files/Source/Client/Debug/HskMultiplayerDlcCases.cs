@@ -43,6 +43,10 @@ internal static partial class HskCommandFixtures
         {
             AddThing("mp-dlc-plantable", "GauranlenSeed", origin + new IntVec3(2, 0, 1));
             AddThing("mp-dlc-ritual-spot", "RitualSpot", origin + new IntVec3(3, 0, 2));
+            if (game.ExtraFixtures.TryGetValue("mp-dlc-plantable", out var seed))
+                game.SeedPlantingCell = GenRadial.RadialCellsAround(seed.Position, 24f, false).FirstOrFallback(
+                    cell => cell.InBounds(map) && !cell.Roofed(map) &&
+                        footprint.TryReserve(new[] { cell }, HskFixtureSurface.Soil), IntVec3.Invalid);
         }
         if (ModsConfig.AnomalyActive)
         {
@@ -121,8 +125,10 @@ internal static partial class HskCommandScenarios
         {
             if (OrderFixture("mp-dlc-plantable") is not ThingWithComps seed || seed.GetComp<CompPlantable>() is not { } plantable)
                 return Prepared.Skip("no-plantable-fixture");
-            var cell = GenRadial.RadialCellsAround(seed.Position, 24f, true).FirstOrFallback(
-                candidate => candidate.InBounds(map) && plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
+            var cell = fixtures.SeedPlantingCell;
+            if (!cell.IsValid || !plantable.CanPlantAt(cell, map).Accepted)
+                cell = GenRadial.RadialCellsAround(seed.Position, 24f, true).FirstOrFallback(
+                    candidate => candidate.InBounds(map) && plantable.CanPlantAt(candidate, map).Accepted, IntVec3.Invalid);
             if (!cell.IsValid) return Prepared.Skip("no-valid-planting-cell");
             var sync = Command(typeof(SyncMethods), "CompPlantable_AddCell");
             string Read() => (plantable.PlantCells.Count == 1 && plantable.PlantCells[0] == cell).ToString();

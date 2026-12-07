@@ -14,7 +14,7 @@ namespace Multiplayer.Tests
         [Test]
         public void WorkCellsAndHaulingLanesCannotOverlapPreviouslyReservedFootprints()
         {
-            var plan = new HskFixtureFootprint<int>(cell => cell >= 0);
+            var plan = new HskFixtureFootprint<int>((cell, _) => cell >= 0);
             Assert.That(plan.TryReserve(new[] { 1, 2, 3 }), Is.True);
             Assert.That(plan.TryReserve(new[] { 3, 4, 5 }), Is.False);
             Assert.That(plan.TryReserve(new[] { 4, 5, -1 }), Is.False);
@@ -27,13 +27,32 @@ namespace Multiplayer.Tests
         public void FixturePreparationTouchesOnlyEntirelyAcceptedFootprints()
         {
             var prepared = new List<int>();
-            var plan = new HskFixtureFootprint<int>(cell => cell != 3, prepared.Add);
+            var plan = new HskFixtureFootprint<int>((cell, _) => cell != 3, (cell, _) => prepared.Add(cell));
 
             Assert.That(plan.TryReserve(new[] { 1, 2, 3 }), Is.False);
             Assert.That(prepared, Is.Empty);
             Assert.That(plan.TryReserve(new[] { 2, 1, 2 }), Is.True);
             Assert.That(plan.TryReserve(new[] { 4, 1 }), Is.False);
             Assert.That(prepared, Is.EqualTo(new[] { 2, 1 }));
+        }
+
+        [Test]
+        public void MixedFixtureKeepsItsCropCellsOnSoilAndOnlyPreparesAcceptedSites()
+        {
+            var prepared = new Dictionary<int, HskFixtureSurface>();
+            var plan = new HskFixtureFootprint<int>((cell, surface) => cell != 3 || surface == HskFixtureSurface.Concrete,
+                (cell, surface) => prepared.Add(cell, surface));
+            Assert.That(plan.TryReserve(new[] { (1, HskFixtureSurface.Concrete), (3, HskFixtureSurface.Soil) }), Is.False);
+            Assert.That(plan.TryReserve(new[] { (1, HskFixtureSurface.Concrete), (1, HskFixtureSurface.Soil) }), Is.False);
+            Assert.That(prepared, Is.Empty);
+
+            Assert.That(plan.TryReserve(new[] { (1, HskFixtureSurface.Concrete), (2, HskFixtureSurface.Soil) }), Is.True);
+            Assert.That(plan.TryReserve(new[] { 2 }), Is.False);
+            Assert.That(prepared, Is.EqualTo(new Dictionary<int, HskFixtureSurface>
+            {
+                [1] = HskFixtureSurface.Concrete,
+                [2] = HskFixtureSurface.Soil,
+            }));
         }
 
         [Test]
@@ -57,7 +76,7 @@ namespace Multiplayer.Tests
         public void ReservesTheTurretAndFirstUnblockedLaneBeforeOtherFixtures()
         {
             var prepared = new List<int>();
-            var plan = new HskFixtureFootprint<int>(cell => cell != 8, prepared.Add);
+            var plan = new HskFixtureFootprint<int>((cell, _) => cell != 8, (cell, _) => prepared.Add(cell));
             int[] Lane(int target) => target == 9 ? new[] { 7, 8, 9 } : new[] { 3, 4, 5 };
 
             Assert.That(plan.TryReserveFirstRoute(new[] { 1, 2 }, new[] { 9, 5 }, Lane, out int target), Is.True);

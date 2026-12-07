@@ -34,8 +34,11 @@ internal static partial class HskCommandFixtures
         }
 
         var origin = UI.MouseCell();
+        var impacts = PendingImpactCells(map);
+        bool Fits(ThingDef def, IntVec3 cell) => GenAdj.OccupiedRect(cell, Rot4.North, def.Size).All(position =>
+            CanPrepareGround(map, impacts, position, HskFixtureSurface.Concrete, clearNaturalThings: false));
         var turretCell = GenRadial.RadialCellsAround(origin, 12f, true)
-            .FirstOrFallback(cell => Fits(turretDef, cell, map), IntVec3.Invalid);
+            .FirstOrFallback(cell => Fits(turretDef, cell), IntVec3.Invalid);
         if (!turretCell.IsValid)
         {
             Log.Warning("HSK test fixtures need open ground near the cursor.");
@@ -44,7 +47,7 @@ internal static partial class HskCommandFixtures
 
         var turretRect = GenAdj.OccupiedRect(turretCell, Rot4.North, turretDef.Size);
         var wreckCell = GenRadial.RadialCellsAround(origin, 12f, true)
-            .FirstOrFallback(cell => Fits(wreckDef, cell, map) &&
+            .FirstOrFallback(cell => Fits(wreckDef, cell) &&
                 !GenAdj.OccupiedRect(cell, Rot4.North, wreckDef.Size).Any(turretRect.Contains), IntVec3.Invalid);
         if (!wreckCell.IsValid)
         {
@@ -52,6 +55,8 @@ internal static partial class HskCommandFixtures
             return;
         }
 
+        foreach (var cell in turretRect.Cells.Concat(GenAdj.OccupiedRect(wreckCell, Rot4.North, wreckDef.Size).Cells))
+            PrepareGround(map, cell, HskFixtureSurface.Concrete);
         var turret = SpawnBuilding(map, turretDef, turretCell, Faction.OfPlayer);
         var wreck = SpawnBuilding(map, wreckDef, wreckCell);
         Log.Message($"HSK_FIXTURE map={map.uniqueID} turret={turret.thingIDNumber} wreck={wreck.thingIDNumber}");
@@ -76,7 +81,9 @@ internal static partial class HskCommandFixtures
         }
 
         var destination = UI.MouseCell();
-        if (!FitsHaul(map, destination))
+        var impacts = PendingImpactCells(map);
+        var cells = HaulFootprint(destination).ToArray();
+        if (!cells.All(cell => CanPrepareGround(map, impacts, cell, HskFixtureSurface.Concrete, clearNaturalThings: false)))
         {
             Log.Warning("HSK hauling fixtures need a clear strip of six cells ending at the cursor.");
             return;
@@ -89,6 +96,7 @@ internal static partial class HskCommandFixtures
             return;
         }
 
+        foreach (var cell in cells) PrepareGround(map, cell, HskFixtureSurface.Concrete);
         var (colonist, item) = SpawnHaul(map, destination, itemDef);
         Log.Message($"HSK_FIXTURE map={map.uniqueID} hauler={colonist.thingIDNumber} haul-item={item.thingIDNumber}");
     }
@@ -100,26 +108,19 @@ internal static partial class HskCommandFixtures
         var crateDef = DefDatabase<ThingDef>.GetNamed("AncientHermeticCrate");
         var haulDef = ThingDefOf.Steel;
         var impactCells = PendingImpactCells(map);
-        var paved = new List<(IntVec3 Cell, TerrainDef Surface, TerrainDef Under)>(32);
+        var groundChanges = new List<FixtureGroundChange>();
         var cleared = new List<(Thing Thing, IntVec3 Cell)>();
-        var footprint = new HskFixtureFootprint<IntVec3>(CanPrepareCell, PrepareCell);
+        var footprint = new HskFixtureFootprint<IntVec3>((cell, surface) => CanPrepareGround(map, impactCells, cell, surface,
+            clearNaturalThings: true), PrepareCell);
 
-        bool CanPrepareCell(IntVec3 cell) => cell.InBounds(map) && !cell.Fogged(map) && !impactCells.Contains(cell) &&
-            map.zoneManager.ZoneAt(cell) == null && cell.GetThingList(map).All(CanClearForFixture) &&
-            (cell.Standable(map) || CanPave(cell.GetTerrain(map)));
-
-        void PrepareCell(IntVec3 cell)
+        void PrepareCell(IntVec3 cell, HskFixtureSurface surface)
         {
             foreach (var thing in cell.GetThingList(map).OrderBy(thing => thing.thingIDNumber).ToArray())
             {
                 cleared.Add((thing, cell));
                 thing.DeSpawn();
             }
-            var terrain = cell.GetTerrain(map);
-            if (!CanPave(terrain) || (cell.Standable(map) && terrain.affordances?.Contains(TerrainAffordanceDefOf.Heavy) == true))
-                return;
-            paved.Add((cell, terrain, map.terrainGrid.UnderTerrainAt(cell)));
-            map.terrainGrid.SetTerrain(cell, TerrainDefOf.Concrete);
+            PrepareGround(map, cell, surface, groundChanges);
         }
 
         var created = new List<Thing>();
@@ -213,7 +214,8 @@ internal static partial class HskCommandFixtures
                 }
                 var site = room ? (Building: CandidateCells(map).FirstOrFallback(c =>
                     footprint.TryReserve(GenAdj.OccupiedRect(c, Rot4.North, def.Size).ExpandedBy(2).Cells), IntVec3.Invalid),
-                    Worker: IntVec3.Invalid) : FindBuildingSite(map, footprint, def);
+                    Worker: IntVec3.Invalid) : FindBuildingSite(map, footprint, def,
+                        needsPlantingSpace: HskCommandScenarios.NeedsPlantingSpace(name));
                 if (!site.Building.IsValid)
                 {
                     report($"type={name} no-site def={def.defName} size={def.Size} room={room}");
@@ -265,7 +267,8 @@ internal static partial class HskCommandFixtures
             PrepareColonyControlFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
-            report($"paved={paved.Count} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
+            gameplay.GroundChanges = groundChanges;
+            report($"paved={groundChanges.Count(change => change.Prepared == TerrainDefOf.Concrete)} soil={groundChanges.Count(change => change.Prepared == TerrainDefOf.SoilRich)} removed-natural-things={cleared.Count} excluded-impact-cells={impactCells.Count} firing-cell={firingCell}");
             return gameplay;
         }
         catch (Exception error)
@@ -276,14 +279,7 @@ internal static partial class HskCommandFixtures
             facilityGrowingZone?.Delete();
             foreach (var thing in Enumerable.Reverse(created))
                 DestroyFullFixture(thing);
-            foreach (var (cell, surface, under) in paved)
-            {
-                if (under == null && map.terrainGrid.UnderTerrainAt(cell) != null)
-                    map.terrainGrid.RemoveTopLayer(cell, doLeavings: false);
-                map.terrainGrid.SetTerrain(cell, surface);
-                if (under != null)
-                    map.terrainGrid.SetUnderTerrain(cell, under);
-            }
+            RestoreFixtureGround(map, groundChanges);
             foreach (var (thing, cell) in cleared.Where(pair => !pair.Thing.Destroyed))
                 GenSpawn.Spawn(thing, cell, map);
             throw new InvalidOperationException($"Full fixture setup failed during {stage}.", error);
@@ -292,7 +288,47 @@ internal static partial class HskCommandFixtures
 
     private static bool CanClearForFixture(Thing thing) => thing.Faction == null && thing is Plant or Filth;
 
-    private static bool CanPave(TerrainDef terrain) => terrain.natural && !terrain.IsWater;
+    internal record FixtureGroundChange(IntVec3 Cell, TerrainDef Original, TerrainDef Under, TerrainDef Prepared);
+
+    private static TerrainDef FixtureTerrain(HskFixtureSurface surface) => surface switch
+    {
+        HskFixtureSurface.Concrete => TerrainDefOf.Concrete,
+        HskFixtureSurface.Soil => TerrainDefOf.SoilRich,
+        _ => null,
+    };
+
+    private static bool CanPrepareGround(Map map, HashSet<IntVec3> impacts, IntVec3 cell, HskFixtureSurface surface,
+        bool clearNaturalThings)
+    {
+        if (!cell.InBounds(map) || cell.Fogged(map) || impacts.Contains(cell) || map.zoneManager.ZoneAt(cell) != null ||
+            cell.GetThingList(map).Any(thing => !clearNaturalThings || !CanClearForFixture(thing)))
+            return false;
+
+        var terrain = cell.GetTerrain(map);
+        var desired = FixtureTerrain(surface);
+        if (desired == null || terrain == desired) return cell.Standable(map);
+        return terrain.natural && !terrain.IsWater &&
+            map.designationManager.DesignationAt(cell, DesignationDefOf.SmoothFloor) == null;
+    }
+
+    private static void PrepareGround(Map map, IntVec3 cell, HskFixtureSurface surface, List<FixtureGroundChange> changes = null)
+    {
+        var desired = FixtureTerrain(surface);
+        var original = cell.GetTerrain(map);
+        if (desired == null || desired == original) return;
+        changes?.Add(new FixtureGroundChange(cell, original, map.terrainGrid.UnderTerrainAt(cell), desired));
+        map.terrainGrid.SetTerrain(cell, desired);
+    }
+
+    internal static void RestoreFixtureGround(Map map, IEnumerable<FixtureGroundChange> changes)
+    {
+        foreach (var change in changes)
+        {
+            if (change.Cell.GetTerrain(map) != change.Prepared) continue;
+            map.terrainGrid.SetTerrain(change.Cell, change.Original);
+            map.terrainGrid.SetUnderTerrain(change.Cell, change.Under);
+        }
+    }
 
     private static HashSet<IntVec3> PendingImpactCells(Map map)
     {
@@ -503,19 +539,37 @@ internal static partial class HskCommandFixtures
 
     private static (IntVec3 Building, IntVec3 Worker) FindBuildingSite(Map map, HskFixtureFootprint<IntVec3> footprint,
         ThingDef def, IEnumerable<IntVec3> candidates = null, int dropMargin = 0,
-        Func<IEnumerable<IntVec3>, IntVec3, bool> reserveSite = null)
+        Func<IEnumerable<IntVec3>, IntVec3, bool> reserveSite = null, bool needsPlantingSpace = false)
     {
+        var affordance = def.terrainAffordanceNeeded;
+        var surface = affordance == null || TerrainDefOf.Concrete.affordances.Contains(affordance)
+            ? HskFixtureSurface.Concrete
+            : TerrainDefOf.SoilRich.affordances.Contains(affordance) ? HskFixtureSurface.Soil : HskFixtureSurface.Existing;
         foreach (var cell in candidates ?? CandidateCells(map))
         {
             var occupied = GenAdj.OccupiedRect(cell, Rot4.North, def.Size);
+            if (surface == HskFixtureSurface.Existing && occupied.Cells.Any(position => !position.InBounds(map) ||
+                position.GetTerrain(map).affordances?.Contains(affordance) != true))
+                continue;
             var access = def.hasInteractionCell
                 ? new[] { ThingUtility.InteractionCellWhenAt(def, cell, Rot4.North, map) }
                 : GenAdj.CellsAdjacentCardinal(cell, Rot4.North, def.Size);
             foreach (var worker in access)
             {
                 var dropCells = dropMargin == 0 ? new[] { worker } : CellRect.CenteredOn(worker, dropMargin).Cells;
-                var cells = occupied.Cells.Concat(dropCells);
-                if (!occupied.Contains(worker) && (reserveSite?.Invoke(cells, cell) ?? footprint.TryReserve(cells)))
+                if (occupied.Contains(worker)) continue;
+                if (reserveSite != null)
+                {
+                    if (reserveSite(occupied.Cells.Concat(dropCells), cell)) return (cell, worker);
+                    continue;
+                }
+                var cells = occupied.Cells.Select(position => (position, surface))
+                    .Concat(dropCells.Where(position => !occupied.Contains(position))
+                        .Select(position => (position, HskFixtureSurface.Concrete)));
+                if (needsPlantingSpace)
+                    cells = cells.Concat(occupied.ExpandedBy(1).Cells.Where(position =>
+                        !occupied.Contains(position) && !dropCells.Contains(position)).Select(position => (position, HskFixtureSurface.Soil)));
+                if (footprint.TryReserve(cells))
                     return (cell, worker);
             }
         }
@@ -535,8 +589,6 @@ internal static partial class HskCommandFixtures
     private static CellRect HaulShelter(IntVec3 destination) =>
         new(destination.x + HskHaulScenario.ItemOffset.x - 1, destination.z - 1, 8, 3);
 
-    private static bool FitsHaul(Map map, IntVec3 destination) => HaulFootprint(destination).All(cell => Clear(cell, map));
-
     private static Map FixtureMap => Multiplayer.ExecutingCmds && Multiplayer.GameComp?.debugMode == true &&
         !TickPatch.Simulating && !Multiplayer.IsReplay ? Multiplayer.MapContext : null;
 
@@ -544,7 +596,4 @@ internal static partial class HskCommandFixtures
         position.InBounds(map) && position.Standable(map) && !position.Fogged(map) && position.GetThingList(map).Count == 0 &&
         map.zoneManager.ZoneAt(position) == null;
 
-    private static bool Fits(ThingDef def, IntVec3 cell, Map map) =>
-        GenAdj.OccupiedRect(cell, Rot4.North, def.Size).All(position =>
-            position.InBounds(map) && position.Standable(map) && !position.Fogged(map) && position.GetThingList(map).Count == 0);
 }

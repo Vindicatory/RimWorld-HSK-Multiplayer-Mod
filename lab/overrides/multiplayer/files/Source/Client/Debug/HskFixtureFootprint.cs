@@ -4,19 +4,26 @@ using System.Linq;
 
 namespace Multiplayer.Client;
 
-internal sealed class HskFixtureFootprint<T>(Predicate<T> clear, Action<T> prepare = null)
+internal enum HskFixtureSurface { Concrete, Soil, Existing }
+
+internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> clear,
+    Action<T, HskFixtureSurface> prepare = null)
 {
     private readonly HashSet<T> reserved = new();
 
-    internal bool TryReserve(IEnumerable<T> cells)
+    internal bool TryReserve(IEnumerable<T> cells, HskFixtureSurface surface = HskFixtureSurface.Concrete) =>
+        TryReserve(cells.Select(cell => (cell, surface)));
+
+    internal bool TryReserve(IEnumerable<(T Cell, HskFixtureSurface Surface)> cells)
     {
         var footprint = cells.Distinct().ToArray();
-        if (footprint.Any(cell => reserved.Contains(cell) || !clear(cell)))
+        if (footprint.Select(site => site.Cell).Distinct().Count() != footprint.Length ||
+            footprint.Any(site => reserved.Contains(site.Cell) || !clear(site.Cell, site.Surface)))
             return false;
-        reserved.UnionWith(footprint);
+        reserved.UnionWith(footprint.Select(site => site.Cell));
         if (prepare != null)
-            foreach (var cell in footprint)
-                prepare(cell);
+            foreach (var (cell, surface) in footprint)
+                prepare(cell, surface);
         return true;
     }
 
