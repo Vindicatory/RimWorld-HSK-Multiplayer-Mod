@@ -216,6 +216,17 @@ Fifteen scenarios exercise 21 further player registrations. Transport and ceremo
 
 All 21 await paired verification.
 
+### Targeted orders, festivals and ideology changes
+
+Thirteen scenarios exercise 18 additional Multiplayer registrations.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Targeted orders and psycasts | 9 | Check monolith inspection, entity transfer, obelisk and corpse deactivation, melee orders, local and world psycasts, cast warmup, and rocketswarm aiming. Assert the selected target, queued job or stance before the live phase. |
+| Festivals and ideology changes | 9 | Open a festival, start it with two pawns, remove a participant and cancel. Exercise the social and ritual role menus, then submit a reform draft and verify the changed ideology and consumed development points. |
+
+All 18 await a pass on both peers before and after rejoin.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

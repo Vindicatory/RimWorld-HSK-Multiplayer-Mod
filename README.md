@@ -109,7 +109,7 @@ lab\Lab.cmd Build
 lab\Lab.cmd Prepare -Profile HSK -Run menu
 ```
 
-`Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides to a fresh copy of the pinned source and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
+`Fetch` downloads the pinned archives. `Build` applies the Multiplayer overrides and compiles the client. `Prepare` copies the installed game and deploys the mod files in `.lab/r/HSK-menu/`. Its default game path is `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`. Use `-GameRoot` for another installation or `-HskRoot` for another HSK checkout containing `Mods`, `Config`, and `ModsConfig.xml`.
 
 Use a new `-Run` name for each experiment. `Prepare` requires an unused run directory, so earlier saves and logs remain available for comparison.
 
@@ -164,7 +164,15 @@ lab\Lab.cmd Build
 lab\Lab.cmd Prepare -Profile HSK -Run menu-next
 ```
 
-`Review` applies the overrides, runs `git diff --check`, and prints the diff and the path to the prepared source. `Build` records the pinned commit and a fingerprint of the patches and source files in `.lab/mp-build.json`. `Prepare` checks that the local build matches the current overrides and deploys it automatically for HSK when overrides exist. Rebuild after updating either kind of override.
+`Review` applies the overrides, runs `git diff --check`, and prints the diff and the path to the prepared source. `Build` reuses compiler output in `.lab/mp-work/` and copies only changed source overrides into that workspace. A patch change or `Build -Clean` recreates the workspace from the pinned source. A successful build records the pinned commit and override fingerprint in `.lab/mp-build.json` and stores the deployable files in `.lab/builds/`.
+
+After editing an in-game scenario, run the following against an existing Quicktest profile while RimWorld is closed. `Deploy` updates the Multiplayer assemblies and their manifest entries. The regular `--test-all` launcher still runs the offline checks and the full in-game suite.
+
+```bat
+lab\Lab.cmd Build
+lab\Test-HSK.cmd multiplayer
+lab\Lab.cmd Deploy -Profile HSK -Run quicktest
+```
 
 Edit new C# files directly under `lab/overrides/multiplayer/files/`. Match the path they should have in the Multiplayer source tree. An overlay file must have a new path. The build rejects a collision with a file from upstream or a patch.
 
@@ -311,5 +319,6 @@ If a Quicktest window stops responding, leave it open for about 12 seconds. The 
 | `.lab/hsk-source/Hardcore-SK-<commit>/` | Pinned HSK files, including `Mods` and `Config` |
 | `.lab/mp-source/Multiplayer-<commit>/Source/Multiplayer.sln` | Pinned Multiplayer solution |
 | `.lab/mp-release/Multiplayer/` | Official Multiplayer release files |
-| `.lab/builds/` | Temporary copies used by review and build |
+| `.lab/mp-work/` | Incremental Multiplayer build and test workspace |
+| `.lab/builds/` | Successful Multiplayer outputs and temporary review and edit copies |
 | `.lab/r/<profile>-<run>/` | Deployed game, manifest, separate player directories, and collected reports |

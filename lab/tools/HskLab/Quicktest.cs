@@ -11,6 +11,17 @@ internal static class Quicktest
     private static readonly string[] Roles = { "Host", "Client" };
     private static readonly string[] GameNames = { "RimWorldWin64", "RimWorldWin", "RimWorld" };
 
+    internal static bool IsGameRunning()
+    {
+        foreach (var name in GameNames)
+        {
+            var processes = Process.GetProcessesByName(name);
+            foreach (var process in processes) process.Dispose();
+            if (processes.Length != 0) return true;
+        }
+        return false;
+    }
+
     internal sealed record GameLaunch(string Game, string Data, string Role, string[] Arguments)
     {
         internal string Log => Path.Combine(Data, "Player.log");
@@ -346,9 +357,7 @@ internal static class Quicktest
         int mpCode;
         try
         {
-            var source = new LabCommands(root).StagedMultiplayer();
-            mpCode = RunLogged(root, report, "Multiplayer tests", "test", Path.Combine(source, "Source", "Tests", "Tests.csproj"),
-                "-c", "Release", "-m:1", "--nologo", nuget, "-p:NuGetAudit=false");
+            mpCode = new LabCommands(root).Test(args => RunLogged(root, report, "Multiplayer tests", args), requireLocalBuild: true);
         }
         catch (InvalidOperationException exception)
         {

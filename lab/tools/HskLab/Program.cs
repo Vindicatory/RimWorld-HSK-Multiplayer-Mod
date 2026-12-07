@@ -10,7 +10,7 @@ internal static class Program
         {
             if (args.Length < 2)
             {
-                Console.Error.WriteLine("Usage: Lab.cmd Fetch | Review | Edit | ExportPatch | Build | Release | PublishRelease | Test | Prepare | Start | Collect");
+                Console.Error.WriteLine("Usage: Lab.cmd Fetch | Review | Edit | ExportPatch | Build | Release | PublishRelease | Test | Prepare | Deploy | Start | Collect");
                 return 2;
             }
             var root = Path.GetFullPath(args[0]);

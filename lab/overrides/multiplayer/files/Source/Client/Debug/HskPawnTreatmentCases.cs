@@ -17,6 +17,7 @@ internal static partial class HskCommandScenarios
         {
             yield return ("mp-pawn-entity-cancel-capture", run => run.CancelContainment(transfer: false));
             yield return ("mp-pawn-entity-cancel-transfer", run => run.CancelContainment(transfer: true));
+            yield return ("mp-entity-choose-transfer-platform", run => run.ChooseTransferPlatform());
             yield return ("mp-pawn-entity-study-toggle", run => run.ToggleEntityStudy());
             yield return ("mp-pawn-embryo-confirm-and-cancel", run => run.EmbryoConfirmation());
             yield return ("mp-pawn-ovum-order-and-cancel", run => run.OvumOrder());

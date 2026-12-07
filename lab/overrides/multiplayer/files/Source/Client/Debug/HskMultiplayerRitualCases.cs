@@ -61,6 +61,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-psychic-ritual-role-assignment", run => run.PsychicRitualAssignments());
             yield return ("mp-psychic-ritual-leave-and-cancel", run => run.LeaveAndCancelPsychicRitual());
             yield return ("mp-psychic-ritual-session", run => run.PsychicRitual());
+            foreach (var scenario in IdeologyRitualCommandCases()) yield return scenario;
         }
 
         private Prepared MapPortalLoading()

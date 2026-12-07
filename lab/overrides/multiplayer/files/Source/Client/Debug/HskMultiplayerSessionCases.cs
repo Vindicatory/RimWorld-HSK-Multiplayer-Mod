@@ -145,7 +145,11 @@ internal static partial class HskCommandScenarios
                     HskFullGameplay.StopFixtureJob(worker);
                 break;
             case SessionFixtureAction.ClearAdvancedActionJobs:
-                HskFullGameplay.StopFixtureJob(fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-worker") as Pawn);
+                var advancedWorker = fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-worker") as Pawn;
+                ClearFixtureCast(advancedWorker);
+                HskFullGameplay.StopFixtureJob(advancedWorker);
+                if (fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-rocketswarm") is Building_TurretGun launcher && launcher.ForcedTarget.IsValid)
+                    launcher.ResetForcedTarget();
                 HskFullGameplay.StopFixtureJob(fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-noble") as Pawn);
                 break;
             default:

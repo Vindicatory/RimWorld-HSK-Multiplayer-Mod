@@ -31,7 +31,7 @@ internal sealed partial class LabCommands
             throw new IOException($"Release already exists at {destination}. Choose a new version.");
 
         Fetch();
-        string build = Build();
+        string build = Build(clean: true);
         string scratch = Path.Combine(lab, "tmp", $"release-{Guid.NewGuid():N}");
         string staging = Path.Combine(scratch, "package");
         string archive = Path.Combine(scratch, "release.zip");
@@ -67,7 +67,7 @@ internal sealed partial class LabCommands
         CopyTree(Path.Combine(mpRelease, "Textures"), Path.Combine(mod, "Textures"));
         foreach (string folder in new[] { "Defs", "Languages" })
             CopyTree(Path.Combine(mpRelease, ReleaseGameSeries, folder), Path.Combine(mod, ReleaseGameSeries, folder));
-        foreach (string folder in new[] { "Assemblies", "AssembliesCustom" })
+        foreach (string folder in MultiplayerAssemblyFolders)
             CopyTree(Path.Combine(build, folder), Path.Combine(mod, ReleaseGameSeries, folder));
 
         string modOverlay = Path.Combine(root, "lab", "overrides", "hsk", "Mods", "Multiplayer");

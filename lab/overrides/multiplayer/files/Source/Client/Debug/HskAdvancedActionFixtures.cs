@@ -27,6 +27,9 @@ internal static partial class HskCommandFixtures
                     worker.psychicEntropy.OffsetPsyfocusDirectly(1f);
                     worker.abilities.GainAbility(invisibility);
                 }
+                foreach (string name in new[] { "Beckon", "Skip", "Farskip" })
+                    if (DefDatabase<AbilityDef>.GetNamedSilentFail(name) is { } ability)
+                        worker.abilities.GainAbility(ability);
                 var jumpPack = DefDatabase<ThingDef>.AllDefsListForReading.FirstOrDefault(def =>
                     def.IsApparel && def.Verbs?.Any(verb => verb.verbClass == typeof(Verb_Jump)) == true);
                 if (jumpPack != null && ApparelUtility.HasPartsToWear(worker, jumpPack))
@@ -80,6 +83,7 @@ internal static partial class HskCommandFixtures
             if (ModsConfig.RoyaltyActive)
                 AddThing("neuroformer", "PsychicAmplifier", hub + new IntVec3(1, 0, -1));
         }
+        PrepareTargetOrderFixtures(game, map, footprint, created);
 
         void AddMonument(string key)
         {

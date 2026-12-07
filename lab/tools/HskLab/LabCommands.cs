@@ -11,12 +11,12 @@ namespace HskLab;
 internal sealed partial class LabCommands
 {
     private const string HskCommit = "501201033c53e758396c10df6e4ec354de327aa5";
-    private const string MpCommit = "27c0912007e3ce545174cf972919922a671d2191";
+    internal const string MpCommit = "27c0912007e3ce545174cf972919922a671d2191";
     private const string MpVersion = "0.10.7";
     private const string GameVersion = "1.5.4409";
     private const string MpId = "rwmt.multiplayer";
     private const string MpAssembly = "1.5/AssembliesCustom/Multiplayer.dll";
-    private const string SourceArchive = "Multiplayer-27c0912-source.zip";
+    internal const string SourceArchive = "Multiplayer-27c0912-source.zip";
     private readonly string root;
     private readonly string lab;
     private readonly string patchDir;
@@ -67,11 +67,12 @@ internal sealed partial class LabCommands
                 Console.WriteLine($"Edit ID: {edit.Id}\nMultiplayer source: {edit.Source}");
                 break;
             case "exportpatch": ExportPatch(options); break;
-            case "build": Build(); break;
+            case "build": Build(options.Flag("Clean")); break;
             case "release": Release(options); break;
             case "publishrelease": PublishRelease(options); break;
             case "test": return Test();
             case "prepare": Prepare(options); break;
+            case "deploy": Deploy(options); break;
             case "start": return Quicktest.Launch(options.RunPath(lab), options.Role, options.Flag("Connect"));
             case "collect": Collect(options); break;
             default: throw new ArgumentException($"Unknown lab action: {action}.");
@@ -79,22 +80,27 @@ internal sealed partial class LabCommands
         return 0;
     }
 
-    internal int Test()
+    internal int Test(Func<string[], int>? run = null, bool requireLocalBuild = false)
     {
-        var source = HasOverrides ? StagedMultiplayer() : Path.Combine(lab, "mp-source", mpFolder);
-        return Program.RunProcess("dotnet.exe", root, "test", Path.Combine(source, "Source", "Tests", "Tests.csproj"),
-            "-c", "Release", $"-p:RestorePackagesPath={Path.Combine(lab, "nuget")}", "--nologo");
+        using var workLock = LockBuildWorkspace();
+        string source = Path.Combine(lab, "mp-source", mpFolder);
+        if (HasOverrides || requireLocalBuild)
+        {
+            var published = StagedMultiplayer();
+            source = File.Exists(Path.Combine(published, "Source", "Tests", "Tests.csproj"))
+                ? published : PrepareBuildWorkspace(clean: false);
+        }
+        string[] args = { "test", Path.Combine(source, "Source", "Tests", "Tests.csproj"), "-c", "Release", "-m:1", "--nologo",
+            $"-p:RestorePackagesPath={Path.Combine(lab, "nuget")}", "-p:NuGetAudit=false" };
+        return run == null ? Program.RunProcess("dotnet.exe", root, args) : run(args);
     }
 
     internal string StagedMultiplayer()
     {
         if (!File.Exists(buildInfo))
             throw new InvalidOperationException("Multiplayer has no local build. Run Lab.cmd Build first.");
-        var build = JsonSerializer.Deserialize<BuildInfo>(File.ReadAllText(buildInfo));
-        if (build == null || build.commit != MpCommit || build.overrideHash != overrideHash ||
-            !Regex.IsMatch(build.id, "^[a-fA-F0-9]{32}$"))
+        if (CurrentBuildSource() is not { } source)
             throw new InvalidOperationException("Multiplayer revision or overrides changed. Run Lab.cmd Build again.");
-        var source = Path.Combine(lab, "builds", build.id, mpFolder);
         if (!File.Exists(Path.Combine(source, "AssembliesCustom", "Multiplayer.dll")))
             throw new InvalidOperationException($"Local Multiplayer build is incomplete at {source}.");
         return source;
@@ -135,13 +141,20 @@ internal sealed partial class LabCommands
         File.WriteAllText(marker, "");
     }
 
-    private Stage CreateStage(bool review = false, bool edit = false)
+    private string? CurrentBuildSource()
+    {
+        var build = ReadBuildState<BuildInfo>(buildInfo);
+        return build != null && build.commit == MpCommit && build.overrideHash == overrideHash &&
+            Regex.IsMatch(build.id, "^[a-fA-F0-9]{32}$") ? Path.Combine(lab, "builds", build.id, mpFolder) : null;
+    }
+
+    private Stage CreateStage(bool review = false, bool edit = false, string? workspace = null)
     {
         var archive = Path.Combine(lab, "downloads", SourceArchive);
         if (!File.Exists(archive))
             throw new InvalidOperationException("Multiplayer source archive is missing. Run Lab.cmd Fetch first.");
         var id = Guid.NewGuid().ToString("N");
-        var directory = Path.Combine(lab, "builds", id);
+        var directory = workspace ?? Path.Combine(lab, "builds", id);
         var source = Path.Combine(directory, mpFolder);
         Directory.CreateDirectory(directory);
         ZipFile.ExtractToDirectory(archive, directory);
@@ -164,8 +177,7 @@ internal sealed partial class LabCommands
             var destination = Path.Combine(source, file.path);
             if (File.Exists(destination) || Directory.Exists(destination))
                 throw new InvalidOperationException($"Overlay already exists upstream or in a patch: {file.path}.");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(Path.Combine(overlay, file.path), destination);
+            CopyOverlayFile(file, destination);
         }
         if (edit)
         {
@@ -219,17 +231,6 @@ internal sealed partial class LabCommands
         Console.WriteLine($"Generated patch: {destination}");
     }
 
-    private string Build()
-    {
-        var stage = CreateStage();
-        RequireSuccess("dotnet.exe", root, "build", Path.Combine(stage.Source, "Source", "Client", "Multiplayer.csproj"),
-            "-c", "Release", "--packages", Path.Combine(lab, "nuget"), "--nologo", "-m:1", "-p:NuGetAudit=false");
-        var marker = Path.Combine(stage.Directory, "build.json");
-        WriteJson(marker, new BuildInfo(stage.Id, MpCommit, overrideHash));
-        File.Move(marker, buildInfo, overwrite: true);
-        return stage.Source;
-    }
-
     private static void Git(string path, params string[] args) => RequireSuccess("git.exe", path, args);
 
     private static void RequireSuccess(string file, string directory, params string[] arguments)
@@ -263,6 +264,7 @@ internal sealed partial class LabCommands
                 var key = arg.TrimStart('-');
                 if (key.Equals("Connect", StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("UseBuiltMultiplayer", StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals("Clean", StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("Dry-Run", StringComparison.OrdinalIgnoreCase))
                     values.Add(key, null);
                 else if (index + 1 < args.Length && new[] { "Profile", "Run", "Role", "GameRoot", "HskRoot",

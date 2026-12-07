@@ -31,6 +31,7 @@ internal static partial class HskCommandScenarios
             foreach (var scenario in ShuttleCommandCases()) yield return scenario;
             yield return ("mp-transport-pod-build-and-launch", run => run.BuildAndLaunchPod());
             yield return ("mp-bestowing-open-start-leave-and-cancel", run => run.BestowingCeremony());
+            foreach (var scenario in TargetOrderCases()) yield return scenario;
         }
 
         private Thing AdvancedFixture(string key) => DeviceFixture("advanced-" + key);

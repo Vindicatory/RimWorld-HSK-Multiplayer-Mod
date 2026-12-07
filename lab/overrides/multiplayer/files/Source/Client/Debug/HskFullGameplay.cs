@@ -73,6 +73,9 @@ internal sealed class HskFullGameplay
     internal HskCommandScenarios.BestowingFixture BestowingTest { get; set; }
     internal Pawn RoyalCaravanPawn { get; set; }
     internal HskCommandScenarios.LaunchPadFixture LaunchPadTest { get; set; }
+    internal Precept_Ritual FestivalTest { get; set; }
+    internal Ideo ReformTest { get; set; }
+    internal Ideo ReformDraft { get; set; }
     internal HskCommandScenarios.ChoiceLetterFixture ChoiceLetterTest { get; set; }
     internal Quest ScenarioQuest { get; set; }
     internal Dialog_NodeTree ScenarioDialog { get; set; }
@@ -231,6 +234,8 @@ internal sealed class HskFullGameplay
         HskCommandScenarios.ClearBestowingFixture(this, loadedMap);
         HskCommandScenarios.ClearRoyalCaravanFixture(this);
         HskCommandScenarios.ClearLaunchPadFixture(this, loadedMap);
+        HskCommandScenarios.ClearFestivalFixture(this, loadedMap);
+        HskCommandScenarios.ClearReformFixture(this);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))

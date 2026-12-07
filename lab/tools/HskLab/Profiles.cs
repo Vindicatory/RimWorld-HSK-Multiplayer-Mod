@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -7,6 +9,56 @@ internal sealed partial class LabCommands
 {
     private static readonly string[] Roles = { "Host", "Client", "Solo" };
     private static readonly string[] Expansions = { "Royalty", "Ideology", "Biotech", "Anomaly" };
+
+    private void Deploy(Options options)
+    {
+        using var workLock = LockBuildWorkspace();
+        if (Quicktest.IsGameRunning())
+            throw new InvalidOperationException("Close RimWorld before deploying the Multiplayer build.");
+        var source = StagedMultiplayer();
+        var run = options.RunPath(lab);
+        string manifestPath = Path.Combine(run, "manifest.json");
+        string mod = Path.Combine(run, "game", "Mods", "Multiplayer");
+        if (!File.Exists(manifestPath) || !File.Exists(Path.Combine(mod, "About", "About.xml")))
+            throw new InvalidOperationException($"No prepared {options.Profile} profile at {run}. Run Prepare first.");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+        if (manifest["profile"]?.GetValue<string>() != options.Profile || manifest["multiplayerCommit"]?.GetValue<string>() != MpCommit)
+            throw new InvalidOperationException($"The prepared profile uses a different dependency pin: {run}. Prepare a new run for this build.");
+
+        var updated = 0;
+        foreach (var folder in MultiplayerAssemblyFolders)
+        {
+            var binaries = Path.Combine(source, folder);
+            var destination = Path.Combine(mod, "1.5", folder);
+            Directory.CreateDirectory(destination);
+            foreach (var file in Directory.EnumerateFiles(binaries))
+                if (DeployAssembly(file, Path.Combine(destination, Path.GetFileName(file)))) updated++;
+        }
+        manifest["multiplayerBuild"] = "local";
+        manifest["multiplayerPatches"] = JsonSerializer.SerializeToNode(patches);
+        manifest["multiplayerSourceFiles"] = JsonSerializer.SerializeToNode(files);
+        manifest["multiplayerSha256"] = Hash(Path.Combine(mod, MpAssembly));
+        var temporaryManifest = manifestPath + ".deploy";
+        WriteJson(temporaryManifest, manifest);
+        File.Move(temporaryManifest, manifestPath, overwrite: true);
+        Console.WriteLine($"Deployed Multiplayer ({updated} files updated): {run}");
+    }
+
+    internal static bool DeployAssembly(string source, string target)
+    {
+        var sha256 = Hash(source);
+        if (File.Exists(target) && Hash(target) == sha256) return false;
+        var temporary = target + ".deploy";
+        try
+        {
+            File.Copy(source, temporary, overwrite: true);
+            if (Hash(temporary) != sha256)
+                throw new IOException($"Deployed Multiplayer file differs from the build: {source}.");
+            File.Move(temporary, target, overwrite: true);
+            return true;
+        }
+        finally { File.Delete(temporary); }
+    }
 
     private void Prepare(Options options)
     {
@@ -58,7 +110,7 @@ internal sealed partial class LabCommands
         var mp = Path.Combine(gameMods, "Multiplayer");
         CopyTree(mpRelease, mp);
         if (build != null)
-            foreach (var folder in new[] { "Assemblies", "AssembliesCustom" })
+            foreach (var folder in MultiplayerAssemblyFolders)
                 CopyTree(Path.Combine(build, folder), Path.Combine(mp, "1.5", folder));
         if (hsk)
             ApplyHskOverlay("Mods", gameMods);
