@@ -367,6 +367,26 @@ public class QuicktestTests
     }
 
     [Test]
+    public void RejoinRebuildsTransitiveSetupsAndLeavesOtherChainsIndependent()
+    {
+        const string equipment = "ce-melee-equipment";
+        const string attack = "ce-melee-attack-order";
+        const string impact = "ce-melee-impact";
+        const string rifle = "ce-rifle-unload-reload";
+        var retained = new HashSet<string> { equipment, attack, "ce-melee-targeting", rifle, "ce-rifle-magazine-refilled" };
+        var failed = new HashSet<string>();
+
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand(equipment, retained, failed), Is.True);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand(attack, retained, failed), Is.True);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand(rifle, retained, failed), Is.False);
+
+        failed.Add(equipment);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.FailedSetup(impact, failed), Is.EqualTo(equipment));
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.FailedSetup("ce-rifle-magazine-refilled", failed), Is.Null);
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.RunCommand(equipment, retained, failed), Is.False);
+    }
+
+    [Test]
     public void RejoinCleanupHandlesMissingHoldersAndRetiresOnlyTrackedPassengersOnce()
     {
         var holders = new[] { "nested", "no-container", "other" };

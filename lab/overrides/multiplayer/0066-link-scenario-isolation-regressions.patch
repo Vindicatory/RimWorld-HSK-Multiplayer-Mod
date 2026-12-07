@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 56ccba4..2808e33 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -90,6 +90,7 @@
+       <Compile Include="../Client/Patches/HskPooledInteractionJob.cs" Link="HskPooledInteractionJob.cs" />
+       <Compile Include="../Client/Persistent/HskRitualWindowRouting.cs" Link="HskRitualWindowRouting.cs" />
+       <Compile Include="../Client/Patches/HskEmbryoOrderCleanup.cs" Link="HskEmbryoOrderCleanup.cs" />
++      <Compile Include="../Client/Debug/HskScenarioIsolation.cs" Link="HskScenarioIsolation.cs" />
+       <Compile Include="../Client/Patches/HskReplayCompatibility.cs" Link="HskReplayCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCeReloadPath.cs" Link="HskCeReloadPath.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />

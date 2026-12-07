@@ -73,14 +73,22 @@ internal static partial class HskCommandFixtures
                     pending.targetHolder = otherPlatform;
                 AddPawn("entity-carrier", drafted: true);
                 AddEntity("carried-entity", kind);
-                if (AddBuilding("occupied-platform", "HoldingPlatform") is Building_HoldingPlatform heldPlatform &&
-                    AddEntity("held-entity", kind) is { } held && held.TryGetComp<CompHoldingPlatformTarget>() is { } transfer)
-                {
-                    held.DeSpawn();
-                    heldPlatform.GetDirectlyHeldThings().TryAdd(held, canMergeWithExistingStacks: false);
-                    transfer.targetHolder = otherPlatform;
-                }
+                AddHeldEntity("occupied-platform", "held-entity", otherPlatform);
+                AddHeldEntity("transfer-source-platform", "transfer-entity", null);
+                AddBuilding("transfer-destination-platform", "HoldingPlatform");
                 UnlockFixtureStudy(AddThing("study-sample", "MonolithFragment"));
+
+                void AddHeldEntity(string platformKey, string entityKey, Building destination)
+                {
+                    if (AddBuilding(platformKey, "HoldingPlatform") is not Building_HoldingPlatform platform ||
+                        AddEntity(entityKey, kind) is not { } entity ||
+                        entity.TryGetComp<CompHoldingPlatformTarget>() is not { } transfer)
+                        return;
+                    entity.DeSpawn();
+                    if (!platform.GetDirectlyHeldThings().TryAdd(entity, canMergeWithExistingStacks: false))
+                        throw new InvalidOperationException($"Could not stage {entityKey} on its holding platform.");
+                    transfer.targetHolder = destination;
+                }
             }
             finally
             {

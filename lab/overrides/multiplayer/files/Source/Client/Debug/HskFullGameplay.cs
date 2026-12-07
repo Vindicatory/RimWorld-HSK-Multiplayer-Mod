@@ -518,6 +518,9 @@ internal sealed class HskFullGameplay
             Report(name, status, reason, report);
     }
 
+    internal void SkipLive(string name, string reason, Action<string, string, string> report) =>
+        Report(name, "SKIP", reason, report);
+
     internal string FixtureRole(Pawn pawn) =>
         pawn == hauler ? "hauler" : pawn == Operator ? "turret-operator" : pawn == Salvager ? "salvager" :
         pawn == Opener ? "container-opener" : pawn == ExtraFixtures.GetValueOrDefault("snap-out-counselor") ? "counselor" :

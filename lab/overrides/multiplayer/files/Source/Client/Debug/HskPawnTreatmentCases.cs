@@ -44,6 +44,8 @@ internal static partial class HskCommandScenarios
             var sample = PawnOrderFixture("study-sample");
             if (sample?.TryGetComp<CompStudiable>() is not { } study || !study.Props.showToggleGizmo || !study.EverStudiable())
                 return Prepared.Skip("no-researchable-anomaly-sample");
+            bool original = study.studyEnabled;
+            colonyCleanup.Add((() => study.studyEnabled != original, () => study.studyEnabled = original));
             return DeviceToggle(sample, study, "<CompGetGizmosExtra>b__48_1", study.CompGetGizmosExtra, () => study.studyEnabled);
         }
 
@@ -88,6 +90,11 @@ internal static partial class HskCommandScenarios
             var local = MpMethodUtil.GetLocalFunc(typeof(HumanOvum), "CanFertilizeFloatOption", localFunc: "TakeJob");
             RequireRegistration(local);
             bool Current() => pawn.CurJobDef == JobDefOf.FertilizeOvum && pawn.CurJob.targetA.Thing == ovum;
+            colonyCleanup.Add((() => Current() || ovum.fertilizingMan == pawn, () =>
+            {
+                if (Current()) HskFullGameplay.StopFixtureJob(pawn);
+                if (ovum.fertilizingMan == pawn) ovum.fertilizingMan = null;
+            }));
             return new Prepared(new Queue<Step>(new[]
             {
                 new Step(players[1], null, local, () => () => UsingSelection(ovum, () => ovum.CanFertilizeFloatOption(pawn, pawnAsLabel: true).action()),
@@ -103,7 +110,13 @@ internal static partial class HskCommandScenarios
             if (PawnOrderFixture("surrogate") is not Pawn { Spawned: true } patient ||
                 PawnOrderFixture("xenogerm") is not Xenogerm { Spawned: true, targetPawn: null } germ || germ.geneSet == null)
                 return Prepared.Skip("no-xenogerm-and-recipient");
-            bool HasBill() => patient.BillStack.Bills.Any(bill => bill.recipe == RecipeDefOf.ImplantXenogerm && bill.xenogerm == germ);
+            IEnumerable<Bill> MatchingBills() => patient.BillStack.Bills.Where(bill => bill.recipe == RecipeDefOf.ImplantXenogerm && bill.xenogerm == germ);
+            bool HasBill() => MatchingBills().Any();
+            colonyCleanup.Add((() => HasBill() || germ.targetPawn == patient, () =>
+            {
+                foreach (var bill in MatchingBills().ToArray()) patient.BillStack.Delete(bill);
+                if (germ.targetPawn == patient) germ.targetPawn = null;
+            }));
             var method = RegisteredLambda(typeof(Xenogerm), nameof(Xenogerm.SetTargetPawn), 1);
             return new Prepared(new Queue<Step>(new[]
             {
@@ -122,6 +135,12 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-extractor-and-matching-donor");
             bool Selected() => extractor.SelectedPawn == donor && !extractor.Working &&
                 donor.jobs.AllJobs().Any(job => job.def == JobDefOf.EnterBuilding && job.targetA.Thing == extractor);
+            bool HasEnterJob() => donor.jobs.AllJobs().Any(job => job.def == JobDefOf.EnterBuilding && job.targetA.Thing == extractor);
+            colonyCleanup.Add((() => extractor.SelectedPawn == donor || HasEnterJob(), () =>
+            {
+                if (HasEnterJob()) HskFullGameplay.StopFixtureJob(donor);
+                if (extractor.SelectedPawn == donor) extractor.SelectedPawn = null;
+            }));
             if (confirm)
             {
                 var callback = RegisteredLambda(typeof(Building_GeneExtractor), "SelectPawn", 0);

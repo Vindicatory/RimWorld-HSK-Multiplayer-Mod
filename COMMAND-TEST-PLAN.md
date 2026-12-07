@@ -4,6 +4,10 @@ The target is one repeatable two-peer regression per distinct gameplay action in
 
 The `Start-HSK-Host+Client.cmd --test-all` launcher runs the offline checks and audit, starts the prepared profile, and runs the full two-peer suite automatically. The full suite repeats after a Multiplayer join point and client reload. Add new gameplay scenarios to the default full suite so each launch exercises the entire current inventory of implemented checks.
 
+Keep setup, actions, and assertions together in one scenario when they share state. Choice letters, ideology rituals, and pawn orders and treatment use synchronized cleanup after each scenario. Register a restore when a scenario changes a fixture that another scenario can use. The host sends the cleanup command, and both peers verify the result before continuing. A cleanup failure stops the affected group. Other groups keep running, and end-of-phase cleanup can retry the pending restores. The report marks successful boundaries with `isolation=restored`.
+
+Use a separate fixture when two scenarios check different effects on the same kind of object. The containment cancellation and transfer destination scenarios use separate platform and pawn fixtures. When a live check intentionally needs an earlier command, declare the dependency in `HskQuicktestResumePlan`. Recovery rebuilds the full prerequisite chain, and a failed setup skips the checks that depend on it.
+
 The static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The paired registries contain 53 native Combat Extended player registrations. Defensive Positions contributed six registrations to the initial inventory.
 
 ## Build the command inventory

@@ -250,14 +250,16 @@ internal static partial class HskCommandScenarios
 
         private Prepared ChooseTransferPlatform()
         {
-            if (TargetOrderWorker is not { Spawned: true, Downed: false } worker || PawnOrderFixture("held-entity") is not Pawn entity ||
+            if (TargetOrderWorker is not { Spawned: true, Downed: false } worker || PawnOrderFixture("transfer-entity") is not Pawn entity ||
                 entity.TryGetComp<CompHoldingPlatformTarget>() is not { HeldPlatform: Building_HoldingPlatform source, targetHolder: null } holding ||
-                PawnOrderFixture("other-platform") is not Building_HoldingPlatform { Spawned: true, HeldPawn: null } destination ||
+                PawnOrderFixture("transfer-destination-platform") is not Building_HoldingPlatform { Spawned: true, HeldPawn: null } destination ||
                 !worker.CanReserveAndReach(destination, PathEndMode.Touch, Danger.Deadly))
                 return Prepared.Skip("no-occupied-and-free-holding-platforms");
             var original = holding.targetHolder;
             var entry = RegisteredLambda(typeof(StudyUtility), nameof(StudyUtility.TargetHoldingPlatformForEntity), 2);
             colonyCleanup.Add((() => holding.targetHolder != original, () => holding.targetHolder = original));
+            colonyCleanup.Add((() => worker.jobs.AllJobs().Any(job => job.def == JobDefOf.TransferBetweenEntityHolders &&
+                job.targetC.Thing == entity), () => HskFullGameplay.StopFixtureJob(worker)));
             return WithAdvancedJobCleanup(source, new Step(players[1], null, entry, () => () => entry.Invoke(
                 CallbackTarget(entry.DeclaringType, ("carrier", worker), ("entity", entity), ("transferBetweenPlatforms", true),
                     ("sourcePlatform", source)), new object[] { new LocalTargetInfo(destination) }),

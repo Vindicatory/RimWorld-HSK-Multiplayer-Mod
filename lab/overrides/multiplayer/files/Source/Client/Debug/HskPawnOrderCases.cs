@@ -207,14 +207,24 @@ internal static partial class HskCommandScenarios
             return MenuJobCase(worker, MenuJob(peer, worker, clicked.Position, method, expected));
         }
 
-        private Prepared MenuJobCase(Pawn worker, params Step[] orders) => new(new Queue<Step>(
-            new[] { SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs,
-                () => PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()).ToString(), "False") }.Concat(orders)), worker.thingIDNumber);
+        private Prepared MenuJobCase(Pawn worker, params Step[] orders)
+        {
+            colonyCleanup.Add((() => worker.Spawned && worker.jobs.AllJobs().Any(), () => HskFullGameplay.StopFixtureJob(worker)));
+            return new Prepared(new Queue<Step>(new[] { SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs,
+                () => PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()).ToString(), "False") }.Concat(orders)),
+                worker.thingIDNumber);
+        }
 
-        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order) => MenuJobCase(carrier,
-            InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(StagePawnOrderCarry)),
+        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order)
+        {
+            var returnCell = passenger.PositionHeld;
+            colonyCleanup.Add((() => carrier.Spawned && carrier.carryTracker.CarriedThing == passenger,
+                () => carrier.carryTracker.TryDropCarriedThing(returnCell.InBounds(map) ? returnCell : carrier.Position,
+                    ThingPlaceMode.Near, out _)));
+            return MenuJobCase(carrier, InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(StagePawnOrderCarry)),
                 () => new object[] { carrier, passenger.thingIDNumber },
                 () => (carrier.carryTracker.CarriedThing == passenger && !passenger.Spawned).ToString(), "True"), order);
+        }
 
         private Step MenuJob(int peer, Pawn actor, IntVec3 cell, MethodInfo method, Func<Job, bool> expected, Func<Action> control = null)
         {

@@ -177,9 +177,11 @@ internal static partial class HskCommandScenarios
         private HskScenarioReplay probe;
         private readonly HashSet<int> caseCommands = new();
         private readonly Dictionary<int, string> assertedCommands = new();
+        private readonly HashSet<string> failedSetups;
         private int replayId = -1;
         private HskHaulScenario haul;
         private bool liveReported;
+        private bool liveDependenciesChecked;
 
         internal string ActiveCaseName => caseIndex < cases.Length ? cases[caseIndex].Name : null;
         internal HskFullGameplay Fixtures => fixtures;
@@ -194,6 +196,7 @@ internal static partial class HskCommandScenarios
             this.map = map;
             this.report = report;
             this.fixtures = fixtures;
+            failedSetups = fixtures == null ? new() : new(HskFullQuicktest.FailedCases);
             cases = fixtures == null ? standardCases : FullCases().Where(test => !HskFullQuicktest.ReusedPasses.Contains(test.Name) &&
                 (HskQuicktestResumePlan.RunCommand(test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases) ||
                  test.Name == "mp-session-cleanup")).ToArray();
@@ -221,7 +224,10 @@ internal static partial class HskCommandScenarios
             catch (Exception exception)
             {
                 Log.Error($"HSK command scenario {cases[caseIndex].Name}: {exception}");
-                FinishCase("FAIL", exception.GetType().Name);
+                if (outcomeBeforeCleanup != null)
+                    FinishScope(false, exception.GetType().Name);
+                else
+                    CompleteCase("FAIL", exception.GetType().Name);
                 if (fixtures != null)
                     return false;
                 End("previous-command-failed");
@@ -243,10 +249,15 @@ internal static partial class HskCommandScenarios
                 string detail = FormattableString.Invariant($"{entry}@{probe.Tick}/p{active.Player}:{actual}");
                 if (active.FixtureAction != null)
                     detail += $"|fixture={active.FixtureAction}";
+                if (outcomeBeforeCleanup != null)
+                {
+                    FinishScope(result == "replayed" && actual == active.Expected, $"{result}:{detail}");
+                    return false;
+                }
                 if (result != "replayed" || actual != active.Expected)
                 {
                     string failure = result == "replayed" ? $"unexpected-state:{detail}:expected={active.Expected}" : $"{result}:{detail}";
-                    FinishCase("FAIL", result == "replayed" && active.Details != null ? $"{failure}|{active.Details()}" : failure);
+                    CompleteCase("FAIL", result == "replayed" && active.Details != null ? $"{failure}|{active.Details()}" : failure);
                     if (fixtures != null)
                         return false;
                     End("previous-command-failed");
@@ -264,36 +275,51 @@ internal static partial class HskCommandScenarios
 
             if (prepared == null)
             {
+                if (HskQuicktestResumePlan.FailedSetup(ActiveCaseName, failedSetups) is { } setup)
+                {
+                    FinishCase("SKIP", $"setup-unavailable:{setup}");
+                    return false;
+                }
+                if (isolationGroups.TryGetValue(ActiveCaseName, out var group) && failedIsolationGroups.Contains(group))
+                {
+                    FinishCase("SKIP", $"isolation-cleanup-failed:{group}");
+                    return false;
+                }
                 if (fixtures != null)
                     sessionsBeforeCase = SessionManagers().SelectMany(manager => manager.AllSessions).ToHashSet();
-                int firstCleanup = colonyCleanup.Count;
+                firstCaseCleanup = colonyCleanup.Count;
                 try
                 {
                     prepared = cases[caseIndex].Prepare(this);
                 }
                 finally
                 {
-                    for (int index = firstCleanup; index < colonyCleanup.Count; index++)
+                    for (int index = firstCaseCleanup; index < colonyCleanup.Count; index++)
                         colonyCleanupOwners[index] = cases[caseIndex].Name;
                 }
             }
             if (prepared.Reason != null)
             {
-                FinishCase("SKIP", prepared.Reason);
+                CompleteCase("SKIP", prepared.Reason);
                 return false;
             }
             if (prepared.Steps.Count == 0)
             {
-                FinishCase("PASS", $"thing={prepared.ThingId}|{string.Join("|", evidence)}");
+                CompleteCase("PASS", $"thing={prepared.ThingId}|{string.Join("|", evidence)}");
                 return false;
             }
 
-            var step = active = prepared.Steps.Dequeue();
+            StartStep(prepared.Steps.Dequeue());
+            return false;
+        }
+
+        private void StartStep(Step step)
+        {
+            active = step;
             replayId = -1;
             probe = new HskScenarioReplay(TickPatch.Timer, step.Player);
             if (Multiplayer.session.playerId == step.Player)
                 OnMainThread.Enqueue(() => Dispatch(step));
-            return false;
         }
 
         private void Dispatch(Step step)
@@ -377,6 +403,13 @@ internal static partial class HskCommandScenarios
             bool ready;
             try
             {
+                if (fixtures != null && !liveDependenciesChecked)
+                {
+                    foreach (var name in HskFullGameplay.LiveNames)
+                        if (!HskFullQuicktest.Retained.Contains(name) && HskQuicktestResumePlan.FailedSetup(name, failedSetups) is { } setup)
+                            fixtures.SkipLive(name, $"setup-unavailable:{setup}", report);
+                    liveDependenciesChecked = true;
+                }
                 ready = fixtures?.Advance(players.Length == 2 ? players[1] : -1, timedOut, haul == null || liveReported, report) ?? true;
             }
             catch (Exception exception)
@@ -406,6 +439,8 @@ internal static partial class HskCommandScenarios
             }
             if (status == "PASS")
                 foreach (int id in caseCommands) assertedCommands[id] = name;
+            else
+                failedSetups.Add(name);
             caseCommands.Clear();
             if (caseIndex == cases.Length)
                 WriteCoverage();
@@ -486,12 +521,17 @@ internal static partial class HskCommandScenarios
                 HskCommandFixtures.DestroyFullFixture(thing);
             foreach (var manager in SessionManagers())
                 foreach (var session in manager.AllSessions.Where(leakedSessions.Contains).ToArray())
-                    switch (session)
-                    {
-                        case CaravanFormingSession forming: forming.Cancel(); break;
-                        case CaravanSplittingSession splitting: splitting.CancelSplittingSession(); break;
-                        default: manager.RemoveSession(session); break;
-                    }
+                    CloseSession(manager, session);
+        }
+
+        private static void CloseSession(SessionManager manager, Session session)
+        {
+            switch (session)
+            {
+                case CaravanFormingSession forming: forming.Cancel(); break;
+                case CaravanSplittingSession splitting: splitting.CancelSplittingSession(); break;
+                default: manager.RemoveSession(session); break;
+            }
         }
 
         private bool HasStabilizationFixture() => fixtures.CeStabilizeInjury is { } injury &&
