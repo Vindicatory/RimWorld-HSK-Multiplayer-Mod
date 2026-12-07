@@ -41,6 +41,14 @@ internal static partial class HskCommandFixtures
                     Track("noble", noble);
                     noble.royalty.SetTitle(empire, title, grantRewards: false, sendLetter: false);
                     noble.royalty.SetFavor(empire, 7, notifyOnFavorChanged: false);
+                    var caller = SpawnPawn(map, hub + IntVec3.East * 2, pawn => pawn.DevelopmentalStage.Adult() && pawn.royalty != null, created);
+                    Track("permit-caller", caller);
+                    caller.royalty.SetTitle(empire, title, grantRewards: false, sendLetter: false);
+                    foreach (var name in RoyalAidPermits)
+                        if (DefDatabase<RoyalTitlePermitDef>.GetNamedSilentFail(name) is { } permit)
+                            caller.royalty.AddPermit(permit, empire);
+                    if (CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(CellRect.CenteredOn(cell, 3).Cells), IntVec3.Invalid) is { IsValid: true } aidCell)
+                        game.RoyalAidCell = aidCell;
                 }
                 AddMonument("monument-build");
                 AddMonument("monument-cancel");
@@ -51,6 +59,16 @@ internal static partial class HskCommandFixtures
                 var recipient = SpawnPawn(map, hub + IntVec3.North, pawn => pawn.DevelopmentalStage.Adult(), created);
                 if (worker.Ideo != null) recipient.ideo?.SetIdeo(worker.Ideo);
                 Track("recipient", recipient);
+            }
+            if (ModsConfig.IdeologyActive && StyledBlueprintDefinition() is { } styled)
+            {
+                foreach (var key in new[] { "style-first", "style-second", "style-control" })
+                {
+                    var site = FindBuildingSite(map, footprint, styled.ThingDef);
+                    if (!site.Building.IsValid) break;
+                    Track(key, GenConstruct.PlaceBlueprintForBuild(styled.ThingDef, site.Building, map, Rot4.North,
+                        Faction.OfPlayer, GenStuff.DefaultStuffFor(styled.ThingDef), sendBPSpawnedSignal: false));
+                }
             }
             if (ModsConfig.AnomalyActive)
             {
@@ -101,4 +119,14 @@ internal static partial class HskCommandFixtures
             if (thing is not Pawn) created.Add(thing);
         }
     }
+
+    internal static readonly string[] RoyalAidPermits =
+    {
+        "SteelDrop", "CallLaborerTeam", "CallTransportShuttle", "CallMilitaryAidSmall", "CallOrbitalStrike",
+    };
+
+    internal static ThingDefStyle StyledBlueprintDefinition() => DefDatabase<StyleCategoryDef>.AllDefsListForReading
+        .Where(category => category.thingDefStyles != null).SelectMany(category => category.thingDefStyles)
+        .FirstOrDefault(style => style.StyleDef != null && style.ThingDef is { category: ThingCategory.Building, blueprintDef: not null } def &&
+            def.size == new IntVec2(1, 1) && BuildCopyCommandUtility.FindAllowedDesignator(def) != null);
 }

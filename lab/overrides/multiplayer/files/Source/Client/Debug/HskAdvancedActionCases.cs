@@ -26,6 +26,11 @@ internal static partial class HskCommandScenarios
             yield return ("mp-target-ability-work-drive", run => run.TargetAbility("WorkDrive", typeof(Verb_CastAbility), self: false));
             yield return ("mp-target-psycast-invisibility", run => run.TargetAbility("Invisibility", typeof(Verb_CastPsycast), self: true));
             yield return ("mp-target-apparel-jump", run => run.TargetJump());
+            foreach (var scenario in RoyalAidCases()) yield return scenario;
+            foreach (var scenario in StyleCommandCases()) yield return scenario;
+            foreach (var scenario in ShuttleCommandCases()) yield return scenario;
+            yield return ("mp-transport-pod-build-and-launch", run => run.BuildAndLaunchPod());
+            yield return ("mp-bestowing-open-start-leave-and-cancel", run => run.BestowingCeremony());
         }
 
         private Thing AdvancedFixture(string key) => DeviceFixture("advanced-" + key);

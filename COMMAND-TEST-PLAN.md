@@ -203,6 +203,19 @@ Ten scenarios and two expanded ritual scenarios exercise 16 further player regis
 
 All 16 await paired verification. The resurrection scenario checks command acceptance and the timer while the map is paused.
 
+### Royal permits, transport and construction styles
+
+Fifteen scenarios exercise 21 further player registrations. Transport and ceremony scenarios use temporary fixtures and remove them before the live phase.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Royal permits | 7 | Request aid, laborers, a shuttle, a supply drop and an orbital strike. For caravan supplies and shuttle transfers, verify the destination or inventory and the favor charge. |
+| Shuttle and transport pod controls | 6 | Enable shuttle autoload, dismiss or send a shuttle, set a destination, and use a launcher to place and launch a transport pod. Verify the load, arrival action or fuel use as applicable. |
+| Ideology and construction styles | 4 | Add, replace and remove style categories, then apply a style to selected blueprints and check an unselected blueprint. |
+| Bestowing ceremony | 4 | Open the ceremony from the gizmo and float menu, remove a guest during the ceremony, and verify the quest signal sent by the cancel confirmation. |
+
+All 21 await paired verification.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.
