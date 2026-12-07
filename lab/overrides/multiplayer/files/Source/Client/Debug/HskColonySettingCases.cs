@@ -36,31 +36,36 @@ internal static partial class HskCommandScenarios
             yield return ("mp-rewards-royal-favor", run => run.RewardSetting(SyncFields.SyncFactionAcceptRoyalFavor));
             yield return ("mp-rewards-goodwill", run => run.RewardSetting(SyncFields.SyncFactionAcceptGoodwill));
 
-            yield return ("mp-bill-paused", run => run.BillSetting(SyncFields.SyncBillPaused, Toggle));
-            yield return ("mp-bill-suspended", run => run.BillSetting(SyncFields.SyncBillSuspended, Toggle));
-            yield return ("mp-bill-ingredient-radius", run => run.BillSetting(SyncFields.SyncIngredientSearchRadius, Alternate(25f, 40f)));
+            foreach (var test in BillSettingCases(false)) yield return test;
+        }
+
+        private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> BillSettingCases(bool paired)
+        {
+            yield return ("mp-bill-paused", run => run.BillSetting(SyncFields.SyncBillPaused, Toggle, paired));
+            yield return ("mp-bill-suspended", run => run.BillSetting(SyncFields.SyncBillSuspended, Toggle, paired));
+            yield return ("mp-bill-ingredient-radius", run => run.BillSetting(SyncFields.SyncIngredientSearchRadius, Alternate(25f, 40f), paired));
             yield return ("mp-bill-skill-range", run => run.BillSetting(SyncFields.SyncBillSkillRange,
-                Alternate(new IntRange(4, 16), new IntRange(6, 14))));
+                Alternate(new IntRange(4, 16), new IntRange(6, 14)), paired));
             yield return ("mp-bill-hit-point-range", run => run.BillSetting(SyncFields.SyncBillIncludeHpRange,
-                Alternate(new FloatRange(0.25f, 0.75f), new FloatRange(0.5f, 0.875f))));
+                Alternate(new FloatRange(0.25f, 0.75f), new FloatRange(0.5f, 0.875f)), paired));
             yield return ("mp-bill-quality-range", run => run.BillSetting(SyncFields.SyncBillIncludeQualityRange,
                 Alternate(new QualityRange(QualityCategory.Normal, QualityCategory.Excellent),
-                    new QualityRange(QualityCategory.Good, QualityCategory.Masterwork))));
+                    new QualityRange(QualityCategory.Good, QualityCategory.Masterwork)), paired));
             yield return ("mp-bill-pawn-restriction", run => run.ColonyPawn is { Spawned: true } pawn
-                ? run.BillSetting(SyncFields.SyncBillPawnRestriction, Alternate<Pawn>(pawn, null))
+                ? run.BillSetting(SyncFields.SyncBillPawnRestriction, Alternate<Pawn>(pawn, null), paired)
                 : Prepared.Skip("no-colony-pawn-fixture"));
-            yield return ("mp-bill-slaves-only", run => run.BillSetting(SyncFields.SyncBillSlavesOnly, Toggle));
-            yield return ("mp-bill-mechs-only", run => run.BillSetting(SyncFields.SyncBillMechsOnly, Toggle));
-            yield return ("mp-bill-non-mechs-only", run => run.BillSetting(SyncFields.SyncBillNonMechsOnly, Toggle));
+            yield return ("mp-bill-slaves-only", run => run.BillSetting(SyncFields.SyncBillSlavesOnly, Toggle, paired));
+            yield return ("mp-bill-mechs-only", run => run.BillSetting(SyncFields.SyncBillMechsOnly, Toggle, paired));
+            yield return ("mp-bill-non-mechs-only", run => run.BillSetting(SyncFields.SyncBillNonMechsOnly, Toggle, paired));
             yield return ("mp-bill-repeat-mode", run => run.BillSetting("repeatMode",
-                Alternate(BillRepeatModeDefOf.TargetCount, BillRepeatModeDefOf.RepeatCount)));
-            yield return ("mp-bill-repeat-count", run => run.BillSetting("repeatCount", Alternate(4, 8)));
-            yield return ("mp-bill-target-count", run => run.BillSetting("targetCount", Alternate(25, 35)));
-            yield return ("mp-bill-pause-when-satisfied", run => run.BillSetting("pauseWhenSatisfied", Toggle));
-            yield return ("mp-bill-unpause-threshold", run => run.BillSetting("unpauseWhenYouHave", Alternate(3, 6)));
-            yield return ("mp-bill-include-equipped", run => run.BillSetting("includeEquipped", Toggle));
-            yield return ("mp-bill-include-tainted", run => run.BillSetting("includeTainted", Toggle));
-            yield return ("mp-bill-limit-to-allowed-stuff", run => run.BillSetting("limitToAllowedStuff", Toggle));
+                Alternate(BillRepeatModeDefOf.TargetCount, BillRepeatModeDefOf.RepeatCount), paired));
+            yield return ("mp-bill-repeat-count", run => run.BillSetting("repeatCount", Alternate(4, 8), paired));
+            yield return ("mp-bill-target-count", run => run.BillSetting("targetCount", Alternate(25, 35), paired));
+            yield return ("mp-bill-pause-when-satisfied", run => run.BillSetting("pauseWhenSatisfied", Toggle, paired));
+            yield return ("mp-bill-unpause-threshold", run => run.BillSetting("unpauseWhenYouHave", Alternate(3, 6), paired));
+            yield return ("mp-bill-include-equipped", run => run.BillSetting("includeEquipped", Toggle, paired));
+            yield return ("mp-bill-include-tainted", run => run.BillSetting("includeTainted", Toggle, paired));
+            yield return ("mp-bill-limit-to-allowed-stuff", run => run.BillSetting("limitToAllowedStuff", Toggle, paired));
         }
 
         private static object Toggle(object value) => !(bool)value;
@@ -135,19 +140,29 @@ internal static partial class HskCommandScenarios
             }), -1);
         }
 
-        private Prepared BillSetting(string member, Func<object, object> change)
+        private Prepared BillSetting(string member, Func<object, object> change, bool paired)
         {
             var handler = SyncFields.SyncBillProduction.Concat(SyncFields.SyncBillIncludeCriteria)
                 .Single(field => field.memberPath.EndsWith("/" + member, StringComparison.Ordinal));
-            return BillSetting(handler, change);
+            return BillSetting(handler, change, paired);
         }
 
-        private Prepared BillSetting(ISyncField field, Func<object, object> change)
+        private Prepared BillSetting(ISyncField field, Func<object, object> change, bool paired)
         {
             if (OrderFixture("mp-colony-bill-settings") is not Building_WorkTable { Spawned: true } table ||
                 table.BillStack.Bills.SingleOrDefault() is not Bill_Production bill)
                 return Prepared.Skip("no-production-settings-bill");
-            return WatchedSetting(field, bill, change, bill.loadID);
+            if (!paired) return WatchedSetting(field, bill, change, bill.loadID);
+            if (OrderFixture("mp-colony-bill-isolation") is not Building_WorkTable { Spawned: true } isolation ||
+                isolation.BillStack.Bills.Count != 2 || isolation.BillStack.Bills[0] is not Bill_Production first ||
+                isolation.BillStack.Bills[1] is not Bill_Production second)
+                return Prepared.Skip("no-two-bills-and-control-worktable");
+            var handler = (SyncField)field;
+            object Control() => MpReflection.GetValue(bill, handler.memberPath, null);
+            object original = Control();
+            colonyCleanup.Add((() => !Equals(Control(), original), () => MpReflection.SetValue(bill, handler.memberPath, original, null)));
+            return SettingsAcrossTwoTargets(field, first, second, change, first.loadID,
+                controlUnchanged: () => Equals(Control(), original));
         }
 
         private Prepared WatchedSetting(ISyncField registration, object target, Func<object, object> change, int targetId,

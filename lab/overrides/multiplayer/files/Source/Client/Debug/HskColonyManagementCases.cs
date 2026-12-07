@@ -51,7 +51,12 @@ internal static partial class HskCommandFixtures
             tailor.AllRecipes.FirstOrDefault(recipe => !recipe.IsSurgery &&
                 recipe.products?.Any(product => product.thingDef.IsApparel && product.thingDef.MadeFromStuff) == true) is { } apparel &&
             AddBuilding("mp-colony-bill-settings", tailor) is Building_WorkTable settingsTable)
+        {
             settingsTable.BillStack.AddBill(new Bill_Production(apparel) { suspended = true });
+            if (AddBuilding("mp-colony-bill-isolation", tailor) is Building_WorkTable isolationTable)
+                foreach (int count in new[] { 22, 36 })
+                    isolationTable.BillStack.AddBill(new Bill_Production(apparel) { suspended = true, targetCount = count });
+        }
 
         var guestFaction = Find.FactionManager.AllFactionsVisible.Where(faction =>
                 !faction.IsPlayer && !faction.defeated && faction.def.humanlikeFaction && !faction.HostileTo(Faction.OfPlayer))

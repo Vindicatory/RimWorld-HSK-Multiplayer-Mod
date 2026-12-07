@@ -149,6 +149,8 @@ internal static partial class HskCommandScenarios
                 .Concat(ColonySettingCases()).Concat(IndexedAndDlcSettingCases()).Concat(MapActionCases()).Concat(CargoActionCases())
                 .Concat(DeviceActionCases()).Concat(FacilityActionCases()).Concat(PawnOrderCases()).Concat(PawnTreatmentCases())
                 .Concat(ColonyControlCases())
+                .Concat(CommandTargetIsolationCases())
+                .Concat(WorkAndLoadoutIsolationCases())
                 .Append(("mp-jobless-path-cleanup", run => run.JoblessPathCleanup()))
                 .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 

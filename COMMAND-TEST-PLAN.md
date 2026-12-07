@@ -253,6 +253,19 @@ Six new scenarios cover six player registrations. The two gene extractor scenari
 
 All six await a pass on both peers before and after rejoin. The Unnatural Corpse fixture also exercises copying a pawn whose optional Alien Race appearance lists are missing.
 
+### Alternating host and client edits on independent targets
+
+The full suite includes 43 additional scenarios using the same test pawns, worktables and policy data. Each scenario checks its target after replay and verifies the other target at each step. Host and client take turns applying and restoring the changes.
+
+| Group | Scenarios | Checks |
+| --- | ---: | --- |
+| Production bills | 18 | Edit two bills on the same bench and check that the matching setting on a third bill at a different bench stays unchanged. |
+| Drug and auto-slaughter policy entries | 13 | Edit two different drug entries or two unoccupied animal species without overwriting the other entry. |
+| Pawn and psychic settings | 8 | Check medical care, self-tending, hostility response, animal following, caravan carrying and psycast preferences on two pawns. |
+| Schedules and loadouts | 4 | Paste different timetables, edit hourly Work Tab work-type and work-giver priorities, and add or remove slots on two personal Combat Extended loadouts. |
+
+These scenarios extend existing registration coverage with target and index isolation. All 43 await a matching pass in both phases.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.
