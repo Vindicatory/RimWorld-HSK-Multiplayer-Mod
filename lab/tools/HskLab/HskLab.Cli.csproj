@@ -8,6 +8,7 @@
     <ItemGroup>
         <Compile Include="../../QuicktestWindows.cs" Link="QuicktestWindows.cs" />
         <Compile Include="../../overrides/multiplayer/files/Source/Client/Patches/HskPerformanceOptimizerPolicy.cs" Link="HskPerformanceOptimizerPolicy.cs" />
+        <Compile Include="../../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestPassPlan.cs" Link="HskQuicktestPassPlan.cs" />
         <InternalsVisibleTo Include="HskLab.Tests" />
     </ItemGroup>
 </Project>

@@ -118,6 +118,7 @@ internal static class SmokeReport
                 line.StartsWith($"HSK_FULL {token} desync ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} archive ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} rejoin-", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} reused ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} fixture-", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} world-ready ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} phase-queued ", StringComparison.Ordinal)))

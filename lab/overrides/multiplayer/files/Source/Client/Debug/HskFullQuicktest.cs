@@ -21,6 +21,7 @@ internal static partial class HskFullQuicktest
     private static readonly Dictionary<int, string> covered = new();
     private static HashSet<string> retained = new();
     private static HashSet<string> failedCases = new();
+    private static HashSet<string> reusedPasses = new();
     private static int phase = -1;
     private static int attempt = -1;
     private static int recoveries;
@@ -55,6 +56,7 @@ internal static partial class HskFullQuicktest
     internal static bool AwaitingRecovery => recovering;
     internal static HashSet<string> Retained => retained;
     internal static HashSet<string> FailedCases => failedCases;
+    internal static HashSet<string> ReusedPasses => reusedPasses;
     internal static string CoverageFile => phase < 0 ? null : $"HSK-CommandCoverage-{token}-{PhaseName}.tsv";
 
     internal static void PublishResult(string line, bool warning = false)
@@ -172,7 +174,7 @@ internal static partial class HskFullQuicktest
             else
             {
                 requested = true;
-                StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>());
+                StartPhase(token, 0, 0, Array.Empty<string>(), Array.Empty<string>(), ReadReusablePasses());
             }
         }
         else if (clock.DesiredTimeSpeed == TimeSpeed.Paused)
@@ -207,7 +209,7 @@ internal static partial class HskFullQuicktest
 
     internal static void Plan(int count)
     {
-        total = count + retained.Count;
+        total = count + retained.Count + reusedPasses.Count;
         status = "Running scenarios";
         Touch();
     }
@@ -402,7 +404,24 @@ internal static partial class HskFullQuicktest
         recovering = true;
         requested = true;
         PublishResult($"HSK_FULL {token} phase-queued {PhaseName} {attempt + 1} map={homeMapId}");
-        StartPhase(token, nextPhase, attempt + 1, keep, blocked);
+        StartPhase(token, nextPhase, attempt + 1, keep, blocked, reusedPasses.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+    }
+
+    private static string[] ReadReusablePasses()
+    {
+        if (!GenCommandLine.TryGetCommandLineArg("hsk-lab-skip-passed", out var launchToken) || launchToken != token)
+            return Array.Empty<string>();
+
+        try
+        {
+            var path = Path.Combine(GenFilePaths.SaveDataFolderPath, "..", HskQuicktestPassPlan.FileName);
+            return HskCommandScenarios.ReusableCases(HskQuicktestPassPlan.Read(token, File.ReadAllLines(path)));
+        }
+        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        {
+            Log.Warning($"HSK Quicktest could not read the previous passes. Running the full suite. {error.Message}");
+            return Array.Empty<string>();
+        }
     }
 
     [SyncMethod(debugOnly = true)]
@@ -415,7 +434,7 @@ internal static partial class HskFullQuicktest
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
-    private static void StartPhase(string launchToken, int nextPhase, int nextAttempt, string[] keep, string[] blocked)
+    private static void StartPhase(string launchToken, int nextPhase, int nextAttempt, string[] keep, string[] blocked, string[] reuse)
     {
         if (!Multiplayer.ExecutingCmds || !Active || launchToken != token || nextAttempt != attempt + 1 ||
             nextPhase < phase || nextPhase > 1 || Multiplayer.MapContext is not { } map || TickPatch.Simulating)
@@ -450,6 +469,7 @@ internal static partial class HskFullQuicktest
                 SelectTestMap();
         });
         retained = keep.ToHashSet();
+        reusedPasses = reuse.Length == 0 ? new() : HskCommandScenarios.ReusableCases(reuse).ToHashSet();
         reported.Clear();
         reported.UnionWith(retained);
         failedCases = blocked.ToHashSet();
@@ -460,6 +480,8 @@ internal static partial class HskFullQuicktest
         status = "Preparing fixtures";
         Touch();
         PublishResult(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
+        if (reusedPasses.Count != 0)
+            PublishResult($"HSK_FULL {token} reused {PhaseName} {attempt} count={reusedPasses.Count}");
         if (nextPhase == 0 && nextAttempt == 0)
             LogLanding(map, "ready");
         PublishResult(FormattableString.Invariant($"HSK_FULL {token} fixture-context {PhaseName} {attempt} seed={Find.World.info.seedString} tile={map.Tile} map-tick={map.AsyncTime().mapTicks} map-rng={map.AsyncTime().randState:X16}"));

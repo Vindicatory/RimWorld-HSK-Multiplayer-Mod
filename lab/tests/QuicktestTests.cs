@@ -211,6 +211,112 @@ public class QuicktestTests
     }
 
     [Test]
+    public void ReusesOnlyTheLatestCompatibleResultThatPassedInBothPhases()
+    {
+        PrepareProfile();
+        const string fingerprint = "current-profile";
+        void Record(string token, string profile, int age, string initial, string rejoin, string summary = "Overall result: FAIL")
+        {
+            string report = Quicktest.ReportPath(run, token);
+            File.WriteAllText(report, $"Quicktest profile fingerprint: {profile}\n=== initial ===\n{initial}\n=== rejoin ===\n{rejoin}\n{summary}\n");
+            File.SetLastWriteTimeUtc(report, DateTime.UtcNow.AddMinutes(-age));
+        }
+        Record("old", fingerprint, 5, "PASS failed-later evidence", "PASS failed-later evidence");
+        Record("new", fingerprint, 4, "PASS paired evidence\nPASS initial-only evidence\nPASS failed-later evidence",
+            "PASS paired evidence\nPENDING initial-only\nFAIL failed-later divergence\nPASS rejoin-only evidence");
+        Record("other-build", "changed-profile", 3, "PASS incompatible evidence", "PASS incompatible evidence");
+        Record("unfinished", fingerprint, 2, "PASS incomplete evidence", "PASS incomplete evidence", "");
+        Record("current", fingerprint, 1, "PASS self evidence", "PASS self evidence");
+
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "current", fingerprint), Is.EqualTo(new[] { "paired" }));
+    }
+
+    [Test]
+    public void FullQuicktestPreparesATokenScopedPassPlanOnlyWhenRequested()
+    {
+        PrepareProfile();
+        File.WriteAllText(Path.Combine(run, "manifest.json"),
+            $"{{\"patches\":[\"0007-wire-parallel-quicktest.patch\"],\"file\":\"{Multiplayer.Client.HskQuicktestPassPlan.SourcePath}\"}}");
+        string fingerprint = QuicktestPassedCases.ProfileFingerprint(run);
+        const string reusable = "mp-bill-paused";
+        const string phaseResult = "PASS " + reusable + " evidence";
+        File.WriteAllText(Quicktest.ReportPath(run, "previous"),
+            $"Quicktest profile fingerprint: {fingerprint}\n=== initial ===\n{phaseResult}\n=== rejoin ===\n{phaseResult}\nOverall result: PASS\n");
+
+        foreach (bool skipPassed in new[] { false, true })
+        {
+            var options = new[] { "--test-all", "--no-pause" }.Concat(skipPassed ? new[] { "--skip-passed" } : Array.Empty<string>()).ToArray();
+            using var output = new StringWriter();
+            int status = Quicktest.Run(sandbox, options, output, game =>
+            {
+                var token = Token(game);
+                var plan = Path.Combine(run, Multiplayer.Client.HskQuicktestPassPlan.FileName);
+                Assert.That(File.Exists(plan), Is.EqualTo(skipPassed));
+                Assert.That(game.Arguments.Contains($"-hsk-lab-skip-passed={token}"), Is.EqualTo(skipPassed && game.Role == "Host"));
+                if (skipPassed)
+                {
+                    var lines = File.ReadAllLines(plan);
+                    Assert.That(Multiplayer.Client.HskQuicktestPassPlan.Read(token, lines), Is.EqualTo(new[] { reusable }));
+                    Assert.That(Multiplayer.Client.HskQuicktestPassPlan.Read("another-launch", lines), Is.Empty);
+                }
+                SimulateLaunch(game);
+                File.AppendAllText(game.Log, $"HSK_FULL {token} summary INCOMPLETE fake-landing\n");
+                return null;
+            }, (_, path, token) =>
+            {
+                File.WriteAllText(Quicktest.ReportPath(path, token), "Offline result: PASS\n");
+                return 0;
+            });
+            Assert.That(status, Is.EqualTo(2), output.ToString());
+        }
+    }
+
+    [Test]
+    public void SkipPassedRequiresTheFullSuiteAndACompatibleDeployedBuild()
+    {
+        PrepareProfile();
+        Assert.Throws<ArgumentException>(() => Quicktest.Run(sandbox, new[] { "--skip-passed" }));
+        Assert.That(Assert.Throws<InvalidOperationException>(() => Quicktest.Run(sandbox,
+            new[] { "--test-all", "--skip-passed" }))!.Message, Does.Contain("Deploy"));
+        Assert.That(Directory.GetFiles(run, "TestAll-*.txt"), Is.Empty);
+    }
+
+    [Test]
+    public void QuicktestPassesExpireWhenEitherPeerSettingsChange()
+    {
+        PrepareProfile();
+        string original = QuicktestPassedCases.ProfileFingerprint(run);
+        WriteRunFixture("Client/Config/Prefs.xml", "<PrefsData><fullscreen>True</fullscreen></PrefsData>");
+        Assert.That(QuicktestPassedCases.ProfileFingerprint(run), Is.EqualTo(original));
+        WriteRunFixture("Client/Config/Mod_Gameplay_Settings.xml", "<Settings><option>changed</option></Settings>");
+        Assert.That(QuicktestPassedCases.ProfileFingerprint(run), Is.Not.EqualTo(original));
+    }
+
+    [Test]
+    public void HistoricalPassPlanKeepsSetupAndDependentScenarios()
+    {
+        string[] independent = { "mp-bill-paused", "ce-melee-equipment", "ce-melee-impact" };
+        var candidates = independent.Append("unreviewed-case").Append("mp-session-cleanup");
+
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Reusable(candidates, independent),
+            Is.EqualTo(new[] { "mp-bill-paused" }));
+    }
+
+    [Test]
+    public void RejoinCleanupHandlesMissingHoldersAndRetiresOnlyTrackedPassengersOnce()
+    {
+        var holders = new[] { "nested", "no-container", "other" };
+        var found = Multiplayer.Client.HskFixtureCleanup.TrackedPassengers(holders, holder => holder switch
+        {
+            "nested" => new[] { 41, 10, 7 },
+            "other" => new[] { 41, 99 },
+            _ => null!,
+        }, id => id, new HashSet<int> { 10, 41, 100 });
+
+        Assert.That(found, Is.EqualTo(new[] { 10, 41 }));
+    }
+
+    [Test]
     public void IncludesTheHostInspectorRegressionInTheFullResult()
     {
         PrepareProfile();
@@ -595,13 +701,14 @@ public class QuicktestTests
         Assert.That(output.ToString(), Does.Contain(expectedOutput));
     }
 
-    [Test]
-    public async Task LauncherRoutesTheFullRunThroughTheNativeLabCommand()
+    [TestCase("--test-all --no-pause")]
+    [TestCase("--test-all --skip-passed --no-pause")]
+    public async Task LauncherRoutesTheFullRunThroughTheNativeLabCommand(string arguments)
     {
         WriteFixture("lab/Lab.cmd", "@echo off\r\necho %*\r\nexit /b 2\r\n");
-        var (code, output) = await RunBatch("Start-HSK-Host+Client.cmd --test-all --no-pause");
+        var (code, output) = await RunBatch($"Start-HSK-Host+Client.cmd {arguments}");
         Assert.That(code, Is.EqualTo(2), output);
-        Assert.That(output.Trim(), Is.EqualTo("quicktest --test-all --no-pause"));
+        Assert.That(output.Trim(), Is.EqualTo("quicktest " + arguments));
     }
 
     [Test]

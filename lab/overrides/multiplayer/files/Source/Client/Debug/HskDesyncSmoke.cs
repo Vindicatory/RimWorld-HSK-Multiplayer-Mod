@@ -66,7 +66,7 @@ internal static class HskDesyncSmoke
             names = names.Append("inventory-haul-no-unload");
         if (completed != null)
         {
-            names = names.Where(name => !HskFullQuicktest.Retained.Contains(name));
+            names = names.Where(name => !HskFullQuicktest.Retained.Contains(name) && !HskFullQuicktest.ReusedPasses.Contains(name));
             run.Plan = names.ToHashSet();
             HskFullQuicktest.Plan(run.Plan.Count);
         }

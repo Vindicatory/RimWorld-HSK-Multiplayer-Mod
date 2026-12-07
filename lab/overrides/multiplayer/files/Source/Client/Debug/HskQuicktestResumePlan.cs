@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -19,7 +20,12 @@ internal static class HskQuicktestResumePlan
     };
 
     internal static string[] Retained(IEnumerable<string> host, IEnumerable<string> client, IEnumerable<string> failed) =>
-        host.Intersect(client).Concat(failed).Distinct().OrderBy(name => name, System.StringComparer.Ordinal).ToArray();
+        host.Intersect(client).Concat(failed).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+    internal static string[] Reusable(IEnumerable<string> passed, IEnumerable<string> independent) =>
+        passed.Intersect(independent, StringComparer.Ordinal)
+            .Where(name => !dependencies.Any(entry => entry.Setup == name || entry.Tests.Contains(name)))
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
     internal static bool RunCommand(string name, HashSet<string> retained, HashSet<string> failed) =>
         !retained.Contains(name) || (!failed.Contains(name) &&

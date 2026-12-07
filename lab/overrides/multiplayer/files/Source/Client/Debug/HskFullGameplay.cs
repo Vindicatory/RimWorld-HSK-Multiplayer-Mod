@@ -247,8 +247,13 @@ internal sealed class HskFullGameplay
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
             .OrderBy(thing => thing.thingIDNumber).ToArray();
-        var heldPawns = retired.OfType<IThingHolder>().SelectMany(holder => holder.GetDirectlyHeldThings().OfType<Pawn>())
-            .Where(pawn => ids.Contains(pawn.thingIDNumber)).ToArray();
+        var contents = new List<Thing>();
+        var heldPawns = HskFixtureCleanup.TrackedPassengers(retired.OfType<IThingHolder>(), holder =>
+        {
+            // Pawns can expose a carry tracker as a child holder without having a direct container.
+            ThingOwnerUtility.GetAllThingsRecursively(holder, contents);
+            return contents.OfType<Pawn>();
+        }, pawn => pawn.thingIDNumber, ids);
         foreach (var pawn in heldPawns) pawn.Destroy(DestroyMode.Vanish);
         foreach (var pawn in retired.OfType<Pawn>())
             StopFixtureJob(pawn);

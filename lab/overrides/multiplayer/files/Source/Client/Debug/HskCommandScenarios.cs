@@ -18,6 +18,7 @@ namespace Multiplayer.Client;
 internal static partial class HskCommandScenarios
 {
     internal static IEnumerable<string> Names(bool full) => Run.Names(full).Append(HskHaulScenario.LiveName);
+    internal static string[] ReusableCases(IEnumerable<string> passed) => Run.ReusableCases(passed);
 
     private static readonly Type turretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
     private static readonly Type modesType = turretType?.Assembly.GetType("CombatExtended.CompFireModes");
@@ -157,6 +158,11 @@ internal static partial class HskCommandScenarios
         public static IEnumerable<string> Names(bool full) => full
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
             : standardCases.Select(test => test.Name);
+
+        internal static string[] ReusableCases(IEnumerable<string> passed) => HskQuicktestResumePlan.Reusable(passed,
+            BillSettingCases(false).Concat(IndexedSettingCases(false)).Concat(CommandTargetIsolationCases())
+                .Concat(WorkAndLoadoutIsolationCases()).Concat(StaticCastCases()).Select(test => test.Name)
+                .Append("mp-quarry-worker-assignment"));
         private readonly (string Name, Func<Run, Prepared> Prepare)[] cases;
         private readonly HskFullGameplay fixtures;
         private readonly Map map;
@@ -188,9 +194,9 @@ internal static partial class HskCommandScenarios
             this.map = map;
             this.report = report;
             this.fixtures = fixtures;
-            cases = fixtures == null ? standardCases : FullCases().Where(test => HskQuicktestResumePlan.RunCommand(
-                test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases) ||
-                test.Name == "mp-session-cleanup").ToArray();
+            cases = fixtures == null ? standardCases : FullCases().Where(test => !HskFullQuicktest.ReusedPasses.Contains(test.Name) &&
+                (HskQuicktestResumePlan.RunCommand(test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases) ||
+                 test.Name == "mp-session-cleanup")).ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }

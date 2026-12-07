@@ -66,11 +66,11 @@ internal static partial class HskFullQuicktest
                 ? "Waiting for reconnect" : HskCommandScenarios.ActiveCaseName ?? status;
             string phaseLabel = phase < 0 ? "Starting" : phase == 0 ? "Initial" : "After reconnect";
             Widgets.Label(new Rect(panel.x + 8, panel.y + 4, width - 16, 22),
-                $"HSK Quicktest · {phaseLabel} · {reported.Count}/{total}");
+                $"HSK Quicktest · {phaseLabel} · {reported.Count + reusedPasses.Count}/{total}");
             Text.Font = GameFont.Tiny;
             Widgets.Label(new Rect(panel.x + 8, panel.y + 24, width - 16, 20), current);
             Widgets.FillableBar(new Rect(panel.x + 8, panel.y + 45, width - 16, 6),
-                total == 0 ? 0f : Mathf.Clamp01((float)reported.Count / total));
+                total == 0 ? 0f : Mathf.Clamp01((float)(reported.Count + reusedPasses.Count) / total));
             Text.Font = oldFont;
             Text.Anchor = oldAnchor;
         }

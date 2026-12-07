@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Multiplayer.Client;
 
 namespace HskLab;
 
@@ -52,7 +53,8 @@ internal static class Quicktest
         return 0;
     }
 
-    internal static GameLaunch CreateLaunch(string run, string role, bool connect = false, string? token = null, bool full = false)
+    internal static GameLaunch CreateLaunch(string run, string role, bool connect = false, string? token = null,
+        bool full = false, bool skipPassed = false)
     {
         var game = Path.Combine(run, "game");
         var data = Path.Combine(run, role);
@@ -71,6 +73,8 @@ internal static class Quicktest
             args.Add(role == "Host" ? $"-hsk-lab-autohost={token}" : $"-hsk-lab-autojoin={token}");
             if (full)
                 args.Add($"-hsk-lab-test-all={token}");
+            if (full && skipPassed && role == "Host")
+                args.Add($"-hsk-lab-skip-passed={token}");
         }
         else if (connect)
             args.Add("-connect=127.0.0.1:30502");
@@ -82,20 +86,26 @@ internal static class Quicktest
         Func<string, string, string, int>? prepareFull = null)
     {
         output ??= Console.Out;
-        if (options.Except(new[] { "--test-all", "--no-pause" }, StringComparer.OrdinalIgnoreCase).Any())
-            throw new ArgumentException("Usage: Start-HSK-Host+Client.cmd [--test-all] [--no-pause]");
         bool full = options.Contains("--test-all", StringComparer.OrdinalIgnoreCase);
+        bool skipPassed = options.Contains("--skip-passed", StringComparer.OrdinalIgnoreCase);
+        if ((skipPassed && !full) || options.Except(new[] { "--test-all", "--skip-passed", "--no-pause" }, StringComparer.OrdinalIgnoreCase).Any())
+            throw new ArgumentException("Usage: Start-HSK-Host+Client.cmd [--test-all [--skip-passed]] [--no-pause]");
         bool interactive = !options.Contains("--no-pause", StringComparer.OrdinalIgnoreCase) && !Console.IsInputRedirected;
         string run = RunPath(root);
         var manifest = Path.Combine(run, "manifest.json");
-        if (!(ReadShared(manifest)?.Contains("0007-wire-parallel-quicktest.patch", StringComparison.Ordinal) == true))
+        string? preparedManifest = ReadShared(manifest);
+        if (preparedManifest?.Contains("0007-wire-parallel-quicktest.patch", StringComparison.Ordinal) != true)
             throw new InvalidOperationException("Quicktest needs the current Multiplayer build. Run Lab.cmd Build and Prepare -Profile HSK -Run quicktest.");
+        if (skipPassed && !preparedManifest.Contains(HskQuicktestPassPlan.SourcePath, StringComparison.Ordinal))
+            throw new InvalidOperationException("--skip-passed needs a Quicktest build that supports previous passes. Deploy the current Multiplayer build first.");
         string token = string.Join("-", Enumerable.Range(0, 3).Select(_ => RandomNumberGenerator.GetInt32(32768)));
-        var games = Roles.Select(role => CreateLaunch(run, role, token: token, full: full)).ToArray();
+        var games = Roles.Select(role => CreateLaunch(run, role, token: token, full: full, skipPassed: skipPassed)).ToArray();
+        if (full) RequirePreviousSessionClosed(run);
         foreach (var game in games)
             HskProfileCompatibility.Apply(game.Game, Path.Combine(game.Data, "Config"), game.Role);
         if (full && (prepareFull ?? PrepareFull)(root, run, token) != 0)
             return 1;
+        if (full) QuicktestPassedCases.Prepare(run, token, skipPassed, output);
         foreach (var game in games)
         {
             LabCommands.WritePrefs(Path.Combine(game.Data, "Config"), ("fullscreen", "False"), ("screenWidth", "1120"), ("screenHeight", "768"));
@@ -321,7 +331,7 @@ internal static class Quicktest
         return stopped;
     }
 
-    private static int PrepareFull(string root, string run, string token)
+    private static void RequirePreviousSessionClosed(string run)
     {
         var game = Path.GetFullPath(Path.Combine(run, "game", "RimWorldWin64.exe"));
         if (Process.GetProcessesByName("RimWorldWin64").Any(process =>
@@ -334,7 +344,10 @@ internal static class Quicktest
             }
         }))
             throw new InvalidOperationException("Close the previous Quicktest session before starting the full Quicktest.");
+    }
 
+    private static int PrepareFull(string root, string run, string token)
+    {
         var manifest = Path.Combine(run, "manifest.json");
         using var json = JsonDocument.Parse(File.ReadAllText(manifest));
         if (!json.RootElement.TryGetProperty("multiplayerSourceFiles", out var files) ||
