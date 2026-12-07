@@ -149,6 +149,7 @@ internal static partial class HskCommandScenarios
                 .Concat(ColonySettingCases()).Concat(IndexedAndDlcSettingCases()).Concat(MapActionCases()).Concat(CargoActionCases())
                 .Concat(DeviceActionCases()).Concat(FacilityActionCases()).Concat(PawnOrderCases()).Concat(PawnTreatmentCases())
                 .Concat(ColonyControlCases())
+                .Append(("mp-jobless-path-cleanup", run => run.JoblessPathCleanup()))
                 .Append(("mp-session-cleanup", run => run.SessionCleanup()));
 
         public static IEnumerable<string> Names(bool full) => full
@@ -236,7 +237,8 @@ internal static partial class HskCommandScenarios
                     detail += $"|fixture={active.FixtureAction}";
                 if (result != "replayed" || actual != active.Expected)
                 {
-                    FinishCase("FAIL", result == "replayed" ? $"unexpected-state:{detail}:expected={active.Expected}" : $"{result}:{detail}");
+                    string failure = result == "replayed" ? $"unexpected-state:{detail}:expected={active.Expected}" : $"{result}:{detail}";
+                    FinishCase("FAIL", result == "replayed" && active.Details != null ? $"{failure}|{active.Details()}" : failure);
                     if (fixtures != null)
                         return false;
                     End("previous-command-failed");
@@ -408,24 +410,34 @@ internal static partial class HskCommandScenarios
 
         private Prepared SessionCleanup()
         {
-            var pending = SessionManagers().SelectMany(manager => manager.AllSessions)
+            var sessions = SessionManagers().SelectMany(manager => manager.AllSessions)
                 .Where(leakedSessions.Contains).Select(session => session.GetType().Name).ToArray();
-            var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
-            if (pending.Length == 0 && seed?.PlantCells.Count is not > 0 && !HasColonyCleanup() &&
-                !SpawnedSettingGuests().Any() && !ActiveDlcSettingFixtures().Any() && !HasStabilizationFixture() &&
-                !ActiveMapActionFixtures().Any() && !ActiveCargoFixtures().Any() && !ActiveDeviceFixtures().Any() &&
-                !ActiveFacilityActionFixtures().Any() && FacilityGrowingZone == null && !ActivePawnOrderFixtures().Any() &&
-                !ActiveColonyControlFixtures().Any() && !ActiveCeOrderFixtures().Any())
-                return new Prepared(new Queue<Step>(), -1);
+            string before = string.Join(",", PendingCleanup());
+            if (before.Length == 0) return new Prepared(new Queue<Step>(), -1);
+            string remaining = null;
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
-                () => (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains) ||
-                    seed?.PlantCells.Count is > 0 || HasColonyCleanup() || SpawnedSettingGuests().Any() ||
-                    ActiveDlcSettingFixtures().Any() || HasStabilizationFixture() || ActiveMapActionFixtures().Any() ||
-                    ActiveCargoFixtures().Any() || ActiveDeviceFixtures().Any() || ActiveFacilityActionFixtures().Any() ||
-                    FacilityGrowingZone != null || ActivePawnOrderFixtures().Any() || ActiveColonyControlFixtures().Any() ||
-                    ActiveCeOrderFixtures().Any()).ToString(), "False")
-                with { Details = () => $"retired={string.Join(",", pending)}" };
+                () => ((remaining = string.Join(",", PendingCleanup())).Length == 0).ToString(), "True")
+                with { Details = () => $"cleanup={before}|sessions={string.Join(",", sessions)}|remaining={remaining}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
+        }
+
+        private IEnumerable<string> PendingCleanup()
+        {
+            if (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains)) yield return "sessions";
+            var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
+            if (seed?.PlantCells.Count > 0) yield return "plant-cells";
+            if (HasColonyCleanup()) yield return "colony-state";
+            if (SpawnedSettingGuests().Any()) yield return "setting-guests";
+            if (ActiveDlcSettingFixtures().Any()) yield return "dlc-setting-fixtures";
+            if (HasStabilizationFixture()) yield return "stabilization-fixture";
+            if (ActiveMapActionFixtures().Any()) yield return "map-action-fixtures";
+            if (ActiveCargoFixtures().Any()) yield return "cargo-fixtures";
+            if (ActiveDeviceFixtures().Any()) yield return "device-fixtures";
+            if (ActiveFacilityActionFixtures().Any()) yield return "facility-fixtures";
+            if (FacilityGrowingZone != null) yield return "growing-zone";
+            if (ActivePawnOrderFixtures().Any()) yield return "pawn-order-fixtures";
+            if (ActiveColonyControlFixtures().Any()) yield return "colony-control-fixtures";
+            if (ActiveCeOrderFixtures().Any()) yield return "ce-order-fixtures";
         }
 
         internal void CloseLeakedSessions()

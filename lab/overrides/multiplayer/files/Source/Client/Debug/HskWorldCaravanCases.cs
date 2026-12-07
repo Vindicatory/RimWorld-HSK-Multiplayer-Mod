@@ -4,6 +4,7 @@ using System.Linq;
 using Multiplayer.Client.Util;
 using RimWorld;
 using RimWorld.Planet;
+using UnityEngine;
 using Verse;
 using Verse.AI;
 using Verse.AI.Group;
@@ -115,7 +116,7 @@ internal static partial class HskCommandScenarios
         }
         else if (settlement.GetComponent<TradeRequestComp>() is { } request)
         {
-            fixtures.ActionCaravanGoodwill = faction.PlayerGoodwill;
+            fixtures.ActionCaravanGoodwill = Faction.OfPlayer.BaseGoodwillWith(faction);
             request.requestThingDef = ThingDefOf.Steel;
             request.requestCount = 4;
             request.expiration = Find.TickManager.TicksGame + 60000;
@@ -130,9 +131,12 @@ internal static partial class HskCommandScenarios
         {
             foreach (var session in Multiplayer.WorldComp.trading.Where(session => session.trader == settlement).ToArray())
                 Multiplayer.WorldComp.RemoveTradeSession(session);
-            if (fixtures.ActionCaravanGoodwill is int goodwill && settlement.Faction.PlayerGoodwill != goodwill)
-                Faction.OfPlayer.TryAffectGoodwillWith(settlement.Faction, goodwill - settlement.Faction.PlayerGoodwill,
-                    canSendMessage: false, canSendHostilityLetter: false);
+            if (fixtures.ActionCaravanGoodwill is int goodwill && Faction.OfPlayer.BaseGoodwillWith(settlement.Faction) != goodwill)
+            {
+                Faction.OfPlayer.RelationWith(settlement.Faction).baseGoodwill = goodwill;
+                settlement.Faction.RelationWith(Faction.OfPlayer).baseGoodwill = goodwill;
+                Faction.OfPlayer.Notify_GoodwillSituationsChanged(settlement.Faction, false, null, null);
+            }
             settlement.trader.stock?.ClearAndDestroyContents();
             settlement.Destroy();
         }
@@ -267,20 +271,26 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-free-tile-or-neutral-request-faction");
             var method = Command(typeof(TradeRequestComp), "Fulfill");
             TradeRequestComp Request() => fixtures.ActionCaravanSettlement?.GetComponent<TradeRequestComp>();
+            int BaseGoodwill() => Faction.OfPlayer.BaseGoodwillWith(fixtures.ActionCaravanSettlement.Faction);
+            int expectedGoodwill = 0;
+            int Steel() => ActionCaravan.PawnsListForReading[0].inventory.innerContainer.TotalStackCountOfDef(ThingDefOf.Steel);
+            int Silver() => ActionCaravan.PawnsListForReading[0].inventory.innerContainer.TotalStackCountOfDef(ThingDefOf.Silver);
             var step = new Step(players[1], null, method, () => () =>
             {
                 var command = Request().GetCaravanGizmos(ActionCaravan).OfType<Command_Action>().Single();
                 if (command.Disabled) throw new InvalidOperationException("Trade request command is disabled.");
                 DriveWindow<Dialog_MessageBox>(command.action, dialog => dialog.buttonAAction());
-            }, () =>
+            }, () => (!Request().ActiveRequest && Steel() == 4 && Silver() == 11 && BaseGoodwill() == expectedGoodwill).ToString(),
+                "True", Details: () => $"request-active={Request().ActiveRequest}|steel={Steel()}|silver={Silver()}|goodwill={BaseGoodwill()}/{expectedGoodwill}",
+                TargetMatches: target => ReferenceEquals(target, Request()));
+            return PrepareCaravanAction(SessionFixtureAction.CreateRequestCaravan, () =>
             {
-                var inventory = ActionCaravan.PawnsListForReading[0].inventory.innerContainer;
-                return (!Request().ActiveRequest && inventory.TotalStackCountOfDef(ThingDefOf.Steel) == 4 &&
-                    inventory.TotalStackCountOfDef(ThingDefOf.Silver) == 11 &&
-                    fixtures.ActionCaravanSettlement.Faction.PlayerGoodwill == fixtures.ActionCaravanGoodwill + 12).ToString();
-            }, "True", TargetMatches: target => ReferenceEquals(target, Request()));
-            return PrepareCaravanAction(SessionFixtureAction.CreateRequestCaravan, () => CargoReady() && Request()?.ActiveRequest == true &&
-                CaravanVisitUtility.SettlementVisitedNow(ActionCaravan) == fixtures.ActionCaravanSettlement, step);
+                if (!CargoReady() || Request()?.ActiveRequest != true ||
+                    CaravanVisitUtility.SettlementVisitedNow(ActionCaravan) != fixtures.ActionCaravanSettlement) return false;
+                expectedGoodwill = Mathf.Clamp(BaseGoodwill() + Faction.OfPlayer.CalculateAdjustedGoodwillChange(
+                    fixtures.ActionCaravanSettlement.Faction, 12), -100, 100);
+                return true;
+            }, step);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
@@ -163,11 +164,13 @@ internal static partial class HskCommandScenarios
         private Prepared TargetAbility(string defName, Type type, bool self)
         {
             if (AdvancedFixture("worker") is not Pawn { Spawned: true, Downed: false } worker ||
-                worker.abilities?.abilities.FirstOrDefault(ability => ability.def.defName == defName)?.verb is not { } verb ||
-                verb.GetType() != type || (self ? worker : AdvancedFixture("recipient") as Pawn) is not { Spawned: true } recipient)
+                worker.abilities?.abilities.FirstOrDefault(candidate => candidate.def.defName == defName) is not { verb: Verb_CastAbility verb } ability ||
+                AccessTools.Method(verb.GetType(), nameof(ITargetingSource.OrderForceTarget)).DeclaringType != type ||
+                (self ? worker : AdvancedFixture("recipient") as Pawn) is not { Spawned: true } recipient)
                 return Prepared.Skip("no-ability-and-target-" + defName);
             var target = new LocalTargetInfo(recipient);
-            if (!verb.ValidateTarget(target, false)) return Prepared.Skip("ability-target-invalid-" + defName);
+            if (!verb.IsApplicableTo(target) || !verb.ValidateTarget(target, false) || !ability.CanQueueCast)
+                return Prepared.Skip("ability-target-invalid-" + defName);
             var command = Command(type, nameof(ITargetingSource.OrderForceTarget));
             return WithAdvancedJobCleanup(worker, InvokeStep(0, verb, command, () => new object[] { target },
                 () => worker.jobs.AllJobs().Any(job => job.verbToUse == verb && job.targetA == target).ToString(), "True"));

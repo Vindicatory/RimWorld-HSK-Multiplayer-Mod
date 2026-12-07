@@ -49,6 +49,38 @@ public class QuicktestTests
     }
 
     [Test]
+    public void FullReportCompletesFromBothPeerResultsWhenPlayerLogsAreStillBuffered()
+    {
+        const string token = "24-8243-24909";
+        Directory.CreateDirectory(run);
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string Attempt(string phase, int attempt, int tick) =>
+            $"HSK_FULL {token} attempt {phase} {attempt} {tick}/0\n" +
+            $"HSK_SMOKE {tick}/0 begin RUNNING haul\nHSK_SMOKE {tick}/0 haul PASS delivered\n" +
+            $"HSK_SMOKE {tick}/0 summary PASS passed=1,failed=0,skipped=0\n";
+        string initial = Attempt("initial", 0, 742);
+        string complete = initial + Attempt("rejoin", 1, 16958);
+        string Results(string role)
+        {
+            Directory.CreateDirectory(Path.Combine(run, role));
+            return Path.Combine(run, role, "Quicktest-Results.txt");
+        }
+        string host = Results("Host"), client = Results("Client");
+        File.WriteAllText(host, $"HSK_RESULTS {token}\r\n{complete}");
+        File.WriteAllText(client, $"HSK_RESULTS {token}-stale\n{complete}");
+        string Read(string role) => Quicktest.FullTestEvidence(run, role, token, initial);
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.CompleteFull(run, token, Read("Host"), Read("Client"), output), Is.Null);
+
+        string header = $"HSK_RESULTS {token}\n";
+        File.WriteAllText(client, header + complete.TrimEnd('\n'));
+        Assert.That(SmokeReport.CompleteFull(run, token, Read("Host"), Read("Client"), output), Is.Null);
+        File.AppendAllText(client, "\n");
+        Assert.That(SmokeReport.CompleteFull(run, token, Read("Host"), Read("Client"), output), Is.Zero);
+        Assert.That(output.ToString(), Does.Contain("rejoin-attempt=1@16958/0"));
+    }
+
+    [Test]
     public void RejoinRequestCanResumeOnlyTheCurrentUnstartedLanding()
     {
         const string landing = Multiplayer.Client.HskQuicktestRejoinRequest.LandingDesync;

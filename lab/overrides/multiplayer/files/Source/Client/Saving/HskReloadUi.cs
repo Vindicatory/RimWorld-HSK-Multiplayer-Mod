@@ -32,7 +32,7 @@ internal static class HskReloadUi
             candidate => candidate.thingIDNumber);
         if (pawn == null)
         {
-            Log.Message($"{HskFullQuicktest.UiCheckMarker} SKIP no-probe-colonist map={map?.uniqueID ?? -1}");
+            HskFullQuicktest.PublishResult($"{HskFullQuicktest.UiCheckMarker} SKIP no-probe-colonist map={map?.uniqueID ?? -1}");
             return false;
         }
 
@@ -44,7 +44,7 @@ internal static class HskReloadUi
         InspectPaneUtility.OpenTab(typeof(ITab_Pawn_Character));
         bool prepared = Find.Selector.SingleSelectedThing == pawn && Inspector.OpenTabType == typeof(ITab_Pawn_Character);
         if (!prepared)
-            Log.Message($"{HskFullQuicktest.UiCheckMarker} FAIL could-not-open-bio pawn={pawn.thingIDNumber} selection={Selection()} " +
+            HskFullQuicktest.PublishResult($"{HskFullQuicktest.UiCheckMarker} FAIL could-not-open-bio pawn={pawn.thingIDNumber} selection={Selection()} " +
                 $"main-tab={Find.MainTabsRoot.OpenTab?.defName} tabs=[{string.Join(",", VisibleTabs(Inspector))}]");
         return prepared;
     }
@@ -69,7 +69,7 @@ internal static class HskReloadUi
             catch (Exception error)
             {
                 Log.Warning($"HSK UI could not capture the interface before reload: {error}");
-                if (probe) Log.Message($"{HskFullQuicktest.UiCheckMarker} FAIL interface-capture-exception");
+                if (probe) HskFullQuicktest.PublishResult($"{HskFullQuicktest.UiCheckMarker} FAIL interface-capture-exception");
             }
             finally { Rand.PopState(); }
         }
@@ -120,7 +120,7 @@ internal static class HskReloadUi
                         (!state.Theme.SavedVanilla || themeAfter == state.Theme);
                     bool passed = state.Selection == Selection() && state.InspectTab == pane.OpenTabType &&
                         state.VisibleTabs.Contains(nameof(ITab_Pawn_Character)) && state.VisibleTabs.SequenceEqual(after) && themeRestored;
-                    Log.Message($"{HskFullQuicktest.UiCheckMarker} {(passed ? "PASS" : "FAIL")} selection={state.Selection}/{Selection()} " +
+                    HskFullQuicktest.PublishResult($"{HskFullQuicktest.UiCheckMarker} {(passed ? "PASS" : "FAIL")} selection={state.Selection}/{Selection()} " +
                         $"open={state.InspectTab?.Name}/{pane.OpenTabType?.Name} before=[{string.Join(",", state.VisibleTabs)}] " +
                         $"after=[{string.Join(",", after)}] theme-before={state.Theme} theme-after={themeAfter}");
                 }
@@ -128,7 +128,7 @@ internal static class HskReloadUi
             catch (Exception error)
             {
                 Log.Warning($"HSK UI could not restore the interface after reload: {error}");
-                if (state.Probe) Log.Message($"{HskFullQuicktest.UiCheckMarker} FAIL interface-restore-exception");
+                if (state.Probe) HskFullQuicktest.PublishResult($"{HskFullQuicktest.UiCheckMarker} FAIL interface-restore-exception");
             }
             finally { Rand.PopState(); }
         }

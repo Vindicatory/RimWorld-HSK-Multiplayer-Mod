@@ -217,7 +217,9 @@ internal static class Quicktest
 
             if (full)
             {
-                int rows = Lines(host).Concat(Lines(client)).Count(line =>
+                var hostEvidence = FullTestEvidence(run, "Host", token, host);
+                var clientEvidence = FullTestEvidence(run, "Client", token, client);
+                int rows = Lines(hostEvidence).Concat(Lines(clientEvidence)).Count(line =>
                     line.StartsWith("HSK_SMOKE ", StringComparison.Ordinal) ||
                     line.StartsWith($"HSK_FULL {token} ", StringComparison.Ordinal));
                 if (rows > progressRows)
@@ -225,7 +227,7 @@ internal static class Quicktest
                     progressRows = rows;
                     lastTestProgress = clock.Elapsed;
                 }
-                int? status = SmokeReport.CompleteFull(run, token, host, client, output);
+                int? status = SmokeReport.CompleteFull(run, token, hostEvidence, clientEvidence, output);
                 if (status != null)
                 {
                     File.WriteAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt"),
@@ -401,6 +403,21 @@ internal static class Quicktest
     }
 
     internal static string ReportPath(string run, string token) => Path.Combine(run, $"TestAll-{token}.txt");
+
+    internal static string FullTestEvidence(string run, string role, string token, string playerLog)
+    {
+        string? results = ReadShared(Path.Combine(run, role, "Quicktest-Results.txt"));
+        if (results == null || !results.StartsWith($"HSK_RESULTS {token}", StringComparison.Ordinal))
+            return playerLog;
+        int firstBreak = results.IndexOf('\n');
+        if (firstBreak < 0 || results[..firstBreak].TrimEnd('\r') != $"HSK_RESULTS {token}")
+            return playerLog;
+        int lastBreak = results.LastIndexOf('\n');
+        string captured = results[(firstBreak + 1)..(lastBreak + 1)];
+        if (captured.Length == 0) return playerLog;
+        return captured + string.Join('\n', Lines(playerLog).Where(line =>
+            line.Contains("Desynced after last valid tick", StringComparison.Ordinal)));
+    }
 
     internal static string? ReadShared(string path)
     {

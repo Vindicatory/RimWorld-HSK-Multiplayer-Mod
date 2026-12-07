@@ -149,7 +149,7 @@ Ten scenarios cover 11 additional Multiplayer registrations. Both peers must obs
 | Caravan banishment | 1 | Banish a fixture pawn and verify their cargo stays with the other caravan member. |
 | Settlement interactions | 3 | Open trade sessions with and without negotiator filters, open a gift session and fulfill a trade request. Check the session type, deducted goods and goodwill reward. |
 
-The next paired run will exercise all 11 registrations.
+Ten passed on both peers before and after rejoin in run `24246-8243-24909`. The trade request still needs a paired pass with the adjusted goodwill assertion.
 
 ### Settlement lifecycle
 
@@ -161,7 +161,7 @@ Three independent scenarios exercise three additional registrations. Each uses a
 | Settle an existing map | Convert a loaded encounter into a home settlement. Verify the original map and pawn stay in place, the encounter is removed, and the cargo is dropped. |
 | Abandon a loaded settlement | Abandon an empty secondary home. Verify its map is removed, the abandoned settlement marker appears, and the primary home remains loaded. |
 
-All three await paired verification. Attacking a faction settlement remains in the backlog.
+All three passed on both peers before and after rejoin in run `24246-8243-24909`. Attacking a faction settlement remains in the backlog.
 
 ### Royalty, monuments and targeted orders
 
@@ -174,7 +174,7 @@ Twelve scenarios exercise 15 additional registrations. Work orders are asserted 
 | Anomaly interactions | 4 | Order a pawn to investigate the starting monolith, decipher a floor etching, analyze a sample and unjam a labyrinth door. |
 | Item and ability targeting | 4 | Queue a psylink neuroformer use, Work Drive, Invisibility and an apparel jump. Check the acting pawn, verb and target. |
 
-All 15 await paired verification.
+Thirteen passed on both peers before and after rejoin in run `24246-8243-24909`. Work Drive and Invisibility still need a paired pass.
 
 ### Choice letters and ritual roles
 
@@ -188,7 +188,7 @@ Fifteen scenarios cover 21 further player registrations. Letter tests exercise t
 | Creep joiners | 3 | Accept, reject or arrest the joiner. Check the emitted signals and whether the letter stays open. |
 | Ordinary and psychic ritual roles | 8 | Assign a spectator or chanter, assign and replace a role, and remove a participant in each session type. |
 
-All 21 await paired verification.
+Eleven passed on both peers before and after rejoin in run `24246-8243-24909`. Creep arrest and rejection plus the ritual role registrations still need a paired pass.
 
 ### Mechanitor controls, treatment and ritual interactions
 
@@ -201,7 +201,7 @@ Ten scenarios and two expanded ritual scenarios exercise 16 further player regis
 | Prisoner and slave menus | 2 | Set the target ideology for conversion and cancel an execution selection. |
 | Ritual participation | 6 | Join or change roles via left and right clicks for both ritual interfaces, then check a chanter leaving and the invoker canceling an active psychic ritual. |
 
-All 16 await paired verification. The resurrection scenario checks command acceptance and the timer while the map is paused.
+Ten passed on both peers before and after rejoin in run `24246-8243-24909`. The six ritual participation commands still need a paired pass. The resurrection scenario checks command acceptance and the timer while the map is paused.
 
 ### Royal permits, transport and construction styles
 
@@ -214,7 +214,7 @@ Fifteen scenarios exercise 21 further player registrations. Transport and ceremo
 | Ideology and construction styles | 4 | Add, replace and remove style categories, then apply a style to selected blueprints and check an unselected blueprint. |
 | Bestowing ceremony | 4 | Open the ceremony from the gizmo and float menu, remove a guest during the ceremony, and verify the quest signal sent by the cancel confirmation. |
 
-All 21 await paired verification.
+Fifteen passed on both peers before and after rejoin in run `24246-8243-24909`. Transport pod and bestowing commands still need a paired pass. The ceremony scenario also checks cleanup before anyone joins the ceremony.
 
 ### Targeted orders, festivals and ideology changes
 

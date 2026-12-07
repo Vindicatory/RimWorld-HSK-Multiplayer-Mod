@@ -190,6 +190,10 @@ internal sealed class HskFullGameplay
 
     private int Rounds => (int)magazine.GetValue(ammo);
 
+    internal bool ReloadInProgress => turretStage == TurretStage.Reload && !reported.Contains(Reload) &&
+        replay?.Tick >= 0 && Operator.CurJob is { def.defName: "ReloadTurret" } job && job.targetA.Thing == Turret &&
+        Operator.jobs.curDriver is { ticksLeftThisToil: > 0 };
+
     internal void RetireAutoloaderFixture(Map fixtureMap)
     {
         var ammoType = AccessTools.TypeByName("CombatExtended.CompAmmoUser");

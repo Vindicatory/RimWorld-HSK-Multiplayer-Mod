@@ -46,6 +46,7 @@ internal static partial class HskFullQuicktest
     private static int landingSampleTick = -1;
     private static int landingRecoveries;
     private static HskFixtureLanding.State landingState;
+    private static bool resultsCreated;
 
     private static string PhaseName => phase <= 0 ? "initial" : "rejoin";
     internal static bool Active => token != null && !finished;
@@ -55,6 +56,31 @@ internal static partial class HskFullQuicktest
     internal static HashSet<string> Retained => retained;
     internal static HashSet<string> FailedCases => failedCases;
     internal static string CoverageFile => phase < 0 ? null : $"HSK-CommandCoverage-{token}-{PhaseName}.tsv";
+
+    internal static void PublishResult(string line, bool warning = false)
+    {
+        if (token != null)
+        {
+            try
+            {
+                var path = Path.Combine(GenFilePaths.SaveDataFolderPath, "Quicktest-Results.txt");
+                using var stream = new FileStream(path, resultsCreated ? FileMode.Append : FileMode.Create,
+                    FileAccess.Write, FileShare.ReadWrite);
+                using (var writer = new StreamWriter(stream))
+                {
+                    if (!resultsCreated) writer.WriteLine($"HSK_RESULTS {token}");
+                    writer.WriteLine(line);
+                }
+                resultsCreated = true;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Log.Warning($"HSK Quicktest could not publish results: {error.Message}");
+            }
+        }
+        if (warning) Log.Warning(line);
+        else Log.Message(line);
+    }
 
     private static string ReadToken() =>
         GenCommandLine.TryGetCommandLineArg("hsk-lab-test-all", out var value) && Regex.IsMatch(value, @"^\d+-\d+-\d+$") &&
@@ -165,7 +191,7 @@ internal static partial class HskFullQuicktest
     private static void LogLanding(Map map, string result)
     {
         var (colonists, hazards) = LandingSnapshot(map);
-        Log.Message($"HSK_FULL {token} fixture-landing {result} map-tick={map.AsyncTime().mapTicks} colonists={colonists}/{HskFixtureLanding.RequiredColonists} hazards={hazards}");
+        PublishResult($"HSK_FULL {token} fixture-landing {result} map-tick={map.AsyncTime().mapTicks} colonists={colonists}/{HskFixtureLanding.RequiredColonists} hazards={hazards}");
     }
 
     internal static bool TwoPlayersReady => Multiplayer.session?.players.Count(
@@ -212,7 +238,7 @@ internal static partial class HskFullQuicktest
         status = "Saving desync diagnostics";
         previousArchives = DesyncArchives().ToHashSet();
         Touch();
-        Log.Warning($"HSK_FULL {token} desync {PhaseName} {attempt} {interrupted}");
+        PublishResult($"HSK_FULL {token} desync {PhaseName} {attempt} {interrupted}", warning: true);
     }
 
     private static void RequestRejoin()
@@ -232,7 +258,7 @@ internal static partial class HskFullQuicktest
         rejoinInFlight = true;
         recovering = true;
         status = interrupted == null ? "Loading checkpoint" : "Reconnecting after desync";
-        Log.Message($"HSK_FULL {token} rejoin-request {PhaseName} {attempt}");
+        PublishResult($"HSK_FULL {token} rejoin-request {PhaseName} {attempt}");
         Touch();
     }
 
@@ -257,7 +283,7 @@ internal static partial class HskFullQuicktest
         string stage = $"{Multiplayer.Client?.State} simulating={TickPatch.Simulating} hasGame={Current.Game != null}";
         if (stage == rejoinStage) return;
         rejoinStage = stage;
-        Log.Message($"HSK_FULL {token} rejoin-stage {PhaseName} {attempt} {stage} tick={TickPatch.Timer}/{TickPatch.tickUntil}");
+        PublishResult($"HSK_FULL {token} rejoin-stage {PhaseName} {attempt} {stage} tick={TickPatch.Timer}/{TickPatch.tickUntil}");
         Touch();
     }
 
@@ -268,7 +294,7 @@ internal static partial class HskFullQuicktest
         {
             if (!Active || interrupted == null || rejoinInFlight || !___infoWritten) return;
             var archives = DesyncArchives().Where(path => !previousArchives.Contains(path)).ToArray();
-            Log.Message($"HSK_FULL {token} archive {PhaseName} {attempt} {(archives.Length == 0 ? "missing" : string.Join(",", archives))}");
+            PublishResult($"HSK_FULL {token} archive {PhaseName} {attempt} {(archives.Length == 0 ? "missing" : string.Join(",", archives))}");
             if (Multiplayer.session?.desynced == true && TickPatch.Simulating)
                 TickPatch.ClearSimulating();
             RequestRejoin();
@@ -323,7 +349,7 @@ internal static partial class HskFullQuicktest
                 requested = false;
                 File.Delete(RejoinRequestFile);
             }
-            Log.Message($"HSK_FULL {token} world-ready {PhaseName} {attempt}");
+            PublishResult($"HSK_FULL {token} world-ready {PhaseName} {attempt}");
             Touch();
         }
         catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
@@ -346,7 +372,7 @@ internal static partial class HskFullQuicktest
             landing = null;
             landingSampleTick = -1;
             pendingLandingSpeed = null;
-            Log.Message($"HSK_FULL {token} fixture-landing resumed-after-reconnect");
+            PublishResult($"HSK_FULL {token} fixture-landing resumed-after-reconnect");
             return;
         }
         string failedCase = request.FailedCase;
@@ -375,7 +401,7 @@ internal static partial class HskFullQuicktest
         HskDesyncSmoke.Suspend();
         recovering = true;
         requested = true;
-        Log.Message($"HSK_FULL {token} phase-queued {PhaseName} {attempt + 1} map={homeMapId}");
+        PublishResult($"HSK_FULL {token} phase-queued {PhaseName} {attempt + 1} map={homeMapId}");
         StartPhase(token, nextPhase, attempt + 1, keep, blocked);
     }
 
@@ -433,17 +459,17 @@ internal static partial class HskFullQuicktest
         interrupted = null;
         status = "Preparing fixtures";
         Touch();
-        Log.Message(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
+        PublishResult(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
         if (nextPhase == 0 && nextAttempt == 0)
             LogLanding(map, "ready");
-        Log.Message(FormattableString.Invariant($"HSK_FULL {token} fixture-context {PhaseName} {attempt} seed={Find.World.info.seedString} tile={map.Tile} map-tick={map.AsyncTime().mapTicks} map-rng={map.AsyncTime().randState:X16}"));
+        PublishResult(FormattableString.Invariant($"HSK_FULL {token} fixture-context {PhaseName} {attempt} seed={Find.World.info.seedString} tile={map.Tile} map-tick={map.AsyncTime().mapTicks} map-rng={map.AsyncTime().randState:X16}"));
         try
         {
             foreach (var player in Multiplayer.GameComp.playerData.Where(pair => pair.Value.godMode).OrderBy(pair => pair.Key))
                 Multiplayer.GameComp.SetGodMode(player.Key, false);
             fixtures?.ClearForRepeat(map);
             fixtures = HskCommandFixtures.PrepareFull(map, fixtures, reloadedGate: nextPhase == 1,
-                report: detail => Log.Message($"HSK_FULL {token} fixture-placement {PhaseName} {attempt} {detail}"));
+                report: detail => PublishResult($"HSK_FULL {token} fixture-placement {PhaseName} {attempt} {detail}"));
             HskDesyncSmoke.Begin(CompletePhase, fixtures);
         }
         catch (Exception exception)
@@ -467,7 +493,7 @@ internal static partial class HskFullQuicktest
         static void Prefix(Pawn ___pawn, DamageInfo? __0, Hediff __1)
         {
             if (!Active || phaseDone || recovering || fixtures?.FixtureRole(___pawn) is not { } role) return;
-            Log.Message(FormattableString.Invariant(
+            PublishResult(FormattableString.Invariant(
                 $"HSK_FULL {token} fixture-injury {PhaseName} {attempt} tick={TickPatch.Timer} role={role} pawn={___pawn.thingIDNumber} job={___pawn.CurJobDef?.defName ?? "none"} damage={__0?.Def?.defName ?? "none"} weapon={__0?.Weapon?.defName ?? "none"} instigator={__0?.Instigator?.thingIDNumber} hediff={__1?.def?.defName ?? "none"} cell={___pawn.Position} roof={___pawn.Map?.roofGrid.RoofAt(___pawn.Position)?.defName ?? "none"}"));
         }
     }
@@ -487,6 +513,6 @@ internal static partial class HskFullQuicktest
         finished = true;
         recovering = false;
         status = result ?? (failed ? "FAIL" : "INCOMPLETE");
-        Log.Message($"HSK_FULL {token} summary {status} {reason}");
+        PublishResult($"HSK_FULL {token} summary {status} {reason}");
     }
 }

@@ -39,18 +39,19 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-ritual-role-fixture");
             RitualSession Session() => map.MpComp().sessionManager.GetFirstOfType<RitualSession>();
             if (Session() != null) return Prepared.Skip("existing-ritual-session");
-            MpRitualAssignments State() => Session().data.assignments;
+            RitualSession opened = null;
+            MpRitualAssignments State() => opened.data.assignments;
             var steps = new Queue<Step>();
             steps.Enqueue(SessionFixtureStep(SessionFixtureAction.OpenRoleTestRitual,
-                () => (Session()?.data.assignments.RoleGroups().Single().Key == TestRitualRole).ToString(), "True"));
+                () => ((opened = Session())?.data.assignments.RoleGroups().Single().Key == TestRitualRole).ToString(), "True"));
             var roleEdits = RitualRoleEdits<RitualRole, PawnRitualRoleSelectionWidget>(
                 typeof(RitualRoleAssignments), first, second, State,
-                () => new PawnRitualRoleSelectionWidget(State(), null, Session().data.target, null),
+                () => new PawnRitualRoleSelectionWidget(State(), null, opened.data.target, null),
                 widget => widget.ritualAssignments, role => role.id == TestRitualRole,
                 pawn => State().PawnSpectating(pawn), pawn => State().RoleForPawn(pawn) == null);
             foreach (var step in roleEdits) steps.Enqueue(step);
             steps.Enqueue(SessionEdit(0, Command(typeof(RitualSession), nameof(RitualSession.Remove)),
-                Session, () => (Session() == null).ToString(), "True"));
+                () => opened, () => (Session() == null).ToString(), "True"));
             return new Prepared(steps, spot.thingIDNumber);
         }
 
@@ -64,18 +65,19 @@ internal static partial class HskCommandScenarios
             PsychicRitualSession Session() => map.MpComp().sessionManager.GetFirstOfType<PsychicRitualSession>();
             if (Session() != null || first.GetLord() != null || second.GetLord() != null)
                 return Prepared.Skip("existing-psychic-ritual");
-            PsychicRitualRoleAssignments State() => Session().assignments;
+            PsychicRitualSession opened = null;
+            PsychicRitualRoleAssignments State() => opened.assignments;
             var steps = new Queue<Step>();
             steps.Enqueue(InvokeStep(0, null, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.CreateSession)),
-                () => new object[] { ritual, spot }, () => (Session()?.ritual == ritual).ToString(), "True"));
+                () => new object[] { ritual, spot }, () => ((opened = Session())?.ritual == ritual).ToString(), "True"));
             var roleEdits = RitualRoleEdits<PsychicRitualRoleDef, PawnPsychicRitualRoleSelectionWidget>(
                 typeof(PsychicRitualRoleAssignments), first, second, State,
-                () => new PawnPsychicRitualRoleSelectionWidget(ritual, Session().candidatePool, State()),
+                () => new PawnPsychicRitualRoleSelectionWidget(ritual, opened.candidatePool, State()),
                 widget => widget.psychicRitualAssignments, role => role.defName == "Invoker",
                 pawn => State().IsChanter(pawn), pawn => State().RoleForPawn(pawn) == null);
             foreach (var step in roleEdits) steps.Enqueue(step);
             steps.Enqueue(SessionEdit(0, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Remove)),
-                Session, () => (Session() == null).ToString(), "True"));
+                () => opened, () => (Session() == null).ToString(), "True"));
             return new Prepared(steps, spot.thingIDNumber);
         }
 
@@ -92,22 +94,23 @@ internal static partial class HskCommandScenarios
                 () => () => method.Invoke(target(), arguments()), () => changed().ToString(), "True", TargetMatches: matches);
             bool AssignmentsMatch(object target) => ReferenceEquals(state(), target);
             bool WidgetMatches(object target) => target is TWidget current && ReferenceEquals(widgetState(current), state());
-            MethodInfo Click(int ordinal) => Command(typeof(TWidget), MpMethodUtil.GetLambda(
-                typeof(PawnRoleSelectionWidgetBase<TRole>), "DrawPawnListInternal", lambdaOrdinal: ordinal).Name);
+            var widgetBase = typeof(PawnRoleSelectionWidgetBase<TRole>);
+            MethodInfo Click(int ordinal) => Command(widgetBase, MpMethodUtil.GetLambda(
+                widgetBase, "DrawPawnListInternal", lambdaOrdinal: ordinal).Name);
 
             yield return Invoke(1, Command(assignmentType, nameof(ILordJobAssignmentsManager<TRole>.TryAssignSpectate)),
                 () => state(), () => new object[] { first, null }, () => isObserver(first), AssignmentsMatch);
-            yield return Invoke(0, Command(typeof(TWidget), "TryAssign"), () => widget(),
+            yield return Invoke(0, Command(widgetBase, "TryAssign"), () => widget(),
                 () => new object[] { first, RoleGroup(), true, null, false, false },
                 () => IsAssigned(first) && !isObserver(first), WidgetMatches);
-            yield return Invoke(1, Command(typeof(TWidget), "TryAssignReplace"), () => widget(),
+            yield return Invoke(1, Command(widgetBase, "TryAssignReplace"), () => widget(),
                 () => new object[] { second, RoleGroup(), first },
                 () => IsAssigned(second) && !IsAssigned(first), WidgetMatches);
             yield return Invoke(0, Command(assignmentType, nameof(ILordJobAssignmentsManager<TRole>.RemoveParticipant)),
                 () => state(), () => new object[] { second }, () => hasNoRole(second) && !isObserver(second), AssignmentsMatch);
             yield return Invoke(1, Click(2), () => widget(), () => new object[] { second },
                 () => isObserver(second) && !IsAssigned(second), WidgetMatches);
-            yield return Invoke(0, Command(typeof(TWidget), "TryAssign"), () => widget(),
+            yield return Invoke(0, Command(widgetBase, "TryAssign"), () => widget(),
                 () => new object[] { second, RoleGroup(), true, null, false, false },
                 () => IsAssigned(second) && !isObserver(second), WidgetMatches);
             yield return Invoke(1, Click(7), () => widget(), () => new object[] { second },

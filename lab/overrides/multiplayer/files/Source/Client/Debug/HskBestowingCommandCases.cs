@@ -82,11 +82,17 @@ internal static partial class HskCommandScenarios
     internal static void ClearBestowingFixture(HskFullGameplay fixtures, Map map)
     {
         if (fixtures.BestowingTest is not { } state) return;
+        var lord = map.lordManager.lords.FirstOrDefault(candidate => candidate.LordJob is LordJob_BestowingCeremony job &&
+            job.bestower?.thingIDNumber == state.Bestower.thingIDNumber);
+        var bestower = (lord?.LordJob as LordJob_BestowingCeremony)?.bestower ?? map.mapPawns.AllPawnsSpawned
+            .FirstOrDefault(pawn => pawn.thingIDNumber == state.Bestower.thingIDNumber);
         var session = map.MpComp().sessionManager.GetFirstOfType<RitualSession>();
-        if (session?.data.organizer == state.Bestower) session.Remove();
-        if (map.lordManager.lords.Contains(state.Job.lord)) map.lordManager.RemoveLord(state.Job.lord);
-        if (Find.QuestManager.Contains(state.Quest)) Find.QuestManager.Remove(state.Quest);
-        if (!state.Bestower.Destroyed) state.Bestower.Destroy(DestroyMode.Vanish);
+        if (session?.data.organizer?.thingIDNumber == state.Bestower.thingIDNumber) session.Remove();
+        if (lord != null) map.lordManager.RemoveLord(lord);
+        if (Find.QuestManager.QuestsListForReading.FirstOrDefault(quest => quest.id == state.Quest.id) is { } quest)
+            Find.QuestManager.Remove(quest);
+        HskFullGameplay.StopFixtureJob(bestower);
+        if (bestower is { Destroyed: false }) bestower.Destroy(DestroyMode.Vanish);
         fixtures.BestowingTest = null;
     }
 
@@ -113,6 +119,9 @@ internal static partial class HskCommandScenarios
 
             return new Prepared(new Queue<Step>(new[]
             {
+                InvokeStep(0, null, control, () => new object[] { BestowingAction.Open }, () => (Waiting() != null).ToString(), "True"),
+                InvokeStep(1, null, control, () => new object[] { BestowingAction.Remove },
+                    () => (State() == null && sessions.GetFirstOfType<RitualSession>() == null).ToString(), "True"),
                 InvokeStep(0, null, control, () => new object[] { BestowingAction.Open }, () => (Waiting() != null).ToString(), "True"),
                 new Step(players[1], null, gizmo, () => () => Waiting().GetPawnGizmos(State().Bestower)
                     .OfType<Command_BestowerCeremony>().Single().ProcessInput(new Event { type = EventType.MouseDown, button = 0 }),

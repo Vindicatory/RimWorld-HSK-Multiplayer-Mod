@@ -6,7 +6,7 @@ Updated 2026-12-07. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with matching assertions before and after rejoin | 484 / 651 verified across retained reports | 167 against the last recorded registry |
+| Player registrations with matching assertions before and after rejoin | 549 / 652 verified across retained reports | 103 against the last recorded registry |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
@@ -17,21 +17,21 @@ Updated 2026-12-07. Estimated project readiness is 60%, with combat and recovery
 | Facility, storage and growing-zone actions | 15 / 15 have scenarios, 14 passed in the latest run | 1 for a complete paired pass |
 | Pawn orders, treatment and containment | 27 / 27 have scenarios, 16 passed in the latest run | 11 for a complete paired pass |
 | Colony utility and equipment controls | 21 / 21 have scenarios, 14 passed in the latest run | 7 for a complete paired pass, including the new Mint Menu command |
-| Caravan roster, cargo, banishment and settlement interactions | 11 / 11 have scenarios | 11 awaiting a paired pass |
-| Settlement lifecycle | 3 / 3 have scenarios | 3 awaiting a paired pass |
-| Royalty, monument markers and targeted orders | 15 / 15 have scenarios | 15 awaiting a paired pass |
-| Choice letters and ritual role assignments | 21 / 21 have scenarios, 0 / 21 paired-verified | 21 awaiting a paired pass |
-| Mechanitor controls, treatment and ritual interactions | 16 / 16 have scenarios, 0 / 16 paired-verified | 16 awaiting a paired pass |
-| Royal permits, transport, construction styles and bestowing | 21 / 21 have scenarios, 0 / 21 paired-verified | 21 awaiting a paired pass |
+| Caravan roster, cargo, banishment and settlement interactions | 11 / 11 have scenarios, 10 paired-verified | Trade request needs a paired pass |
+| Settlement lifecycle | 3 / 3 have scenarios, 3 paired-verified | 0 |
+| Royalty, monument markers and targeted orders | 15 / 15 have scenarios, 13 paired-verified | 2 awaiting a paired pass |
+| Choice letters and ritual role assignments | 21 / 21 have scenarios, 11 paired-verified | 10 awaiting a paired pass |
+| Mechanitor controls, treatment and ritual interactions | 16 / 16 have scenarios, 10 paired-verified | 6 awaiting a paired pass |
+| Royal permits, transport, construction styles and bestowing | 21 / 21 have scenarios, 15 paired-verified | 6 awaiting a paired pass |
 | Targeted orders, festivals and ideology changes | 18 / 18 have scenarios, 0 / 18 paired-verified | 18 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
-- Run `9216-26792-4204` finished both phases without a new desync archive. It verified 478/651 registrations in both phases and added 45 first confirmations. It failed six scenarios initially and five after rejoin.
+- Run `24246-8243-24909` finished both phases without a new desync archive. The host inspector check passed. The report was recovered from both logs after the launcher timed out. This run verified 544/652 registrations in both phases and failed eight scenarios initially and nine after rejoin.
+- Quicktest now publishes results directly to the launcher. The latest changes fix missing ritual handlers, stale session references, assignment-free ritual cleanup, jobless path failure, trade goodwill assertions, and the deadline for a reload already in progress. The embryo cancellation check records the exact bill IDs and clears the test bill during cleanup. [Test plan](COMMAND-TEST-PLAN.md#targeted-orders-festivals-and-ideology-changes)
+- The fixes are deployed to Quicktest. All 104 lab tests and 333 Multiplayer tests passed. Preflight found zero errors across 148 active packages. In-game verification is pending.
 - The active Dubs Mint Menus crop setter was absent from the runtime registry. The build registers it, the audit detects its custom sync annotation, and Quicktest exercises both crop menus. Cleanup now registers ovum donors through `AddSource` and stops retired pawns' paths. Live checks use the map clock, with a session deadline if that clock stalls. The priority-work check follows native interruptibility and compares job IDs. The embryo cancellation check now reports the bill, target and spawn state separately. [Test plan](COMMAND-TEST-PLAN.md#colony-utility-and-equipment-controls)
-- Run `24246-8243-24909` timed out before rejoin and added no paired coverage. The recent command batches await a complete paired run. [Test plan](COMMAND-TEST-PLAN.md#targeted-orders-festivals-and-ideology-changes)
-- Quicktest has the targeted orders, festivals and ideology changes build. All 332 Multiplayer tests passed. Preflight found zero errors across 148 active packages.
 - The 63 settings passed in both phases of run `25807-30466-3176`. That run hit RimWorld's logging limit before the summary could be written. Quicktest now reopens logging when it reaches that limit. [Scenario groups](COMMAND-TEST-PLAN.md#synchronized-settings)
 - CE turret reload no longer resolves the interaction cell while rebuilding toils before map spawn. Quicktest stops fixture jobs before discarding their targets and retires unused faction-test pawns before saving.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.

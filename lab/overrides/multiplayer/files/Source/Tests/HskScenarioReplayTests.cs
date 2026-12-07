@@ -4,6 +4,15 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [Test]
+    public void GivesAnActiveReloadBoundedTimeToFinishItsCurrentToil()
+    {
+        Assert.That(HskLiveCheckBudget.Expired(1800, 5000, full: true, reloadInProgress: true), Is.False);
+        Assert.That(HskLiveCheckBudget.Expired(1800, 5000, full: true), Is.True);
+        Assert.That(HskLiveCheckBudget.Expired(2400, 5000, full: true, reloadInProgress: true), Is.True);
+        Assert.That(HskLiveCheckBudget.Expired(1900, 7200, full: true, reloadInProgress: true), Is.True);
+    }
+
     [TestCase(1594, 3000, true, false)]
     [TestCase(1800, 3001, true, true)]
     [TestCase(2, 7200, true, true)]

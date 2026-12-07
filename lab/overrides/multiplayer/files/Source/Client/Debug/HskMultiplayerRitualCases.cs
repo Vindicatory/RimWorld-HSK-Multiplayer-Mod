@@ -164,11 +164,16 @@ internal static partial class HskCommandScenarios
             if (Session() != null || invoker.GetLord() != null || chanter.GetLord() != null ||
                 !Find.PsychicRitualManager.CanInvoke(def, map).Accepted)
                 return Prepared.Skip("existing-psychic-ritual-or-cooldown");
+            var target = new TargetInfo(spot);
+            if (!def.ChanterRole.PawnCanDo(PsychicRitualRoleDef.Context.Dialog_BeginPsychicRitual, chanter, target,
+                out PsychicRitualRoleDef.Reason unavailable))
+                return Prepared.Skip($"chanter-unavailable:{unavailable.ToPlayerReadable()}");
             PsychicRitual Active() => (invoker.GetLord()?.CurLordToil as LordToil_PsychicRitual)?.RitualData.psychicRitual;
             var leave = Command(typeof(PsychicRitual), nameof(Verse.AI.Group.PsychicRitual.LeavePsychicRitual));
             var cancel = Command(typeof(PsychicRitual), nameof(Verse.AI.Group.PsychicRitual.CancelPsychicRitual));
             var observe = Command(typeof(PsychicRitualRoleAssignments), nameof(PsychicRitualRoleAssignments.TryAssignSpectate));
             var reason = (TaggedString)"Quicktest ended the ritual";
+            PsychicRitualSession opened = null;
             PsychicRitual running = null;
             colonyCleanup.Add((() => Active()?.def == def, () => Active().CancelPsychicRitual(reason)));
             Step ReplayRitual(int peer, System.Reflection.MethodInfo entry, Func<object[]> args, Func<bool> changed) =>
@@ -177,13 +182,13 @@ internal static partial class HskCommandScenarios
             return new Prepared(new Queue<Step>(new[]
             {
                 InvokeStep(0, null, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.CreateSession)),
-                    () => new object[] { def, spot }, () => (Session()?.ritual == def).ToString(), "True"),
+                    () => new object[] { def, spot }, () => ((opened = Session())?.ritual == def).ToString(), "True"),
                 SessionFixtureStep(SessionFixtureAction.AssignPsychicInvoker,
                     () => (Session().assignments.RoleForPawn(invoker)?.defName == "Invoker").ToString(), "True"),
-                new Step(players[1], null, observe, () => () => Session().assignments.TryAssignSpectate(chanter),
-                    () => Session().assignments.IsChanter(chanter).ToString(), "True",
-                    TargetMatches: target => ReferenceEquals(target, Session().assignments)),
-                SessionEdit(0, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), Session,
+                new Step(players[1], null, observe, () => () => opened.assignments.TryAssignSpectate(chanter),
+                    () => opened.assignments.IsChanter(chanter).ToString(), "True",
+                    TargetMatches: value => ReferenceEquals(value, opened.assignments)),
+                SessionEdit(0, Command(typeof(PsychicRitualSession), nameof(PsychicRitualSession.Start)), () => opened,
                     () => ((running = Active())?.def == def && chanter.GetLord() == running.lord).ToString(), "True"),
                 ReplayRitual(1, leave, () => new object[] { chanter, reason },
                     () => chanter.GetLord() == null && !running.lord.ownedPawns.Contains(chanter) && invoker.GetLord() == running.lord && !running.canceled),

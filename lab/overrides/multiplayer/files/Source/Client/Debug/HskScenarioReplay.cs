@@ -2,8 +2,8 @@ namespace Multiplayer.Client;
 
 internal static class HskLiveCheckBudget
 {
-    internal static bool Expired(int mapTicks, int sessionTicks, bool full) => full
-        ? mapTicks >= 1800 || sessionTicks >= 7200
+    internal static bool Expired(int mapTicks, int sessionTicks, bool full, bool reloadInProgress = false) => full
+        ? mapTicks >= (reloadInProgress ? 2400 : 1800) || sessionTicks >= 7200
         : sessionTicks >= 900;
 }
 

@@ -146,7 +146,8 @@ internal static class HskDesyncSmoke
             }
 
             int elapsed = mapTime.mapTicks - run.MapTick;
-            bool timedOut = HskLiveCheckBudget.Expired(elapsed, TickPatch.Timer - run.LiveStart, full: run.Completed != null);
+            bool timedOut = HskLiveCheckBudget.Expired(elapsed, TickPatch.Timer - run.LiveStart, full: run.Completed != null,
+                reloadInProgress: HskCommandScenarios.ActiveFixtures?.ReloadInProgress == true);
             if (run.TickSample == null && (elapsed >= 60 || timedOut))
                 run.TickSample = elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
                     FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}"));
@@ -335,6 +336,6 @@ internal static class HskDesyncSmoke
     {
         if (HskFullQuicktest.Active && Log.ReachedMaxMessagesLimit)
             Log.ResetMessageCount();
-        Log.Message(FormattableString.Invariant($"HSK_SMOKE {run.Start}/{run.Map.uniqueID} {name} {status} {evidence}"));
+        HskFullQuicktest.PublishResult(FormattableString.Invariant($"HSK_SMOKE {run.Start}/{run.Map.uniqueID} {name} {status} {evidence}"));
     }
 }

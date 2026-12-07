@@ -16,6 +16,7 @@ internal static partial class HskCommandFixtures
             var hub = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(CellRect.CenteredOn(cell, 2).Cells), IntVec3.Invalid);
             if (!hub.IsValid) return;
             var worker = SpawnPawn(map, hub, pawn => pawn.DevelopmentalStage.Adult() &&
+                (!ModsConfig.RoyaltyActive || pawn.GetStatValue(StatDefOf.PsychicSensitivity) > 0f) &&
                 !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Research) && pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation), created);
             Track("worker", worker);
 
@@ -59,7 +60,8 @@ internal static partial class HskCommandFixtures
             if (ModsConfig.IdeologyActive && DefDatabase<AbilityDef>.GetNamedSilentFail("WorkDrive") is { } workDrive)
             {
                 worker.abilities.GainAbility(workDrive);
-                var recipient = SpawnPawn(map, hub + IntVec3.North, pawn => pawn.DevelopmentalStage.Adult(), created);
+                var recipient = SpawnPawn(map, hub + IntVec3.North, pawn => pawn.DevelopmentalStage.Adult() &&
+                    (!ModsConfig.RoyaltyActive || pawn.GetStatValue(StatDefOf.PsychicSensitivity) > 0f), created);
                 if (worker.Ideo != null) recipient.ideo?.SetIdeo(worker.Ideo);
                 Track("recipient", recipient);
             }

@@ -54,15 +54,28 @@ internal static partial class HskCommandScenarios
                 !embryo.CanImplantReport(patient).Accepted || PregnancyUtility.PregnancyChanceImplantEmbryo(patient) >= 1f)
                 return Prepared.Skip("no-embryo-confirmation-path");
 
-            bool HasBill() => patient.BillStack.Bills.OfType<Bill_Medical>().Any(bill =>
-                bill.recipe == RecipeDefOf.ImplantEmbryo && bill.uniqueRequiredIngredients?.Contains(embryo) == true);
+            IEnumerable<Bill_Medical> MatchingBills() => patient.BillStack.Bills.OfType<Bill_Medical>().Where(bill =>
+                bill.uniqueRequiredIngredients?.Contains(embryo) == true);
+            string BillIds() => string.Join(",", MatchingBills().Select(bill => $"{bill.loadID}:{bill.recipe.defName}:{bill.deleted}"));
+            string confirmedBills = null;
+            colonyCleanup.Add((() => embryo.implantTarget == patient || MatchingBills().Any(), () =>
+            {
+                foreach (var bill in MatchingBills().ToArray()) patient.BillStack.Delete(bill);
+                embryo.implantTarget = null;
+            }));
             var method = RegisteredLambda(typeof(HumanEmbryo), "CanImplantFloatOption", 1);
             return new Prepared(new Queue<Step>(new[]
             {
                 ConfirmOrder(1, embryo, method, () => embryo.CanImplantFloatOption(patient, pawnAsLabel: true).action(),
-                    () => HasBill() && embryo.implantTarget == patient),
+                    () =>
+                    {
+                        confirmedBills = BillIds();
+                        return MatchingBills().Count() == 1 && MatchingBills().Single().recipe == RecipeDefOf.ImplantEmbryo &&
+                            embryo.implantTarget == patient;
+                    }) with { Details = () => $"confirmed-bills={confirmedBills}" },
                 DeviceGizmo(0, embryo, embryo, "<GetGizmos>b__11_2", embryo.GetGizmos,
-                    () => $"{HasBill()}/{embryo.implantTarget?.thingIDNumber ?? -1}/{embryo.Spawned}", "False/-1/True"),
+                    () => $"{MatchingBills().Any()}/{embryo.implantTarget?.thingIDNumber ?? -1}/{embryo.Spawned}", "False/-1/True")
+                    with { Details = () => $"confirmed-bills={confirmedBills}|remaining-bills={BillIds()}" },
             }), embryo.thingIDNumber);
         }
 

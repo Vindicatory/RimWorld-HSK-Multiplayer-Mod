@@ -18,11 +18,13 @@ internal static partial class HskCommandFixtures
             footprint.TryReserve(new CellRect(cell.x, cell.z, 2, 2).Cells), IntVec3.Invalid);
         if (origin.IsValid) game.LetterCells = new CellRect(origin.x, origin.z, 2, 2).Cells.ToArray();
 
-        if (!ModsConfig.AnomalyActive || DefDatabase<ThingDef>.GetNamedSilentFail("Bed") is not { } bedDef) return;
-        var prison = CandidateCells(map).FirstOrFallback(cell =>
+        if (!origin.IsValid || !ModsConfig.AnomalyActive || DefDatabase<ThingDef>.GetNamedSilentFail("Bed") is not { } bedDef) return;
+        var prison = CandidateCells(map).OrderBy(cell => cell.DistanceToSquared(origin)).FirstOrFallback(cell =>
             footprint.TryReserve(CellRect.CenteredOn(cell, 2).Cells), IntVec3.Invalid);
         if (!prison.IsValid) return;
-        var doorway = prison + new IntVec3(0, 0, -2);
+        var doorway = CellRect.CenteredOn(prison, 2).EdgeCells.OrderBy(cell => cell.DistanceToSquared(origin)).First();
+        if (doorway.x != prison.x && doorway.z != prison.z)
+            doorway = new IntVec3(doorway.x, 0, prison.z);
         foreach (var cell in CellRect.CenteredOn(prison, 2).EdgeCells)
         {
             var wall = SpawnBuilding(map, cell == doorway ? ThingDefOf.Door : ThingDefOf.Wall, cell, Faction.OfPlayer, created);
@@ -87,7 +89,7 @@ internal static partial class HskCommandScenarios
             ClearChoiceLetterFixture(fixtures, map);
             return;
         }
-        if (fixtures.ChoiceLetterTest != null) return;
+        ClearChoiceLetterFixture(fixtures, map);
         var state = fixtures.ChoiceLetterTest = new ChoiceLetterFixture();
         Pawn Spawn(Faction faction, bool child = false)
         {
@@ -206,7 +208,11 @@ internal static partial class HskCommandScenarios
             Find.QuestManager.Remove(quest);
         foreach (var pawn in map.mapPawns.AllPawnsSpawned.Concat(Find.WorldPawns.AllPawnsAliveOrDead)
             .Where(pawn => state.PawnIds.Contains(pawn.thingIDNumber)).Distinct().ToArray())
-            if (!pawn.Destroyed) pawn.Destroy(DestroyMode.Vanish);
+            if (!pawn.Destroyed)
+            {
+                HskFullGameplay.StopFixtureJob(pawn);
+                pawn.Destroy(DestroyMode.Vanish);
+            }
         fixtures.ChoiceLetterTest = null;
     }
 
@@ -332,13 +338,13 @@ internal static partial class HskCommandScenarios
         }
 
         private Step LetterChoice(MethodInfo entry, Func<string> read, string optionLabel = null) => new(players[1], null, entry,
-            () => () => ((ChoiceLetter)LetterState.Letter).Choices.Single(option => !option.disabled &&
-                (optionLabel == null ? option.action?.Method == entry : option.text == optionLabel)).action(),
+            () => ((ChoiceLetter)LetterState.Letter).Choices.SingleOrDefault(option => !option.disabled &&
+                (optionLabel == null ? option.action?.Method == entry : option.text == optionLabel))?.action,
             read, "True", TargetMatches: target => ReferenceEquals(target, LetterState.Letter));
 
         private Prepared WithLetter(LetterFixtureKind kind, Step choice, Func<bool> ready = null)
         {
-            if (fixtures.LetterCells.Length < 2 || LetterState != null) return Prepared.Skip("no-choice-letter-space");
+            if (fixtures.LetterCells.Length < 2) return Prepared.Skip("no-choice-letter-space");
             var fixture = Command(typeof(HskCommandScenarios), nameof(SetChoiceLetterFixture));
             colonyCleanup.Add((() => LetterState != null, () => ClearChoiceLetterFixture(fixtures, map)));
             return new Prepared(new Queue<Step>(new[]
