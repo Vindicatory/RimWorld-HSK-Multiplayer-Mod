@@ -40,6 +40,8 @@ public class HskScenarioReplayTests
         Assert.That(probe.ObserveCalming(-99999, false, false, false, true), Is.EqualTo(("SKIP", "subject-no-longer-in-mental-state")));
         Assert.That(probe.ObserveCalming(-99999, false, false, true, true), Is.EqualTo(("FAIL", "attempt-timeout")));
         Assert.That(probe.ObserveCalming(34, true, false, false, true), Is.EqualTo(("PASS", "attempt-observed")));
+        Assert.That(probe.ObserveCalming(null, false, false, false, false),
+            Is.EqualTo(("SKIP", "subject-mind-state-unavailable")));
     }
 
     [Test]

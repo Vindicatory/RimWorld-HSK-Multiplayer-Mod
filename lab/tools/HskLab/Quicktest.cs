@@ -100,7 +100,11 @@ internal static class Quicktest
             throw new InvalidOperationException("--skip-passed needs a Quicktest build that supports previous passes. Deploy the current Multiplayer build first.");
         string token = string.Join("-", Enumerable.Range(0, 3).Select(_ => RandomNumberGenerator.GetInt32(32768)));
         var games = Roles.Select(role => CreateLaunch(run, role, token: token, full: full, skipPassed: skipPassed)).ToArray();
-        if (full) RequirePreviousSessionClosed(run);
+        if (full)
+        {
+            RequirePreviousSessionClosed(run);
+            RecoverCompletedFull(run, output);
+        }
         foreach (var game in games)
             HskProfileCompatibility.Apply(game.Game, Path.Combine(game.Data, "Config"), game.Role);
         if (full && (prepareFull ?? PrepareFull)(root, run, token) != 0)
@@ -166,10 +170,10 @@ internal static class Quicktest
         var clock = Stopwatch.StartNew();
         var keys = new StringBuilder();
         var readyPath = Path.Combine(run, "Quicktest-Ready.txt");
+        var rejoinPath = Path.Combine(run, $"Quicktest-Rejoin-{token}.txt");
+        var progress = new FullTestProgress();
         var layoutUntil = TimeSpan.FromMinutes(4);
         var nextCheck = TimeSpan.Zero;
-        var lastTestProgress = TimeSpan.Zero;
-        int progressRows = 0;
         bool ready = false;
         bool timeoutPrinted = false;
         bool clientLoaded = false;
@@ -229,24 +233,14 @@ internal static class Quicktest
             {
                 var hostEvidence = FullTestEvidence(run, "Host", token, host);
                 var clientEvidence = FullTestEvidence(run, "Client", token, client);
-                int rows = Lines(hostEvidence).Concat(Lines(clientEvidence)).Count(line =>
-                    line.StartsWith("HSK_SMOKE ", StringComparison.Ordinal) ||
-                    line.StartsWith($"HSK_FULL {token} ", StringComparison.Ordinal));
-                if (rows > progressRows)
-                {
-                    progressRows = rows;
-                    lastTestProgress = clock.Elapsed;
-                }
-                int? status = SmokeReport.CompleteFull(run, token, hostEvidence, clientEvidence, output);
+                progress.Observe(clock.Elapsed, CountRows(hostEvidence), CountRows(clientEvidence),
+                    ready, clientLoaded, File.GetLastWriteTimeUtc(rejoinPath));
+                int? status = CompleteFull(run, token, hostEvidence, clientEvidence, output);
                 if (status != null)
-                {
-                    File.WriteAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt"),
-                        status == 0 ? "PASS" : status == 1 ? "FAIL" : "INCOMPLETE");
                     return status.Value;
-                }
-                if (clock.Elapsed - lastTestProgress >= TimeSpan.FromMinutes(12))
+                if (progress.TimedOut(clock.Elapsed))
                 {
-                    var message = "BLOCKED Full Quicktest reported no progress for 12 minutes. See both Player.log files.";
+                    var message = $"BLOCKED Full Quicktest reported no progress for 12 minutes. {progress} See both Player.log files.";
                     File.AppendAllText(ReportPath(run, token), message + Environment.NewLine);
                     output.WriteLine(message);
                     return 2;
@@ -257,6 +251,59 @@ internal static class Quicktest
 
             Thread.Sleep(250);
         }
+
+        int CountRows(string evidence) => Lines(evidence).Count(line =>
+            line.StartsWith("HSK_SMOKE ", StringComparison.Ordinal) ||
+            line.StartsWith($"HSK_FULL {token} ", StringComparison.Ordinal));
+    }
+
+    internal sealed class FullTestProgress
+    {
+        private int hostRows, clientRows;
+        private bool ready, clientLoaded;
+        private DateTime rejoinWritten = DateTime.FromFileTimeUtc(0);
+        private TimeSpan lastProgress;
+
+        internal void Observe(TimeSpan elapsed, int hostRows, int clientRows, bool ready, bool clientLoaded, DateTime rejoinWritten)
+        {
+            if (hostRows > this.hostRows || clientRows > this.clientRows || ready && !this.ready ||
+                clientLoaded && !this.clientLoaded || rejoinWritten > this.rejoinWritten)
+                lastProgress = elapsed;
+
+            this.hostRows = Math.Max(this.hostRows, hostRows);
+            this.clientRows = Math.Max(this.clientRows, clientRows);
+            this.ready |= ready;
+            this.clientLoaded |= clientLoaded;
+            if (rejoinWritten > this.rejoinWritten) this.rejoinWritten = rejoinWritten;
+        }
+
+        internal bool TimedOut(TimeSpan elapsed) => elapsed - lastProgress >= TimeSpan.FromMinutes(12);
+
+        public override string ToString() => $"Host rows: {hostRows}; client rows: {clientRows}; host ready: {ready}; client loaded: {clientLoaded}.";
+    }
+
+    internal static int? RecoverCompletedFull(string run, TextWriter output)
+    {
+        string? token = ReadShared(Path.Combine(run, "Quicktest-Ready.txt"))?.Trim();
+        if (token == null || !Regex.IsMatch(token, @"^\d+-\d+-\d+$"))
+            return null;
+        var report = ReadShared(ReportPath(run, token));
+        if (report == null || Lines(report).Any(line => line.StartsWith("Overall result: ", StringComparison.Ordinal)))
+            return null;
+
+        return CompleteFull(run, token, ReadEvidence("Host"), ReadEvidence("Client"), output);
+
+        string ReadEvidence(string role) => FullTestEvidence(run, role, token,
+            ReadShared(Path.Combine(run, role, "Player.log")) ?? "");
+    }
+
+    private static int? CompleteFull(string run, string token, string hostEvidence, string clientEvidence, TextWriter output)
+    {
+        int? status = SmokeReport.CompleteFull(run, token, hostEvidence, clientEvidence, output);
+        if (status is { } result)
+            File.WriteAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt"),
+                result == 0 ? "PASS" : result == 1 ? "FAIL" : "INCOMPLETE");
+        return status;
     }
 
     private static bool HasToken(string log, string option, string token) =>
@@ -419,6 +466,9 @@ internal static class Quicktest
 
     internal static string FullTestEvidence(string run, string role, string token, string playerLog)
     {
+        if (!HasToken(playerLog, role == "Host" ? "autohost" : "autojoin", token) &&
+            !Lines(playerLog).Any(line => line.StartsWith($"HSK_FULL {token} ", StringComparison.Ordinal)))
+            playerLog = "";
         string? results = ReadShared(Path.Combine(run, role, "Quicktest-Results.txt"));
         if (results == null || !results.StartsWith($"HSK_RESULTS {token}", StringComparison.Ordinal))
             return playerLog;

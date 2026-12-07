@@ -17,6 +17,7 @@ namespace Multiplayer.Tests
         {
             harmony.CreateClassProcessor(typeof(HskForbiddenCachePatch)).Patch();
             harmony.CreateClassProcessor(typeof(HskPickUpAndHaulJobAllocationPatch)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPooledInteractionJob)).Patch();
         }
 
         [OneTimeTearDown]
@@ -59,6 +60,15 @@ namespace Multiplayer.Tests
             Client.Multiplayer.Client = null;
 
             Assert.That(Optimization_ForbidUtility_IsForbidden.CheckToil(false, true), Is.True);
+        }
+
+        [Test]
+        public void RecycledJobDoesNotCarryTheObeliskInteractionIndexIntoACorpseOrder()
+        {
+            var job = new Job(1, default) { interactableIndex = 1 };
+            job.Clear();
+
+            Assert.That(job.interactableIndex, Is.EqualTo(-1));
         }
 
         [Test]
@@ -155,12 +165,16 @@ namespace Verse.AI
 {
     internal sealed record Job(int Id, LocalTargetInfo Target)
     {
+        public int interactableIndex = -1;
         public LocalTargetInfo targetB;
         public LocalTargetInfo targetC;
         public ThingDef? plantDefToSow;
         public RecipeDef? RecipeDef { get; init; }
         public List<ThingCountClass>? placedThings;
         public LocalTargetInfo GetTarget(TargetIndex target) => target == TargetIndex.B ? targetB : Target;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Clear() => targetB = default;
     }
 }
 

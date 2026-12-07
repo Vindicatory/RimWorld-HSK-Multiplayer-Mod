@@ -20,8 +20,10 @@ internal static class QuicktestPassedCases
 
             var candidates = PreviouslyPassed(run, token, profile);
             File.WriteAllLines(Path.Combine(run, HskQuicktestPassPlan.FileName), HskQuicktestPassPlan.Encode(token, candidates));
-            output.WriteLine(candidates.Length == 0 ? "No matching paired passes to reuse. Running the full in-game suite."
-                : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse passes only for independent scenarios.");
+            string status = candidates.Length == 0 ? "No matching paired passes to reuse. Running the full in-game suite."
+                : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse passes only for independent scenarios.";
+            File.AppendAllText(Quicktest.ReportPath(run, token), status + Environment.NewLine);
+            output.WriteLine(status);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

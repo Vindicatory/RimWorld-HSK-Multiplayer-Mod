@@ -81,6 +81,72 @@ public class QuicktestTests
     }
 
     [Test]
+    public void RecoversPairedResultsAfterTheWatcherTimedOut()
+    {
+        const string token = "31914-24696-17960";
+        Directory.CreateDirectory(run);
+        File.WriteAllText(Path.Combine(run, "Quicktest-Ready.txt"), token);
+        string report = Quicktest.ReportPath(run, token);
+        File.WriteAllText(report, "Offline result: PASS\nQuicktest profile fingerprint: build\nBLOCKED Full Quicktest reported no progress.\n");
+        string Phase(string phase, int attempt, int tick) =>
+            $"HSK_FULL {token} attempt {phase} {attempt} {tick}/0\n" +
+            $"HSK_SMOKE {tick}/0 begin RUNNING haul\nHSK_SMOKE {tick}/0 haul PASS delivered\n" +
+            $"HSK_SMOKE {tick}/0 summary PASS passed=1,failed=0,skipped=0\n";
+        foreach (string role in new[] { "Host", "Client" })
+            Directory.CreateDirectory(Path.Combine(run, role));
+        string host = Path.Combine(run, "Host", "Quicktest-Results.txt");
+        string client = Path.Combine(run, "Client", "Quicktest-Results.txt");
+        string initial = $"HSK_RESULTS {token}\n" + Phase("initial", 0, 720);
+        string rejoin = Phase("rejoin", 1, 22844);
+        File.WriteAllText(host, initial + rejoin);
+        File.WriteAllText(client, initial);
+        using var output = new StringWriter();
+
+        Assert.That(Quicktest.RecoverCompletedFull(run, output), Is.Null);
+        File.AppendAllText(client, rejoin);
+        Assert.That(Quicktest.RecoverCompletedFull(run, output), Is.Zero);
+        Assert.That(File.ReadAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt")), Is.EqualTo("PASS"));
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "next", "build"), Is.EqualTo(new[] { "haul" }));
+        Assert.That(Quicktest.RecoverCompletedFull(run, output), Is.Null);
+    }
+
+    [Test]
+    public void ReadinessAndRejoinExtendTheDeadlineAndPeerProgressIsIndependent()
+    {
+        var progress = new Quicktest.FullTestProgress();
+        var none = DateTime.FromFileTimeUtc(0);
+        var rejoin = new DateTime(2026, 12, 8, 0, 0, 41, DateTimeKind.Utc);
+        TimeSpan Minute(int value) => TimeSpan.FromMinutes(value);
+
+        progress.Observe(Minute(3), 0, 0, true, false, none);
+        Assert.That(progress.TimedOut(Minute(14)), Is.False);
+        progress.Observe(Minute(11), 0, 0, true, true, rejoin);
+        Assert.That(progress.TimedOut(Minute(22)), Is.False);
+        progress.Observe(Minute(20), 100, 50, true, true, rejoin);
+        progress.Observe(Minute(29), 0, 55, true, true, none);
+        Assert.That(progress.TimedOut(Minute(39)), Is.False);
+        progress.Observe(Minute(40), 100, 55, true, true, rejoin);
+        Assert.That(progress.TimedOut(Minute(41)), Is.True);
+    }
+
+    [Test]
+    public void PreviousLogsCannotSeedProgressOrAddDesyncsToTheCurrentRun()
+    {
+        const string token = "3-4-5";
+        string stale = "Command line arguments: -hsk-lab-autohost=1-2-3\n" +
+            string.Concat(Enumerable.Repeat("HSK_SMOKE 720/0 haul PASS delivered\n", 1145)) +
+            Desynced + "\n";
+        var directory = Directory.CreateDirectory(Path.Combine(run, "Host"));
+
+        Assert.That(Quicktest.FullTestEvidence(run, "Host", token, stale), Is.Empty);
+
+        string current = $"HSK_FULL {token} attempt initial 0 720/0\nHSK_SMOKE 720/0 haul PASS delivered\n";
+        File.WriteAllText(Path.Combine(directory.FullName, "Quicktest-Results.txt"), $"HSK_RESULTS {token}\n" + current);
+        Assert.That(Quicktest.FullTestEvidence(run, "Host", token, stale), Is.EqualTo(current));
+        Assert.That(Quicktest.FullTestEvidence(run, "Host", token, current + Desynced + "\n"), Does.Contain(Desynced));
+    }
+
+    [Test]
     public void RejoinRequestCanResumeOnlyTheCurrentUnstartedLanding()
     {
         const string landing = Multiplayer.Client.HskQuicktestRejoinRequest.LandingDesync;

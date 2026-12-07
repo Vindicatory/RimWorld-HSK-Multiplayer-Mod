@@ -341,17 +341,20 @@ internal sealed class HskFullGameplay
 
         if (SnapOutAttemptProbe is not { } probe || ExtraFixtures.GetValueOrDefault("snap-out-pawn") is not Pawn subject)
             Report(SnapOutAttempt, "SKIP", "no-confirmed-calm-order", report);
-        else if (!reported.Contains(SnapOutAttempt) && ExtraFixtures.GetValueOrDefault("snap-out-counselor") is Pawn counselor)
+        else if (ExtraFixtures.GetValueOrDefault("snap-out-counselor") is not Pawn counselor)
+            Report(SnapOutAttempt, "SKIP", "counselor-unavailable", report);
+        else if (!reported.Contains(SnapOutAttempt))
         {
-            int timestamp = subject.mindState.lastAssignedInteractTime;
-            var (result, reason) = probe.ObserveCalming(timestamp, counselor.Downed || counselor.Dead,
-                subject.Downed || subject.Dead, subject.InMentalState, timedOut);
+            int? timestamp = subject.mindState?.lastAssignedInteractTime;
+            var (result, reason) = probe.ObserveCalming(timestamp, counselor.Destroyed || counselor.Downed || counselor.Dead,
+                timestamp.HasValue && (subject.Downed || subject.Dead), timestamp.HasValue && subject.InMentalState, timedOut);
             if (result != null)
             {
+                string mental = timestamp.HasValue ? subject.MentalState?.def.defName : null;
                 string observed = string.Join(",", SnapOutCalmObservations.OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
                     .Select(pair => $"{pair.Key.Name}:{pair.Value}"));
                 Report(SnapOutAttempt, result,
-                    $"{reason}|pawn={subject.thingIDNumber}|order-map-tick={probe.StartedAt}|attempt={timestamp}|mental={subject.MentalState?.def.defName ?? "none"}|counselor={counselor.thingIDNumber}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|rng={map.AsyncTime().randState:X16}|observed={observed}", report);
+                    $"{reason}|pawn={subject.thingIDNumber}|order-map-tick={probe.StartedAt}|attempt={timestamp}|mental={mental ?? "none"}|counselor={counselor.thingIDNumber}|counselor-job={counselor.CurJobDef?.defName ?? "none"}|rng={map.AsyncTime().randState:X16}|observed={observed}", report);
                 if (result == "PASS" && HskFullQuicktest.Active)
                     HskFullQuicktest.RecordCoverage(SnapOutCalmObservations.Keys.ToDictionary(HskCommandScenarios.WireCommandId, _ => SnapOutAttempt));
             }

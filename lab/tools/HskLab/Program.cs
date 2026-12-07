@@ -10,7 +10,7 @@ internal static class Program
         {
             if (args.Length < 2)
             {
-                Console.Error.WriteLine("Usage: Lab.cmd Fetch | Review | Edit | ExportPatch | Build | Release | PublishRelease | Test | Prepare | Deploy | Start | Collect");
+                Console.Error.WriteLine("Usage: Lab.cmd Fetch | Review | Edit | ExportPatch | Build | Release | PublishRelease | Test | Prepare | Deploy | Start | Collect | CollectQuicktest");
                 return 2;
             }
             var root = Path.GetFullPath(args[0]);
@@ -21,6 +21,7 @@ internal static class Program
                 "quicktest" => Quicktest.Run(root, options),
                 "launch" => Quicktest.StartPrepared(root, options),
                 "smoke" => SmokeReport.Compare(Quicktest.RunPath(root), Console.Out),
+                "collectquicktest" => Quicktest.RecoverCompletedFull(Quicktest.RunPath(root), Console.Out) ?? 2,
                 _ => new LabCommands(root).Execute(args[command], options),
             };
         }

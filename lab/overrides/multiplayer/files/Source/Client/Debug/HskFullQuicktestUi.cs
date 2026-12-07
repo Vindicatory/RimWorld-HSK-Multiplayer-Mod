@@ -65,8 +65,9 @@ internal static partial class HskFullQuicktest
             string current = recovering ? status : !TwoPlayersReady && phase >= 0
                 ? "Waiting for reconnect" : HskCommandScenarios.ActiveCaseName ?? status;
             string phaseLabel = phase < 0 ? "Starting" : phase == 0 ? "Initial" : "After reconnect";
+            string reused = reusedPasses.Count == 0 ? "" : $" ({reusedPasses.Count} reused)";
             Widgets.Label(new Rect(panel.x + 8, panel.y + 4, width - 16, 22),
-                $"HSK Quicktest · {phaseLabel} · {reported.Count + reusedPasses.Count}/{total}");
+                $"HSK Quicktest · {phaseLabel} · {reported.Count}/{total - reusedPasses.Count}{reused}");
             Text.Font = GameFont.Tiny;
             Widgets.Label(new Rect(panel.x + 8, panel.y + 24, width - 16, 20), current);
             Widgets.FillableBar(new Rect(panel.x + 8, panel.y + 45, width - 16, 6),

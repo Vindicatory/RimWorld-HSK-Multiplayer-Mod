@@ -11,10 +11,11 @@ internal sealed record HskMapEventProbe(int StartedAt, int PreviousTimestamp)
 {
     internal bool Observed(int timestamp) => timestamp != PreviousTimestamp && timestamp >= StartedAt;
 
-    internal (string Status, string Reason) ObserveCalming(int timestamp, bool counselorIncapacitated,
+    internal (string Status, string Reason) ObserveCalming(int? timestamp, bool counselorIncapacitated,
         bool subjectIncapacitated, bool subjectInMentalState, bool timedOut)
     {
-        if (Observed(timestamp)) return ("PASS", "attempt-observed");
+        if (timestamp is { } observed && Observed(observed)) return ("PASS", "attempt-observed");
+        if (timestamp == null) return ("SKIP", "subject-mind-state-unavailable");
         if (counselorIncapacitated) return ("SKIP", "counselor-incapacitated");
         if (subjectIncapacitated) return ("SKIP", "subject-incapacitated");
         if (!subjectInMentalState) return ("SKIP", "subject-no-longer-in-mental-state");
