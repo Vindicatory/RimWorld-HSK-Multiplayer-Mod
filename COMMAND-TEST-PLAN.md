@@ -163,6 +163,19 @@ Three independent scenarios exercise three additional registrations. Each uses a
 
 All three await paired verification. Attacking a faction settlement remains in the backlog.
 
+### Royalty, monuments and targeted orders
+
+Twelve scenarios exercise 15 additional registrations. Work orders are asserted while the map is paused and cleared before the live phase.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Royal titles and permits | 4 | Grant a permit, reject duplicates, refund it at the expected favor cost, reset its allocation and renounce a title. |
+| Monument markers | 3 | Place matching and complete blueprint sets, then cancel a separate monument. Check the exact blueprint cells and the returned marker. |
+| Anomaly interactions | 4 | Order a pawn to investigate the starting monolith, decipher a floor etching, analyze a sample and unjam a labyrinth door. |
+| Item and ability targeting | 4 | Queue a psylink neuroformer use, Work Drive, Invisibility and an apparel jump. Check the acting pawn, verb and target. |
+
+All 15 await paired verification.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

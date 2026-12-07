@@ -63,6 +63,7 @@ internal static partial class HskCommandScenarios
         ClearPawnOrderJobs,
         BeginCaravanRoster, CreateSupplyCaravan, CreateTradingCaravan, CreateRequestCaravan,
         CreateSettlementCaravan, CreateSettlementEncounter, CreateSettlementToAbandon, RemoveSettlementFixture,
+        ClearAdvancedActionJobs,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -140,6 +141,10 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.ClearPawnOrderJobs:
                 foreach (var worker in current.PawnOrderWorkers())
                     HskFullGameplay.StopFixtureJob(worker);
+                break;
+            case SessionFixtureAction.ClearAdvancedActionJobs:
+                HskFullGameplay.StopFixtureJob(fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-worker") as Pawn);
+                HskFullGameplay.StopFixtureJob(fixtures.ExtraFixtures.GetValueOrDefault("mp-device-advanced-noble") as Pawn);
                 break;
             default:
                 SetWorldFixture(fixtures, map, action);

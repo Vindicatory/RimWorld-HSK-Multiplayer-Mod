@@ -10,6 +10,14 @@ internal static partial class HskCommandFixtures
     internal static void DestroyFullFixture(Thing thing)
     {
         if (thing.Destroyed) return;
+        if (!thing.def.destroyable)
+        {
+            bool allowDestroy = Thing.allowDestroyNonDestroyable;
+            Thing.allowDestroyNonDestroyable = true;
+            try { thing.Destroy(DestroyMode.Vanish); }
+            finally { Thing.allowDestroyNonDestroyable = allowDestroy; }
+            return;
+        }
         if (thing is Building_FirefoamPopper popper)
             popper.autoRebuild = false;
         if (thing is not HarbingerTree || Find.Anomaly is not { } anomaly)

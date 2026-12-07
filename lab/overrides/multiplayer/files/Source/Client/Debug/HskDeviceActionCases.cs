@@ -28,6 +28,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-health-surgery-bill", run => run.SurgeryBill());
             yield return ("mp-neural-supercharger-allow-guests", run => run.SuperchargerGuestGizmo());
             yield return ("mp-bioferrite-harvester-unload-eject", run => run.BioferriteHarvester());
+            foreach (var scenario in AdvancedActionCases()) yield return scenario;
         }
 
         private Thing DeviceFixture(string key) => OrderFixture("mp-device-" + key);
