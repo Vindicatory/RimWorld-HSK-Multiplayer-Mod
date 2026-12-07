@@ -278,6 +278,15 @@ An enclosed prison cell and a synchronized carry setup repair seven previously s
 
 Targeted items now send the pawn selected by the UI with the item and target. The new handler replaces the previous `CompTargetable.OrderForceTarget` registration. Offline tests cover replay with a pending local targeting selection and restoration after a replay exception. The last recorded registry had 549 of 652 registrations paired-verified, with 103 pending. These additions await the first paired run with the revised registry.
 
+### Quarry assignment and static cast orders
+
+| Registrations | Scenarios | Paired assertions |
+| --- | ---: | --- |
+| `CompAssignableToPawn.TryAssignPawn` and `TryUnassignPawn` | 1 | The client assigns a colonist to a mini quarry and the host clears the same assignment. Both peers check the membership of the colonist in the assignment list. |
+| `Verb_CastBase.OrderForceTarget` | 9 | Order shots from four variants of psychic shock and insanity lances, the biomutation lance, three orbital targeters, and the tornado generator. Check the caster's job, exact verb, and pawn or cell target before clearing the test order. |
+
+All three identified registrations have scenarios in `--test-all` and await their first paired pass. The two vanilla launcher registrations are candidates for a separate profile without Combat Extended. Equivalent Combat Extended commands already have scenarios in the standard profile.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

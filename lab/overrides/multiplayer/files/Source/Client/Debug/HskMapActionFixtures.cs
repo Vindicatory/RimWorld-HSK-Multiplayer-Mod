@@ -66,6 +66,9 @@ internal static partial class HskCommandFixtures
         AddBuilding("pen", "PenMarker");
         AddBuilding("trade-beacon", "OrbitalTradeBeacon", zoneRadius: 7.9f);
         AddBuilding("sun-lamp", "SunLamp", needsGrowingCells: true);
+        if (PrepareQuarryAssignmentFixture(map, footprint, created) is { } quarry)
+            Keep("quarry", quarry);
+        PrepareStaticCastFixtures(game, map, footprint, created);
 
         IntVec3 ReserveCell() => CandidateCells(map)
             .FirstOrFallback(candidate => footprint.TryReserve(new[] { candidate }), IntVec3.Invalid);

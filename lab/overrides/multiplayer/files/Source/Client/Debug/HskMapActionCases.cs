@@ -16,6 +16,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-throne-ownership", run => run.MapAssignment<CompAssignableToPawn_Throne>("throne"));
             yield return ("mp-deathrest-casket-ownership", run => run.MapAssignment<CompAssignableToPawn_DeathrestCasket>("deathrest-casket"));
             yield return ("mp-grave-ownership", run => run.MapAssignment<CompAssignableToPawn_Grave>("grave"));
+            yield return ("mp-quarry-worker-assignment", run => run.MapAssignment<CompAssignableToPawn>("quarry"));
             yield return ("mp-trade-beacon-stockpile", run => run.TradeBeaconStockpile());
             yield return ("mp-sun-lamp-growing-zone", run => run.SunLampGrowingZone());
             yield return ("mp-gear-drop", run => run.GearDrop());
@@ -23,6 +24,8 @@ internal static partial class HskCommandScenarios
             yield return ("mp-apparel-forced-reset", run => run.ForcedApparelReset());
 
             foreach (var scenario in AnimalActionCases())
+                yield return scenario;
+            foreach (var scenario in StaticCastCases())
                 yield return scenario;
         }
 

@@ -10,6 +10,11 @@ internal static partial class HskCommandFixtures
     internal static void DestroyFullFixture(Thing thing)
     {
         if (thing.Destroyed) return;
+        if (thing is Building { def.defName: QuarryFixtureDef } quarry)
+        {
+            DestroyQuarryAssignmentFixture(quarry);
+            return;
+        }
         if (thing.Spawned && thing.TryGetComp<CompPsylinkable>() != null)
             thing.DeSpawn();
         if (!thing.def.destroyable)
