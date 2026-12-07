@@ -96,6 +96,9 @@ internal static partial class HskCommandFixtures
                 donor.health.AddHediff(HediffDefOf.XenogermReplicating);
         }
 
+        if (ModsConfig.RoyaltyActive)
+            StartCarrying(AddPawn("shuttle-carrier", drafted: true), AddPawn("shuttle-passenger", downed: true));
+
         IntVec3 ReserveCell() => CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
 
         Pawn AddPawn(string key, Faction faction = null, bool downed = false, bool drafted = false)

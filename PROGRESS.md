@@ -24,13 +24,14 @@ Updated 2026-12-07. Estimated project readiness is 60%, with combat and recovery
 | Mechanitor controls, treatment and ritual interactions | 16 / 16 have scenarios, 10 paired-verified | 6 awaiting a paired pass |
 | Royal permits, transport, construction styles and bestowing | 21 / 21 have scenarios, 15 paired-verified | 6 awaiting a paired pass |
 | Targeted orders, festivals and ideology changes | 18 / 18 have scenarios, 0 / 18 paired-verified | 18 awaiting a paired pass |
+| Colony menus, shuttle loading and special abilities | 16 / 16 have scenarios, 0 / 16 paired-verified | 16 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
 - Run `24246-8243-24909` finished both phases without a new desync archive. The host inspector check passed. The report was recovered from both logs after the launcher timed out. This run verified 544/652 registrations in both phases and failed eight scenarios initially and nine after rejoin.
 - Quicktest now publishes results directly to the launcher. The latest changes fix missing ritual handlers, stale session references, assignment-free ritual cleanup, jobless path failure, trade goodwill assertions, and the deadline for a reload already in progress. The embryo cancellation check records the exact bill IDs and clears the test bill during cleanup. [Test plan](COMMAND-TEST-PLAN.md#targeted-orders-festivals-and-ideology-changes)
-- The fixes are deployed to Quicktest. All 104 lab tests and 333 Multiplayer tests passed. Preflight found zero errors across 148 active packages. In-game verification is pending.
+- Quicktest includes the fixes and the next 16 command checks. All 333 Multiplayer tests passed for the new build. Preflight found zero errors across 148 active packages. The previous launcher verification passed all 104 lab tests. The new scenarios await their first in-game run. [Test plan](COMMAND-TEST-PLAN.md#colony-menus-shuttle-loading-and-special-abilities)
 - The active Dubs Mint Menus crop setter was absent from the runtime registry. The build registers it, the audit detects its custom sync annotation, and Quicktest exercises both crop menus. Cleanup now registers ovum donors through `AddSource` and stops retired pawns' paths. Live checks use the map clock, with a session deadline if that clock stalls. The priority-work check follows native interruptibility and compares job IDs. The embryo cancellation check now reports the bill, target and spawn state separately. [Test plan](COMMAND-TEST-PLAN.md#colony-utility-and-equipment-controls)
 - The 63 settings passed in both phases of run `25807-30466-3176`. That run hit RimWorld's logging limit before the summary could be written. Quicktest now reopens logging when it reaches that limit. [Scenario groups](COMMAND-TEST-PLAN.md#synchronized-settings)
 - CE turret reload no longer resolves the interaction cell while rebuilding toils before map spawn. Quicktest stops fixture jobs before discarding their targets and retires unused faction-test pawns before saving.

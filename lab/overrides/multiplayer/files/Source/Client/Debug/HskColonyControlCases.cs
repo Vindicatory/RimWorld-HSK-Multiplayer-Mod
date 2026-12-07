@@ -32,6 +32,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-controls-fuse-start", run => run.StartFuse());
             yield return ("mp-controls-biosculpter-nutrition", run => run.BiosculpterNutrition());
             yield return ("mp-controls-biosculpter-interrupt", run => run.InterruptBiosculpter());
+            yield return ("mp-controls-biosculpter-age-reversal", run => run.BiosculpterAgeReversalPolicy());
             yield return ("mp-controls-mech-carrier-deploy", run => run.DeployCarrierMechs());
             yield return ("mp-controls-stock-turret-target", run => run.StockTurretTarget());
             yield return ("mp-controls-stock-turret-hold-fire", run => run.StockTurretHoldFire());

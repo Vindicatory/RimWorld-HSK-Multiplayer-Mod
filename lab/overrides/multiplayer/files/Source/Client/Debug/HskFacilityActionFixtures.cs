@@ -10,6 +10,8 @@ internal static partial class HskCommandFixtures
     internal static void DestroyFullFixture(Thing thing)
     {
         if (thing.Destroyed) return;
+        if (thing.Spawned && thing.TryGetComp<CompPsylinkable>() != null)
+            thing.DeSpawn();
         if (!thing.def.destroyable)
         {
             bool allowDestroy = Thing.allowDestroyNonDestroyable;

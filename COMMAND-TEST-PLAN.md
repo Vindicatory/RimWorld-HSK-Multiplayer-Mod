@@ -227,6 +227,19 @@ Thirteen scenarios exercise 18 additional Multiplayer registrations.
 
 All 18 await a pass on both peers before and after rejoin.
 
+### Colony menus, shuttle loading and special abilities
+
+Fourteen new scenarios and two expanded ritual role scenarios exercise 16 additional Multiplayer registrations.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Colony and animal menus | 6 | Change a bed's owner type, add the selected worktable recipe, release a trained animal, unforbid all eligible things, clear hunt designations, and confirm a planting spot beside a building. Restore the original settings or orders while the map is paused. |
+| Shuttle loading | 2 | Order an undrafted colonist to collect a downed passenger and a drafted carrier to place a held passenger in the shuttle. Verify both job targets and the loading state, then cancel loading. |
+| Special abilities and treatment | 6 | Toggle dryad healing and a mech turret, queue Longjump and the destination stage of Skip, open the anima linking session, and toggle automatic age reversal for the tuned pawn. |
+| Ritual role menus | 2 | Use the automatic role selection on both standard and psychic ritual widgets and check that the selected pawn leaves the spectator group and receives a role. |
+
+All 16 await paired verification before and after rejoin.
+
 ### DLC device actions
 
 Fourteen scenarios cover 20 registrations without a paired pass in run `25807-30466-3176`. They use dedicated fixtures for queued work, occupied devices and equipment toggles. The cases check the replay target and the resulting state on both peers, including returned occupants and dropped resources. Quicktest removes the fixtures before the live phase.

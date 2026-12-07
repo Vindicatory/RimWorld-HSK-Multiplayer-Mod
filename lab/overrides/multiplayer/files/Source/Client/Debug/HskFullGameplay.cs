@@ -74,6 +74,7 @@ internal sealed class HskFullGameplay
     internal Pawn RoyalCaravanPawn { get; set; }
     internal HskCommandScenarios.LaunchPadFixture LaunchPadTest { get; set; }
     internal Precept_Ritual FestivalTest { get; set; }
+    internal HskCommandScenarios.AgeReversalFixture AgeReversalTest { get; set; }
     internal Ideo ReformTest { get; set; }
     internal Ideo ReformDraft { get; set; }
     internal HskCommandScenarios.ChoiceLetterFixture ChoiceLetterTest { get; set; }
@@ -239,6 +240,7 @@ internal sealed class HskFullGameplay
         HskCommandScenarios.ClearRoyalCaravanFixture(this);
         HskCommandScenarios.ClearLaunchPadFixture(this, loadedMap);
         HskCommandScenarios.ClearFestivalFixture(this, loadedMap);
+        HskCommandScenarios.ClearAgeReversalFixture(this, loadedMap);
         HskCommandScenarios.ClearReformFixture(this);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();

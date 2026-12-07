@@ -115,6 +115,8 @@ internal static partial class HskCommandScenarios
                 () => IsAssigned(second) && !isObserver(second), WidgetMatches);
             yield return Invoke(1, Click(7), () => widget(), () => new object[] { second },
                 () => isObserver(second) && !IsAssigned(second), WidgetMatches);
+            yield return Invoke(0, Command(widgetBase, "TryAssignAnyRole"), () => widget(), () => new object[] { second },
+                () => !hasNoRole(second) && !isObserver(second), WidgetMatches);
         }
     }
 }

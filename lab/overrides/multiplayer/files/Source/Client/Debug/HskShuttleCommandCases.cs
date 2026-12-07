@@ -2,15 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
+using Multiplayer.Client.Util;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client;
 
 internal static partial class HskCommandScenarios
 {
-    private enum ShuttleCase { Autoload, Dismiss, Send, Launch, Remove }
+    private enum ShuttleCase { Autoload, Dismiss, Send, Launch, Remove, CarryUndrafted, CarryDrafted }
 
     internal sealed record ShuttleFixture(TransportShip Ship, Pawn Passenger, Thing Cargo, bool TemporaryPassenger);
 
@@ -33,6 +35,12 @@ internal static partial class HskCommandScenarios
         shuttle.permitShuttle = action is ShuttleCase.Dismiss or ShuttleCase.Launch;
         if (action == ShuttleCase.Autoload)
         {
+            shuttle.requiredPawns.Add(passenger);
+        }
+        else if (action is ShuttleCase.CarryUndrafted or ShuttleCase.CarryDrafted)
+        {
+            var key = action == ShuttleCase.CarryDrafted ? "mp-pawn-order-shuttle-passenger" : "mp-pawn-order-patient";
+            passenger = (Pawn)fixtures.ExtraFixtures[key];
             shuttle.requiredPawns.Add(passenger);
         }
         else
@@ -76,6 +84,38 @@ internal static partial class HskCommandScenarios
             yield return ("mp-shuttle-dismiss", run => run.ShuttleActions(ShuttleCase.Dismiss));
             yield return ("mp-shuttle-send", run => run.ShuttleActions(ShuttleCase.Send));
             yield return ("mp-shuttle-launch-to-tile", run => run.ShuttleActions(ShuttleCase.Launch));
+            yield return ("mp-shuttle-carry-downed-pawn", run => run.OrderShuttleCarry(drafted: false));
+            yield return ("mp-shuttle-place-carried-pawn", run => run.OrderShuttleCarry(drafted: true));
+        }
+
+        private Prepared OrderShuttleCarry(bool drafted)
+        {
+            var passenger = PawnOrderFixture(drafted ? "shuttle-passenger" : "patient") as Pawn;
+            if (!ModsConfig.RoyaltyActive || !fixtures.RoyalAidCell.IsValid || fixtures.ShuttleTest != null || passenger == null ||
+                PawnOrderFixture(drafted ? "shuttle-carrier" : "worker") is not Pawn { Spawned: true, Downed: false } carrier ||
+                carrier.Drafted != drafted || (drafted ? carrier.carryTracker.CarriedThing != passenger : !passenger.Spawned || !passenger.Downed))
+                return Prepared.Skip("no-shuttle-and-eligible-carrier");
+
+            var entry = drafted ? RegisteredLambda(typeof(FloatMenuMakerMap), "AddDraftedOrders", 6) :
+                MpMethodUtil.GetLocalFunc(typeof(FloatMenuMakerMap), "AddHumanlikeOrders", localFunc: "CarryToShuttleAct");
+            RequireRegistration(entry);
+            var setup = Command(typeof(HskCommandScenarios), nameof(SetShuttleFixture));
+            ShuttleFixture State() => fixtures.ShuttleTest;
+            var cell = drafted ? fixtures.RoyalAidCell : passenger.Position;
+            colonyCleanup.Add((() => State() != null, () =>
+            {
+                HskFullGameplay.StopFixtureJob(carrier);
+                ClearShuttleFixture(fixtures, map);
+            }));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(0, null, setup, () => new object[] { drafted ? ShuttleCase.CarryDrafted : ShuttleCase.CarryUndrafted },
+                    () => (State().Ship.ShipExistsAndIsSpawned && State().Ship.ShuttleComp.IsAllowedNow(passenger)).ToString(), "True"),
+                MenuJob(1, carrier, cell, entry, job => job.def == JobDefOf.HaulToTransporter && job.targetA.Thing == passenger &&
+                    job.targetB.Thing == State().Ship.shipThing && job.count == 1 && State().Ship.TransporterComp.LoadingInProgressOrReadyToLaunch),
+                SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs, () => (!carrier.jobs.AllJobs().Any()).ToString(), "True"),
+                InvokeStep(0, null, setup, () => new object[] { ShuttleCase.Remove }, () => (State() == null).ToString(), "True"),
+            }), carrier.thingIDNumber);
         }
 
         private Prepared ShuttleActions(ShuttleCase action)

@@ -32,6 +32,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-pawn-drop-carried", run => run.DropCarriedPawn());
             yield return ("mp-pawn-prisoner-exclusive-interaction", run => run.PrisonerInteraction(nonExclusive: false));
             yield return ("mp-pawn-prisoner-secondary-interaction", run => run.PrisonerInteraction(nonExclusive: true));
+            foreach (var scenario in InterfaceOrderCases()) yield return scenario;
         }
 
         private Thing PawnOrderFixture(string key) => OrderFixture("mp-pawn-order-" + key);
@@ -40,7 +41,7 @@ internal static partial class HskCommandScenarios
             .Where(pair => pair.Key.StartsWith("mp-pawn-order-", StringComparison.Ordinal) && !pair.Value.Destroyed)
             .Select(pair => pair.Value);
 
-        internal IEnumerable<Pawn> PawnOrderWorkers() => new[] { "worker", "soldier", "resting", "carrier", "prison-carrier", "entity-carrier" }
+        internal IEnumerable<Pawn> PawnOrderWorkers() => new[] { "worker", "soldier", "resting", "carrier", "prison-carrier", "entity-carrier", "shuttle-carrier" }
             .Select(PawnOrderFixture).OfType<Pawn>().Where(pawn => pawn.Spawned);
 
         private static MethodInfo RegisteredLambda(Type type, string parent, int ordinal)
