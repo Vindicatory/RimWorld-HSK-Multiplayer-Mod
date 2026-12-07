@@ -154,6 +154,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-caravan-settlement-trade-unfiltered", run => run.OpenSettlementTrade(gifts: false, applyTraderFilters: false));
             yield return ("mp-caravan-settlement-gifts", run => run.OpenSettlementTrade(gifts: true));
             yield return ("mp-caravan-fulfill-trade-request", run => run.FulfillTradeRequest());
+            foreach (var scenario in SettlementLifecycleCases()) yield return scenario;
         }
 
         private Prepared CaravanFormationRoster()

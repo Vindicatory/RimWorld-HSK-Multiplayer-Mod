@@ -298,9 +298,9 @@ internal static partial class HskCommandFixtures
     };
 
     private static bool CanPrepareGround(Map map, HashSet<IntVec3> impacts, IntVec3 cell, HskFixtureSurface surface,
-        bool clearNaturalThings)
+        bool clearNaturalThings, bool allowFogged = false)
     {
-        if (!cell.InBounds(map) || cell.Fogged(map) || impacts.Contains(cell) || map.zoneManager.ZoneAt(cell) != null ||
+        if (!cell.InBounds(map) || (!allowFogged && cell.Fogged(map)) || impacts.Contains(cell) || map.zoneManager.ZoneAt(cell) != null ||
             cell.GetThingList(map).Any(thing => !clearNaturalThings || !CanClearForFixture(thing)))
             return false;
 
@@ -582,6 +582,20 @@ internal static partial class HskCommandFixtures
 
     private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)
         .Concat(CellRect.WholeMap(map).Cells).Where(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8));
+
+    internal static IntVec3 PrepareSettlementWorkerCell(Map map)
+    {
+        var impacts = PendingImpactCells(map);
+        var cell = CandidateCells(map).FirstOrFallback(candidate =>
+            CanPrepareGround(map, impacts, candidate, HskFixtureSurface.Concrete, clearNaturalThings: false, allowFogged: true),
+            IntVec3.Invalid);
+        if (cell.IsValid)
+        {
+            PrepareGround(map, cell, HskFixtureSurface.Concrete);
+            if (cell.Fogged(map)) FloodFillerFog.FloodUnfog(cell, map);
+        }
+        return cell;
+    }
 
     private static IEnumerable<IntVec3> HaulFootprint(IntVec3 destination) =>
         Enumerable.Range(-5, 6).Select(x => destination + new IntVec3(x, 0, 0));

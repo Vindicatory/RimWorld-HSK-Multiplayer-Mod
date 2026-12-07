@@ -18,13 +18,14 @@ Updated 2026-12-07. Estimated project readiness is 60%, with combat and recovery
 | Pawn orders, treatment and containment | 27 / 27 have scenarios, 16 passed in the latest run | 11 for a complete paired pass |
 | Colony utility and equipment controls | 21 / 21 have scenarios, 14 passed in the latest run | 7 for a complete paired pass, including the new Mint Menu command |
 | Caravan roster, cargo, banishment and settlement interactions | 11 / 11 have scenarios | 11 awaiting a paired pass |
+| Settlement lifecycle | 3 / 3 have scenarios | 3 awaiting a paired pass |
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
 
 - Run `9216-26792-4204` finished both phases without a new desync archive. It verified 478/651 registrations in both phases and added 45 first confirmations. It failed six scenarios initially and five after rejoin.
 - The active Dubs Mint Menus crop setter was absent from the runtime registry. The build registers it, the audit detects its custom sync annotation, and Quicktest exercises both crop menus. Cleanup now registers ovum donors through `AddSource` and stops retired pawns' paths. Live checks use the map clock, with a session deadline if that clock stalls. The priority-work check follows native interruptibility and compares job IDs. The embryo cancellation check now reports the bill, target and spawn state separately. [Test plan](COMMAND-TEST-PLAN.md#colony-utility-and-equipment-controls)
-- Quicktest has the current build. Fixture setup lays concrete for ordinary work sites and rich soil for growing and digging. The placement log counts both surfaces. All 332 Multiplayer tests passed, and preflight found zero errors across 148 active packages. A paired rerun is pending, including the 11 caravan registrations.
+- Quicktest has the current build. Three new settlement scenarios use independent temporary maps or caravans. Fixture placement logs the concrete and rich soil it prepares. All 332 Multiplayer tests passed, and preflight found zero errors across 148 active packages. The 11 caravan registrations and three settlement registrations await their first paired run.
 - The 63 settings passed in both phases of run `25807-30466-3176`. That run hit RimWorld's logging limit before the summary could be written. Quicktest now reopens logging when it reaches that limit. [Scenario groups](COMMAND-TEST-PLAN.md#synchronized-settings)
 - CE turret reload no longer resolves the interaction cell while rebuilding toils before map spawn. Quicktest stops fixture jobs before discarding their targets and retires unused faction-test pawns before saving.
 - A reported manual stress session with fires and workstations lasted an in-game day without a desync. The first [closed co-op playtest](README.md#closed-co-op-playtest) focuses on one shared colony on two PCs, continued play after reload, and recovery if a desync occurs.

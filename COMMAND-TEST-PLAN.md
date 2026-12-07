@@ -149,7 +149,19 @@ Ten scenarios cover 11 additional Multiplayer registrations. Both peers must obs
 | Caravan banishment | 1 | Banish a fixture pawn and verify their cargo stays with the other caravan member. |
 | Settlement interactions | 3 | Open trade sessions with and without negotiator filters, open a gift session and fulfill a trade request. Check the session type, deducted goods and goodwill reward. |
 
-The next paired run will verify all 11 registrations. Settling and abandoning a loaded map remain in the backlog.
+The next paired run will exercise all 11 registrations.
+
+### Settlement lifecycle
+
+Three independent scenarios exercise three additional registrations. Each uses a temporary site away from the main colony and verifies its cleanup.
+
+| Scenario | Checks |
+| --- | --- |
+| Settle an empty tile | Verify the native map generation, the original caravan member on the new home map, and their delivered cargo. |
+| Settle an existing map | Convert a loaded encounter into a home settlement. Verify the original map and pawn stay in place, the encounter is removed, and the cargo is dropped. |
+| Abandon a loaded settlement | Abandon an empty secondary home. Verify its map is removed, the abandoned settlement marker appears, and the primary home remains loaded. |
+
+All three await paired verification. Attacking a faction settlement remains in the backlog.
 
 ### DLC device actions
 

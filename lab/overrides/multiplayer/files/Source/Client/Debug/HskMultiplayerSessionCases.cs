@@ -62,6 +62,7 @@ internal static partial class HskCommandScenarios
         CreateActionCaravan, CreateActionCaravanPair, CreateGearCaravan, RemoveActionCaravans,
         ClearPawnOrderJobs,
         BeginCaravanRoster, CreateSupplyCaravan, CreateTradingCaravan, CreateRequestCaravan,
+        CreateSettlementCaravan, CreateSettlementEncounter, CreateSettlementToAbandon, RemoveSettlementFixture,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -109,6 +110,12 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.CreateTradingCaravan:
             case SessionFixtureAction.CreateRequestCaravan:
                 SetCaravanActionFixture(fixtures, map, action);
+                break;
+            case SessionFixtureAction.CreateSettlementCaravan:
+            case SessionFixtureAction.CreateSettlementEncounter:
+            case SessionFixtureAction.CreateSettlementToAbandon:
+            case SessionFixtureAction.RemoveSettlementFixture:
+                SetSettlementFixture(fixtures, map, action);
                 break;
             case SessionFixtureAction.ClearEmbryoBill:
             case SessionFixtureAction.ClearSelfCast:
