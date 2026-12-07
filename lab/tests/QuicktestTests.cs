@@ -106,7 +106,7 @@ public class QuicktestTests
         File.AppendAllText(client, rejoin);
         Assert.That(Quicktest.RecoverCompletedFull(run, output), Is.Zero);
         Assert.That(File.ReadAllText(Path.Combine(run, $"Quicktest-Done-{token}.txt")), Is.EqualTo("PASS"));
-        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "next", "build"), Is.EqualTo(new[] { "haul" }));
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "next"), Is.EqualTo(new[] { "haul" }));
         Assert.That(Quicktest.RecoverCompletedFull(run, output), Is.Null);
     }
 
@@ -277,24 +277,32 @@ public class QuicktestTests
     }
 
     [Test]
-    public void ReusesOnlyTheLatestCompatibleResultThatPassedInBothPhases()
+    public void PassHistorySurvivesVersionsAndOnlyARefreshCanRemoveAnEarlierPass()
     {
         PrepareProfile();
-        const string fingerprint = "current-profile";
-        void Record(string token, string profile, int age, string initial, string rejoin, string summary = "Overall result: FAIL")
+        void Record(string token, string mode, int age, string initial, string rejoin, string summary = "Overall result: FAIL")
         {
             string report = Quicktest.ReportPath(run, token);
-            File.WriteAllText(report, $"Quicktest profile fingerprint: {profile}\n=== initial ===\n{initial}\n=== rejoin ===\n{rejoin}\n{summary}\n");
+            File.WriteAllText(report, $"Quicktest profile fingerprint: build-{age}\n{mode}\n=== initial ===\n{initial}\n=== rejoin ===\n{rejoin}\n{summary}\n");
             File.SetLastWriteTimeUtc(report, DateTime.UtcNow.AddMinutes(-age));
         }
-        Record("old", fingerprint, 5, "PASS failed-later evidence", "PASS failed-later evidence");
-        Record("new", fingerprint, 4, "PASS paired evidence\nPASS initial-only evidence\nPASS failed-later evidence",
-            "PASS paired evidence\nPENDING initial-only\nFAIL failed-later divergence\nPASS rejoin-only evidence");
-        Record("other-build", "changed-profile", 3, "PASS incompatible evidence", "PASS incompatible evidence");
-        Record("unfinished", fingerprint, 2, "PASS incomplete evidence", "PASS incomplete evidence", "");
-        Record("current", fingerprint, 1, "PASS self evidence", "PASS self evidence");
+        const string earlier = "PASS kept-on-reuse evidence\nPASS invalidated evidence\nPASS skip-keeps-pass evidence";
+        Record("old", "", 6, earlier, earlier);
+        Record("reuse", "No matching paired passes to reuse. Running the full in-game suite.", 5,
+            "FAIL kept-on-reuse evidence\nPASS new-paired evidence", "PASS new-paired evidence");
+        Record("refresh", "Quicktest pass history: refresh", 4,
+            "FAIL invalidated evidence\nPASS initial-only evidence\nSKIP skip-keeps-pass",
+            "PASS invalidated evidence\nPENDING initial-only\nPASS rejoin-only evidence\nSKIP skip-keeps-pass");
+        Record("reuse-again", "Quicktest pass history: reuse", 3,
+            "REUSED new-paired", "REUSED new-paired");
+        Record("unfinished", "", 2, "PASS incomplete evidence", "PASS incomplete evidence", "");
+        Record("current", "", 1, "PASS self evidence", "PASS self evidence");
 
-        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "current", fingerprint), Is.EqualTo(new[] { "paired" }));
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "current"),
+            Is.EqualTo(new[] { "kept-on-reuse", "new-paired", "skip-keeps-pass" }));
+        Record("restored", "Quicktest pass history: refresh", 0, "PASS invalidated evidence", "PASS invalidated evidence");
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "current"),
+            Is.EqualTo(new[] { "invalidated", "kept-on-reuse", "new-paired", "skip-keeps-pass" }));
     }
 
     [Test]
@@ -303,11 +311,10 @@ public class QuicktestTests
         PrepareProfile();
         File.WriteAllText(Path.Combine(run, "manifest.json"),
             $"{{\"patches\":[\"0007-wire-parallel-quicktest.patch\"],\"file\":\"{Multiplayer.Client.HskQuicktestPassPlan.SourcePath}\"}}");
-        string fingerprint = QuicktestPassedCases.ProfileFingerprint(run);
         const string reusable = "mp-bill-paused";
         const string phaseResult = "PASS " + reusable + " evidence";
         File.WriteAllText(Quicktest.ReportPath(run, "previous"),
-            $"Quicktest profile fingerprint: {fingerprint}\n=== initial ===\n{phaseResult}\n=== rejoin ===\n{phaseResult}\nOverall result: PASS\n");
+            $"Quicktest profile fingerprint: previous-version\n=== initial ===\n{phaseResult}\n=== rejoin ===\n{phaseResult}\nOverall result: PASS\n");
 
         foreach (bool skipPassed in new[] { false, true })
         {
@@ -317,6 +324,8 @@ public class QuicktestTests
             {
                 var token = Token(game);
                 var plan = Path.Combine(run, Multiplayer.Client.HskQuicktestPassPlan.FileName);
+                Assert.That(File.ReadAllText(Quicktest.ReportPath(run, token)),
+                    Does.Contain(skipPassed ? "Quicktest pass history: reuse" : "Quicktest pass history: refresh"));
                 Assert.That(File.Exists(plan), Is.EqualTo(skipPassed));
                 Assert.That(game.Arguments.Contains($"-hsk-lab-skip-passed={token}"), Is.EqualTo(skipPassed && game.Role == "Host"));
                 if (skipPassed)
@@ -345,17 +354,6 @@ public class QuicktestTests
         Assert.That(Assert.Throws<InvalidOperationException>(() => Quicktest.Run(sandbox,
             new[] { "--test-all", "--skip-passed" }))!.Message, Does.Contain("Deploy"));
         Assert.That(Directory.GetFiles(run, "TestAll-*.txt"), Is.Empty);
-    }
-
-    [Test]
-    public void QuicktestPassesExpireWhenEitherPeerSettingsChange()
-    {
-        PrepareProfile();
-        string original = QuicktestPassedCases.ProfileFingerprint(run);
-        WriteRunFixture("Client/Config/Prefs.xml", "<PrefsData><fullscreen>True</fullscreen></PrefsData>");
-        Assert.That(QuicktestPassedCases.ProfileFingerprint(run), Is.EqualTo(original));
-        WriteRunFixture("Client/Config/Mod_Gameplay_Settings.xml", "<Settings><option>changed</option></Settings>");
-        Assert.That(QuicktestPassedCases.ProfileFingerprint(run), Is.Not.EqualTo(original));
     }
 
     [Test]

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Multiplayer.Client;
 
@@ -7,22 +5,23 @@ namespace HskLab;
 
 internal static class QuicktestPassedCases
 {
-    private const string ProfilePrefix = "Quicktest profile fingerprint: ";
-    private static readonly Regex ResultRow = new(@"^(PASS|FAIL|SKIP|PENDING|INCOMPLETE) ([\w.-]+)(?:\s|$)", RegexOptions.Compiled);
+    private const string RefreshMode = "Quicktest pass history: refresh";
+    private const string ReuseMode = "Quicktest pass history: reuse";
+    private static readonly Regex ResultRow = new(@"^(PASS|FAIL) ([\w.-]+)(?:\s|$)", RegexOptions.Compiled);
 
     internal static void Prepare(string run, string token, bool skipPassed, TextWriter output)
     {
         try
         {
-            string profile = ProfileFingerprint(run);
-            File.AppendAllText(Quicktest.ReportPath(run, token), $"{Environment.NewLine}{ProfilePrefix}{profile}{Environment.NewLine}");
+            string report = Quicktest.ReportPath(run, token);
+            File.AppendAllText(report, $"{Environment.NewLine}{(skipPassed ? ReuseMode : RefreshMode)}{Environment.NewLine}");
             if (!skipPassed) return;
 
-            var candidates = PreviouslyPassed(run, token, profile);
+            var candidates = PreviouslyPassed(run, token);
             File.WriteAllLines(Path.Combine(run, HskQuicktestPassPlan.FileName), HskQuicktestPassPlan.Encode(token, candidates));
-            string status = candidates.Length == 0 ? "No matching paired passes to reuse. Running the full in-game suite."
+            string status = candidates.Length == 0 ? "No saved paired passes to reuse. Running the full in-game suite."
                 : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse passes only for independent scenarios.";
-            File.AppendAllText(Quicktest.ReportPath(run, token), status + Environment.NewLine);
+            File.AppendAllText(report, status + Environment.NewLine);
             output.WriteLine(status);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -31,32 +30,7 @@ internal static class QuicktestPassedCases
         }
     }
 
-    internal static string ProfileFingerprint(string run)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        using var fileHash = SHA256.Create();
-        AddFile(Path.Combine(run, "manifest.json"));
-        AddFile(Path.Combine(run, "game", "RimWorldWin64_Data", "Managed", "Assembly-CSharp.dll"));
-        AddFile(Path.Combine(run, "game", "Mods", "Multiplayer", "1.5", "AssembliesCustom", "Multiplayer.dll"));
-        foreach (string role in new[] { "Host", "Client" })
-        {
-            string config = Path.Combine(run, role, "Config");
-            AddFile(Path.Combine(config, "ModsConfig.xml"));
-            foreach (string file in Directory.EnumerateFiles(config, "Mod_*.xml").OrderBy(path => path, StringComparer.Ordinal))
-                AddFile(file);
-        }
-        return Convert.ToHexString(hash.GetHashAndReset());
-
-        void AddFile(string path)
-        {
-            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(run, path) + "\n"));
-            if (!File.Exists(path)) return;
-            using var stream = File.OpenRead(path);
-            hash.AppendData(fileHash.ComputeHash(stream));
-        }
-    }
-
-    internal static string[] PreviouslyPassed(string run, string token, string profile)
+    internal static string[] PreviouslyPassed(string run, string token)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var passed = new List<string>();
@@ -65,9 +39,14 @@ internal static class QuicktestPassedCases
             .OrderByDescending(report => report.LastWriteTimeUtc).ThenByDescending(report => report.Name, StringComparer.Ordinal))
         {
             var lines = Quicktest.Lines(Quicktest.ReadShared(report.FullName) ?? "").ToArray();
-            if (!lines.Contains(ProfilePrefix + profile) ||
-                !lines.Any(line => line is "Overall result: PASS" or "Overall result: FAIL" or "Overall result: INCOMPLETE")) continue;
+            if (!lines.Any(line => line is "Overall result: PASS" or "Overall result: FAIL" or "Overall result: INCOMPLETE"))
+                continue;
 
+            bool refresh = lines.Contains(RefreshMode) || !lines.Any(line =>
+                line is ReuseMode or "No matching paired passes to reuse. Running the full in-game suite." ||
+                line.StartsWith("Found ", StringComparison.Ordinal) &&
+                line.Contains("previously paired scenarios", StringComparison.Ordinal) ||
+                line.StartsWith("HSK_FULL ", StringComparison.Ordinal) && line.Contains(" reused ", StringComparison.Ordinal));
             var initial = new Dictionary<string, bool>(StringComparer.Ordinal);
             var rejoin = new Dictionary<string, bool>(StringComparer.Ordinal);
             Dictionary<string, bool>? phase = null;
@@ -82,8 +61,15 @@ internal static class QuicktestPassedCases
                 phase[name] = phase.GetValueOrDefault(name, true) && row.Groups[1].Value == "PASS";
             }
             foreach (string name in initial.Keys.Union(rejoin.Keys))
-                if (seen.Add(name) && initial.GetValueOrDefault(name) && rejoin.GetValueOrDefault(name))
+            {
+                bool pairedPass = initial.GetValueOrDefault(name) && rejoin.GetValueOrDefault(name);
+                bool failed = (initial.TryGetValue(name, out var first) && !first) ||
+                    (rejoin.TryGetValue(name, out var second) && !second);
+                if (!pairedPass && !(refresh && failed))
+                    continue;
+                if (seen.Add(name) && pairedPass)
                     passed.Add(name);
+            }
         }
         return passed.OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }

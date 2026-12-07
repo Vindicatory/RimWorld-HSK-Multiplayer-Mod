@@ -1,0 +1,93 @@
+diff --git a/Source/Client/Persistent/RitualPatches.cs b/Source/Client/Persistent/RitualPatches.cs
+index 79f1fee..72d85cd 100644
+--- a/Source/Client/Persistent/RitualPatches.cs
++++ b/Source/Client/Persistent/RitualPatches.cs
+@@ -1,6 +1,8 @@
+ using HarmonyLib;
+ using Multiplayer.API;
++using Multiplayer.Client.Util;
+ using RimWorld;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
+@@ -51,10 +53,36 @@ namespace Multiplayer.Client.Persistent
+         }
+     }
+ 
++    [HarmonyPatch]
++    static class RouteRitualReplayBeforeWindowStack
++    {
++        static IEnumerable<MethodBase> TargetMethods()
++        {
++            yield return AccessTools.Method(typeof(Precept_Ritual), nameof(Precept_Ritual.ShowRitualBeginWindow));
++            yield return AccessTools.Method(typeof(Ability), "ShowCastingConfirmationIfNeeded",
++                new[] { typeof(LocalTargetInfo), typeof(Action) });
++        }
++
++        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
++            HskRitualWindowRouting.RedirectAdd(instructions,
++                AccessTools.Method(typeof(WindowStack), nameof(WindowStack.Add), new[] { typeof(Window) }),
++                AccessTools.Method(typeof(RouteRitualReplayBeforeWindowStack), nameof(Add)));
++
++        // Session creation must happen even when another UI patch suppresses the local window.
++        static void Add(WindowStack windows, Window window)
++        {
++            if (!CancelDialogBeginRitual.TrySynchronize(window))
++                windows.Add(window);
++        }
++    }
++
+     [HarmonyPatch(typeof(WindowStack), nameof(WindowStack.Add))]
+     static class CancelDialogBeginRitual
+     {
+-        static bool Prefix(Window window)
++        [HarmonyPriority(Priority.First)]
++        static bool Prefix(Window window) => !TrySynchronize(window);
++
++        internal static bool TrySynchronize(Window window)
+         {
+             if (Multiplayer.Client != null
+                 && window.GetType() == typeof(Dialog_BeginRitual) // Doesn't let RitualBeginProxy through
+@@ -65,13 +93,15 @@ namespace Multiplayer.Client.Persistent
+ 
+                 var comp = tempDialog.map.MpComp();
+                 var session = comp.sessionManager.GetFirstOfType<RitualSession>();
++                if (HskFullQuicktest.Active)
++                    MpLog.Log($"HSK_RITUAL_OPEN map={tempDialog.map.uniqueID} precept={tempDialog.ritual?.ID} existing-session={session?.SessionId}");
+ 
+                 if (session != null &&
+                     (session.data.ritual != tempDialog.ritual ||
+                      session.data.outcome != tempDialog.outcome))
+                 {
+                     Messages.Message("MpAnotherRitualInProgress".Translate(), MessageTypeDefOf.RejectInput, false);
+-                    return false;
++                    return true;
+                 }
+ 
+                 if (session == null)
+@@ -96,10 +126,10 @@ namespace Multiplayer.Client.Persistent
+                 if (TickPatch.currentExecutingCmdIssuedBySelf)
+                     session?.OpenWindow();
+ 
+-                return false;
++                return true;
+             }
+ 
+-            return true;
++            return false;
+         }
+     }
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index f19c45b..980cab4 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -88,6 +88,7 @@
+       <Compile Include="../Client/HskShipCountdown.cs" Link="HskShipCountdown.cs" />
+       <Compile Include="../Client/HskLetterIdentity.cs" Link="HskLetterIdentity.cs" />
+       <Compile Include="../Client/Patches/HskPooledInteractionJob.cs" Link="HskPooledInteractionJob.cs" />
++      <Compile Include="../Client/Persistent/HskRitualWindowRouting.cs" Link="HskRitualWindowRouting.cs" />
+       <Compile Include="../Client/Patches/HskReplayCompatibility.cs" Link="HskReplayCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCeReloadPath.cs" Link="HskCeReloadPath.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />

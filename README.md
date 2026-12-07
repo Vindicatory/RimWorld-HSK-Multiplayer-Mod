@@ -81,7 +81,9 @@ Before placing the initial fixtures, Quicktest runs the map until at least three
 
 After a desync, Quicktest waits for the diagnostic archive and reconnects automatically. It keeps the interrupted result and resumes the remaining scenarios in the same phase. It rebuilds fixtures and repeats successful setup commands only when a remaining scenario needs them. Repeated failures without progress stop recovery. The report records each desync and archive name.
 
-To reuse earlier results, run `Start-HSK-Host+Client.cmd --test-all --skip-passed`. The first run on a build and profile records a fingerprint for later runs. Quicktest omits reviewed independent scenarios only if the latest matching report shows a pass on both peers before and after rejoin. Bill and indexed settings, paired setting edits, static cast orders, and Quarry assignment are eligible. Scenario chains, live checks, fixture setup, cleanup, rejoin, and offline checks still run. Reports count reused scenarios separately from new command coverage. Run `--test-all` by itself to repeat the entire suite.
+To reuse earlier results, run `Start-HSK-Host+Client.cmd --test-all --skip-passed`. A reviewed independent scenario becomes eligible after passing on both peers before and after rejoin. Saved passes carry across updates and settings changes. Bill and indexed settings, paired setting edits, static cast orders, and Quarry assignment are eligible. Scenario chains, live checks, fixture setup, cleanup, rejoin, and offline checks run every time. The report counts reused scenarios separately from new command coverage.
+
+Run `--test-all` by itself to refresh the history. A pass on both peers in both phases adds the scenario. A failure in either phase removes its saved pass. Scenarios without a conclusive result keep their previous status.
 
 If the launcher closes before the game finishes, use `lab\Lab.cmd CollectQuicktest` to recover the completed report from both peers. The next full launch also tries to recover it before starting new game processes.
 
