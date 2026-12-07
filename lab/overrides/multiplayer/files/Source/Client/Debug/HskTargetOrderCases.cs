@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Patches;
 using Multiplayer.Client.Util;
 using RimWorld;
 using RimWorld.Planet;
@@ -34,7 +35,7 @@ internal static partial class HskCommandFixtures
             var site = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
             if (site.IsValid)
             {
-                var corpse = AnomalyUtility.MakeUnnaturalCorpse(haunted);
+                var corpse = MakeUnnaturalCorpseFixture(haunted);
                 var tracker = new UnnaturalCorpseTracker(haunted, corpse);
                 tracker.research = tracker.researchToDestroy;
                 GenSpawn.Spawn(corpse, site, map);
@@ -60,6 +61,25 @@ internal static partial class HskCommandFixtures
             if (addCreated) created.Add(thing);
             game.ExtraIds.Add(thing.thingIDNumber);
             game.ExtraFixtures.Add("mp-device-advanced-" + key, thing);
+        }
+    }
+
+    private static UnnaturalCorpse MakeUnnaturalCorpseFixture(Pawn pawn)
+    {
+        var appearance = pawn.AllComps.FirstOrDefault(comp => comp.GetType().FullName == HskAlienPawnCopy.ComponentTypeName);
+        if (appearance == null) return AnomalyUtility.MakeUnnaturalCorpse(pawn);
+
+        // Reproduce cloning a pawn whose add-on graphics have not been resolved on either peer.
+        var fields = new[] { "addonVariants", "addonColors" }.Select(name => AccessTools.Field(appearance.GetType(), name))
+            .Where(field => field != null).Select(field => (Field: field, Value: field.GetValue(appearance))).ToArray();
+        try
+        {
+            foreach (var field in fields) field.Field.SetValue(appearance, null);
+            return AnomalyUtility.MakeUnnaturalCorpse(pawn);
+        }
+        finally
+        {
+            foreach (var field in fields) field.Field.SetValue(appearance, field.Value);
         }
     }
 }

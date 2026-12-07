@@ -41,10 +41,10 @@ internal static partial class HskCommandFixtures
             }
 
             if (AddBuilding<Building_GeneExtractor>("extractor-running", "GeneExtractor") is { } running &&
-                AddColonist("extractor-occupant") is { } occupant)
+                AddColonist("extractor-occupant") is { } occupant && PrepareGeneDonor(running, occupant))
                 running.TryAcceptPawn(occupant);
             if (AddBuilding<Building_GeneExtractor>("extractor-loading", "GeneExtractor") is { } loading &&
-                AddColonist("extractor-passenger") is { } passenger && loading.CanAcceptPawn(passenger).Accepted)
+                AddColonist("extractor-passenger") is { } passenger && PrepareGeneDonor(loading, passenger))
                 loading.selectedPawn = passenger;
 
             var vacantVat = AddBuilding<Building_GrowthVat>("vat-loading", "GrowthVat");
@@ -82,6 +82,17 @@ internal static partial class HskCommandFixtures
                 sleeper.genes.AddGene(deathrest, xenogene: true);
                 sleeper.health.AddHediff(HediffDefOf.Deathrest);
             }
+        }
+
+        static bool PrepareGeneDonor(Building_GeneExtractor extractor, Pawn pawn)
+        {
+            if (pawn.genes is not { } genes) return false;
+            if (!genes.GenesListForReading.Any(gene => gene.def.passOnDirectly && gene.def.biostatArc == 0) &&
+                DefDatabase<GeneDef>.AllDefsListForReading.FirstOrDefault(gene => gene.passOnDirectly && gene.biostatArc == 0 &&
+                    gene.prerequisite == null) is { } inherited)
+                genes.AddGene(inherited, xenogene: false);
+            if (extractor.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+            return extractor.CanAcceptPawn(pawn).Accepted;
         }
 
         if (ModsConfig.IdeologyActive && Find.FactionManager.AllFactionsVisible.FirstOrDefault(faction =>

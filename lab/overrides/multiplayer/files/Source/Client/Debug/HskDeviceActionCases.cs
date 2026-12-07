@@ -33,6 +33,8 @@ internal static partial class HskCommandScenarios
             foreach (var scenario in HealthAndIdeologyCommandCases()) yield return scenario;
             foreach (var scenario in AdvancedActionCases()) yield return scenario;
             foreach (var scenario in SpecialTargetCases()) yield return scenario;
+            foreach (var scenario in ShipLifecycleCases()) yield return scenario;
+            foreach (var scenario in AnomalySelectionCases()) yield return scenario;
         }
 
         private Thing DeviceFixture(string key) => OrderFixture("mp-device-" + key);

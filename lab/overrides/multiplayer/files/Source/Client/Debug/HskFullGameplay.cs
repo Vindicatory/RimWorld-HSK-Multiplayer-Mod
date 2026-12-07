@@ -241,11 +241,15 @@ internal sealed class HskFullGameplay
         HskCommandScenarios.ClearLaunchPadFixture(this, loadedMap);
         HskCommandScenarios.ClearFestivalFixture(this, loadedMap);
         HskCommandScenarios.ClearAgeReversalFixture(this, loadedMap);
+        HskCommandScenarios.CancelTestShipCountdown(this);
         HskCommandScenarios.ClearReformFixture(this);
         foreach (var zone in loadedMap.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => IrrigationZones.Contains(z.ID)).ToArray())
             zone.Delete();
         var retired = loadedMap.listerThings.AllThings.Where(thing => ids.Contains(thing.thingIDNumber))
             .OrderBy(thing => thing.thingIDNumber).ToArray();
+        var heldPawns = retired.OfType<IThingHolder>().SelectMany(holder => holder.GetDirectlyHeldThings().OfType<Pawn>())
+            .Where(pawn => ids.Contains(pawn.thingIDNumber)).ToArray();
+        foreach (var pawn in heldPawns) pawn.Destroy(DestroyMode.Vanish);
         foreach (var pawn in retired.OfType<Pawn>())
             StopFixtureJob(pawn);
         foreach (var thing in retired)

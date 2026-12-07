@@ -113,6 +113,7 @@ internal static partial class HskCommandScenarios
         private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> DlcCases()
         {
             yield return ("mp-planting-spots", run => run.PlantingSpots());
+            yield return ("mp-planting-clear-queued-cells", run => run.ClearQueuedPlantingCells());
             yield return ("mp-baby-food", run => run.BabyFood());
             yield return ("mp-genepack-loading", run => run.GenepackLoading());
             yield return ("mp-embryo-bill", run => run.EmbryoBill());
@@ -139,6 +140,28 @@ internal static partial class HskCommandScenarios
                 Queue(0),
                 DeviceGizmo(1, seed, plantable, "<CompGetGizmosExtra>b__8_0", plantable.CompGetGizmosExtra,
                     () => plantable.PlantCells.Count.ToString(), "0"),
+            }), seed.thingIDNumber);
+        }
+
+        private Prepared ClearQueuedPlantingCells()
+        {
+            if (OrderFixture("mp-dlc-plantable") is not ThingWithComps { Spawned: true } seed ||
+                seed.GetComp<CompPlantable>() is not { } plantable || plantable.PlantCells.Count != 0)
+                return Prepared.Skip("no-seed-with-empty-planting-queue");
+            var cells = GenRadial.RadialCellsAround(seed.Position, 18f, true).Where(cell =>
+                cell.InBounds(map) && !cell.Fogged(map) && plantable.CanPlantAt(cell, map).Accepted).Take(2).ToArray();
+            if (cells.Length != 2) return Prepared.Skip("fewer-than-two-valid-planting-cells");
+            var add = Command(typeof(SyncMethods), "CompPlantable_AddCell");
+            var clear = Command(typeof(HskPlantingGizmos), nameof(HskPlantingGizmos.ClearPlantingCells));
+            colonyCleanup.Add((() => plantable.PlantCells.Any(cells.Contains), () => plantable.PlantCells.RemoveAll(cells.Contains)));
+            Step Add(int actor, int index) => InvokeStep(actor, null, add, () => new object[] { cells[index], plantable },
+                () => plantable.PlantCells.SequenceEqual(cells.Take(index + 1)).ToString(), "True");
+            return new Prepared(new Queue<Step>(new[]
+            {
+                Add(1, 0),
+                Add(0, 1),
+                InvokeStep(1, null, clear, () => new object[] { plantable },
+                    () => (plantable.PlantCells.Count == 0 && seed.Spawned).ToString(), "True"),
             }), seed.thingIDNumber);
         }
 

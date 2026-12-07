@@ -65,6 +65,7 @@ internal static partial class HskCommandScenarios
         CreateSettlementCaravan, CreateSettlementEncounter, CreateSettlementToAbandon, RemoveSettlementFixture,
         ClearAdvancedActionJobs,
         OpenRoleTestRitual,
+        CreateSettlementToAttack,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -116,6 +117,7 @@ internal static partial class HskCommandScenarios
             case SessionFixtureAction.CreateSettlementCaravan:
             case SessionFixtureAction.CreateSettlementEncounter:
             case SessionFixtureAction.CreateSettlementToAbandon:
+            case SessionFixtureAction.CreateSettlementToAttack:
             case SessionFixtureAction.RemoveSettlementFixture:
                 SetSettlementFixture(fixtures, map, action);
                 break;

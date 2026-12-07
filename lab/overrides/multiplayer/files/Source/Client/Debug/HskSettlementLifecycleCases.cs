@@ -34,6 +34,10 @@ internal static partial class HskCommandScenarios
         if (Find.CurrentMap != home) Current.Game.CurrentMap = home;
     }
 
+    private static Faction SettlementAttackFaction() => Find.FactionManager.AllFactionsVisible
+        .FirstOrDefault(faction => !faction.defeated && faction.def.humanlikeFaction && faction.def.permanentEnemy &&
+            faction.HostileTo(Faction.OfPlayer));
+
     private static void SetSettlementFixture(HskFullGameplay fixtures, Map home, SessionFixtureAction action)
     {
         if (action == SessionFixtureAction.RemoveSettlementFixture)
@@ -46,6 +50,9 @@ internal static partial class HskCommandScenarios
         int tile = FindSettlementTile(home);
         if (tile < 0) return;
         bool abandon = action == SessionFixtureAction.CreateSettlementToAbandon;
+        bool attack = action == SessionFixtureAction.CreateSettlementToAttack;
+        var targetFaction = attack ? SettlementAttackFaction() : null;
+        if (attack && targetFaction == null) return;
         var pawn = abandon ? null : GenerateWorldFixturePawn();
         var state = new SettlementFixture(tile, pawn,
             pawn == null ? null : AddFixtureStock(pawn.inventory.innerContainer, ThingDefOf.Silver, 17));
@@ -57,7 +64,17 @@ internal static partial class HskCommandScenarios
         }
 
         MapParent parent;
-        if (abandon)
+        if (attack)
+        {
+            var settlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);
+            settlement.Tile = tile;
+            settlement.Name = "Quicktest hostile settlement";
+            settlement.SetFaction(targetFaction);
+            Find.WorldObjects.Add(settlement);
+            CaravanMaker.MakeCaravan(new[] { pawn }, Faction.OfPlayer, tile, addToWorldPawnsIfNotAlready: true);
+            parent = settlement;
+        }
+        else if (abandon)
             parent = SettleUtility.AddNewHome(tile, Faction.OfPlayer);
         else
         {
@@ -75,7 +92,7 @@ internal static partial class HskCommandScenarios
             if (!ReferenceEquals(fixtures.SettlementTest, state)) return;
             var temporaryMap = GetOrGenerateMapUtility.GetOrGenerateMap(tile, new IntVec3(100, 1, 100), null);
             if (Multiplayer.GameComp.asyncTime) temporaryMap.AsyncTime().SetDesiredTimeSpeed(TimeSpeed.Paused);
-            if (pawn == null) return;
+            if (pawn == null || attack) return;
             var cell = HskCommandFixtures.PrepareSettlementWorkerCell(temporaryMap);
             if (!cell.IsValid) throw new InvalidOperationException("The settlement encounter has no clear worker cell.");
             GenSpawn.Spawn(pawn, cell, temporaryMap);
@@ -110,6 +127,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-settle-empty-tile", run => run.SettleFixture(existingMap: false));
             yield return ("mp-settle-existing-map", run => run.SettleFixture(existingMap: true));
             yield return ("mp-abandon-loaded-settlement", run => run.AbandonLoadedSettlement());
+            yield return ("mp-caravan-attack-hostile-settlement", run => run.AttackFixtureSettlement());
         }
 
         private bool SettlementFixtureAvailable() => fixtures.SettlementTest == null && map.IsPlayerHome &&
@@ -186,6 +204,37 @@ internal static partial class HskCommandScenarios
             {
                 Ready = Ready,
             }, step);
+        }
+
+        private Prepared AttackFixtureSettlement()
+        {
+            if (fixtures.SettlementTest != null || !map.IsPlayerHome || FindSettlementTile(map) < 0 || SettlementAttackFaction() == null)
+                return Prepared.Skip("no-hostile-faction-or-secondary-encounter-site");
+            Settlement destination = null;
+            Caravan caravan = null;
+            int homeMapCount = Find.Maps.Count;
+            Settlement CurrentTarget() => fixtures.SettlementTest is { } state
+                ? Find.WorldObjects.SettlementBases.FirstOrDefault(s => s.ID == state.OriginalParentId)
+                : null;
+            bool Ready() => CurrentTarget()?.HasMap == true && fixtures.SettlementTest?.Pawn.GetCaravan() != null;
+            var prepare = SessionFixtureStep(SessionFixtureAction.CreateSettlementToAttack, () =>
+            {
+                ReturnToFixtureHome(map);
+                destination = CurrentTarget();
+                caravan = fixtures.SettlementTest.Pawn.GetCaravan();
+                return (destination?.Map is { IsPlayerHome: false } && caravan?.Tile == destination.Tile &&
+                    destination.Faction.HostileTo(Faction.OfPlayer) && Find.Maps.Count == homeMapCount + 1).ToString();
+            }, "True") with { Ready = Ready };
+            var order = InvokeStep(1, null, Command(typeof(SettlementUtility), nameof(SettlementUtility.Attack)),
+                () => new object[] { caravan, destination }, () =>
+                {
+                    ReturnToFixtureHome(map);
+                    var state = fixtures.SettlementTest;
+                    return (state.Pawn.Spawned && state.Pawn.Map == destination.Map && state.Pawn.Drafted &&
+                        state.Pawn.inventory.innerContainer.Contains(state.Cargo) && state.Cargo.stackCount == 17 &&
+                        caravan.Destroyed && destination.Faction.HostileTo(Faction.OfPlayer) && Find.Maps.Count == homeMapCount + 1).ToString();
+                }, "True") with { Ready = () => fixtures.SettlementTest?.Pawn.Spawned == true };
+            return WithSettlementCleanup(prepare, order);
         }
 
         private Prepared WithSettlementCleanup(Step prepare, Step order)

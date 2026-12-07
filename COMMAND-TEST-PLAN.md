@@ -161,7 +161,7 @@ Three independent scenarios exercise three additional registrations. Each uses a
 | Settle an existing map | Convert a loaded encounter into a home settlement. Verify the original map and pawn stay in place, the encounter is removed, and the cargo is dropped. |
 | Abandon a loaded settlement | Abandon an empty secondary home. Verify its map is removed, the abandoned settlement marker appears, and the primary home remains loaded. |
 
-All three passed on both peers before and after rejoin in run `24246-8243-24909`. Attacking a faction settlement remains in the backlog.
+All three passed on both peers before and after rejoin in run `24246-8243-24909`. The [hostile settlement attack](#ship-commands-hostile-settlements-and-anomaly-selection) has a separate scenario.
 
 ### Royalty, monuments and targeted orders
 
@@ -239,6 +239,19 @@ Fourteen new scenarios and two expanded ritual role scenarios exercise 16 additi
 | Ritual role menus | 2 | Use the automatic role selection on both standard and psychic ritual widgets and check that the selected pawn leaves the spectator group and receives a role. |
 
 All 16 await paired verification before and after rejoin.
+
+### Ship commands, hostile settlements and Anomaly selection
+
+Six new scenarios cover six player registrations. The two gene extractor scenarios now prepare powered extractors and donors with an inheritable gene.
+
+| Group | Registrations | Checks |
+| --- | ---: | --- |
+| Ship controls | 2 | Start the reactor on an isolated ship and check the startup state and deadline. Start the launch countdown on a ready ship with a passenger, then cancel it before the ending. |
+| Settlement attack | 1 | Enter a temporary hostile settlement from the active caravan. Check that the drafted pawn and cargo arrive on the encounter map and the caravan is removed. |
+| Anomaly selection | 2 | Open the Golden Cube deactivation confirmation and the contained Nociosphere destination selector. Check that opening each control preserves the shared entity state and close the test UI. |
+| Planting queue | 1 | Queue two distinct soil cells from opposite peers and replay the HSK clear command. Check that the queue is empty and the seed is still present. |
+
+All six await a pass on both peers before and after rejoin. The Unnatural Corpse fixture also exercises copying a pawn whose optional Alien Race appearance lists are missing.
 
 ### DLC device actions
 

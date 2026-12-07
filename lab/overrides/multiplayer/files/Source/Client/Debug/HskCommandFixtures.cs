@@ -272,6 +272,10 @@ internal static partial class HskCommandFixtures
             stage = "interface and ability fixtures";
             PrepareInterfaceOrderFixtures(gameplay, map, footprint, created);
             PrepareSpecialTargetFixtures(gameplay, map, footprint, created);
+            stage = "ship lifecycle fixtures";
+            PrepareShipLifecycleFixtures(gameplay, map, footprint, created);
+            stage = "anomaly selection fixtures";
+            PrepareAnomalySelectionFixtures(gameplay, map, footprint, created);
             foreach (var (thing, _) in cleared)
                 thing.Destroy(DestroyMode.Vanish);
             gameplay.GroundChanges = groundChanges;
