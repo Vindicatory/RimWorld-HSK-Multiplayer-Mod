@@ -266,7 +266,16 @@ internal static partial class HskCommandScenarios
             {
                 if (fixtures != null)
                     sessionsBeforeCase = SessionManagers().SelectMany(manager => manager.AllSessions).ToHashSet();
-                prepared = cases[caseIndex].Prepare(this);
+                int firstCleanup = colonyCleanup.Count;
+                try
+                {
+                    prepared = cases[caseIndex].Prepare(this);
+                }
+                finally
+                {
+                    for (int index = firstCleanup; index < colonyCleanup.Count; index++)
+                        colonyCleanupOwners[index] = cases[caseIndex].Name;
+                }
             }
             if (prepared.Reason != null)
             {
@@ -434,7 +443,7 @@ internal static partial class HskCommandScenarios
             if (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains)) yield return "sessions";
             var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
             if (seed?.PlantCells.Count > 0) yield return "plant-cells";
-            if (HasColonyCleanup()) yield return "colony-state";
+            foreach (var scenario in PendingColonyCleanup()) yield return $"colony-state:{scenario}";
             if (SpawnedSettingGuests().Any()) yield return "setting-guests";
             if (ActiveDlcSettingFixtures().Any()) yield return "dlc-setting-fixtures";
             if (HasStabilizationFixture()) yield return "stabilization-fixture";

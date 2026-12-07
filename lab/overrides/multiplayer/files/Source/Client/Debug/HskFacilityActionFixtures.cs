@@ -17,6 +17,14 @@ internal static partial class HskCommandFixtures
         }
         if (thing.Spawned && thing.TryGetComp<CompPsylinkable>() != null)
             thing.DeSpawn();
+        if (thing.TryGetComp<CompTreeConnection>() is { } tree)
+        {
+            tree.ConnectedPawn?.connections?.connectedThings.Remove(thing);
+            tree.connectedPawn = null;
+            foreach (var dryad in tree.dryads)
+                dryad.connections?.connectedThings.Remove(thing);
+            tree.dryads.Clear();
+        }
         if (!thing.def.destroyable)
         {
             bool allowDestroy = Thing.allowDestroyNonDestroyable;

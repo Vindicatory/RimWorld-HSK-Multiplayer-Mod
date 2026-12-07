@@ -14,13 +14,7 @@ internal static partial class HskCommandFixtures
     private static void PrepareSpecialTargetFixtures(HskFullGameplay game, Map map,
         HskFixtureFootprint<IntVec3> footprint, List<Thing> created)
     {
-        if (ModsConfig.IdeologyActive && DefDatabase<PawnKindDef>.GetNamedSilentFail("Dryad_Basic") is { } kind &&
-            ReserveCell() is { IsValid: true } dryadCell)
-        {
-            var dryad = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true));
-            GenSpawn.Spawn(dryad, dryadCell, map);
-            Keep("dryad", dryad);
-        }
+        PrepareDryad();
 
         PrepareAnimaTree();
 
@@ -35,6 +29,37 @@ internal static partial class HskCommandFixtures
         }
 
         IntVec3 ReserveCell() => CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
+
+        void PrepareDryad()
+        {
+            if (!ModsConfig.IdeologyActive || DefDatabase<PawnKindDef>.GetNamedSilentFail("Dryad_Basic") is not { } kind ||
+                DefDatabase<ThingDef>.GetNamedSilentFail("Plant_TreeGauranlen") is not { } def ||
+                def.GetCompProperties<CompProperties_TreeConnection>() == null)
+                return;
+
+            var site = CandidateCells(map)
+                .Where(cell => cell.InBounds(map) && !cell.Roofed(map))
+                .FirstOrFallback(cell => footprint.TryReserve(new[]
+                {
+                    (cell, HskFixtureSurface.Soil),
+                    (cell + IntVec3.North, HskFixtureSurface.Concrete),
+                    (cell + IntVec3.South, HskFixtureSurface.Concrete),
+                }), IntVec3.Invalid);
+            if (!site.IsValid)
+                return;
+
+            var tree = (Plant)ThingMaker.MakeThing(def);
+            tree.Growth = 1f;
+            Keep("dryad-tree", tree);
+            GenSpawn.Spawn(tree, site, map);
+            var caretaker = SpawnPawn(map, site + IntVec3.North, pawn => pawn.connections != null, created);
+            Keep("dryad-caretaker", caretaker, addCreated: false);
+            var connection = tree.GetComp<CompTreeConnection>();
+            connection.ConnectToPawn(caretaker, 1f);
+            var dryad = connection.GenerateNewDryad(kind);
+            Keep("dryad", dryad);
+            GenSpawn.Spawn(dryad, site + IntVec3.South, map);
+        }
 
         void PrepareAnimaTree()
         {
@@ -99,9 +124,17 @@ internal static partial class HskCommandScenarios
 
         private Thing SpecialTargetFixture(string key) => DeviceFixture("special-" + key);
 
-        private Prepared ToggleDryadHealing() => SpecialTargetFixture("dryad") is Pawn { Spawned: true, connections: { } tracker } pawn
-            ? DeviceToggle(pawn, tracker, "<GetGizmos>b__9_3", tracker.GetGizmos, () => pawn.mindState.returnToHealingPod)
-            : Prepared.Skip("no-dryad-with-healing-control");
+        private Prepared ToggleDryadHealing()
+        {
+            if (SpecialTargetFixture("dryad") is not Pawn { Spawned: true, connections: { } tracker } pawn ||
+                SpecialTargetFixture("dryad-tree") is not { Spawned: true } tree)
+                return Prepared.Skip("no-dryad-and-gauranlen-tree");
+
+            if (!tracker.ConnectedThings.Contains(tree) || pawn.Faction != Faction.OfPlayer)
+                throw new InvalidOperationException("The healing-pod fixture is missing its player faction or Gauranlen connection.");
+
+            return DeviceToggle(pawn, tracker, "<GetGizmos>b__9_3", tracker.GetGizmos, () => pawn.mindState.returnToHealingPod);
+        }
 
         private Prepared ToggleMechTurret() => SettingFixture("carrier") is Pawn { Spawned: true, IsColonyMechPlayerControlled: true } mech &&
             mech.TryGetComp<CompTurretGun>() is { } turret

@@ -13,7 +13,12 @@ internal static partial class HskCommandScenarios
     private sealed partial class Run
     {
         private readonly List<(Func<bool> Pending, Action Restore)> colonyCleanup = new();
-        private bool HasColonyCleanup() => colonyCleanup.Any(cleanup => cleanup.Pending());
+        private readonly Dictionary<int, string> colonyCleanupOwners = new();
+
+        private IEnumerable<string> PendingColonyCleanup() => colonyCleanup.Select((cleanup, index) => (cleanup, index))
+            .Where(entry => entry.cleanup.Pending())
+            .Select(entry => colonyCleanupOwners.GetValueOrDefault(entry.index, "untracked"))
+            .Distinct();
 
         private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> ColonyManagementCases()
         {

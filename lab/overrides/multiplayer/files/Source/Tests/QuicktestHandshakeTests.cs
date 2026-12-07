@@ -8,8 +8,23 @@ public class QuicktestHandshakeTests
     [Test]
     public void QuicktestMakesAJoinPointWhenJoiningAndKeepsTheHostRunningOnDesync()
     {
-        var settings = new ServerSettings { autoJoinPoint = QuicktestHandshake.AutomaticJoinPoints };
+        var settings = QuicktestHandshake.CreateServerSettings();
         Assert.That(settings.autoJoinPoint, Is.EqualTo(AutoJoinPointFlags.Join));
+    }
+
+    [Test]
+    public void QuicktestAllowsGuestFixtureCommandsOnlyOnItsLoopbackServer()
+    {
+        var settings = QuicktestHandshake.CreateServerSettings();
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.directAddress, Does.StartWith("127.0.0.1:"));
+            Assert.That(settings.direct, Is.True);
+            Assert.That(settings.steam || settings.lan, Is.False);
+            Assert.That(settings.debugMode, Is.True);
+            Assert.That(settings.devModeScope, Is.EqualTo(DevModeScope.Everyone));
+            Assert.That(new ServerSettings().devModeScope, Is.EqualTo(DevModeScope.HostOnly));
+        });
     }
 
     [Test]

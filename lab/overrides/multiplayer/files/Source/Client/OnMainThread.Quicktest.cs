@@ -60,15 +60,7 @@ namespace Multiplayer.Client
                 return;
             }
 
-            var settings = new ServerSettings
-            {
-                gameName = "HSK Lab Quicktest",
-                direct = true,
-                directAddress = $"127.0.0.1:{MultiplayerServer.DefaultPort}",
-                lan = false,
-                debugMode = true,
-                autoJoinPoint = QuicktestHandshake.AutomaticJoinPoints,
-            };
+            var settings = QuicktestHandshake.CreateServerSettings();
             if (HostWindow.TryStartLocalServer(settings))
             {
                 quickTestHostStarted = true;

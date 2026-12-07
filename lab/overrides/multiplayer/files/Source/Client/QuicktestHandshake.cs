@@ -7,7 +7,17 @@ namespace Multiplayer.Client;
 internal static class QuicktestHandshake
 {
     internal const string FileName = "Quicktest-Ready.txt";
-    internal const AutoJoinPointFlags AutomaticJoinPoints = AutoJoinPointFlags.Join;
+
+    internal static ServerSettings CreateServerSettings() => new()
+    {
+        gameName = "HSK Lab Quicktest",
+        direct = true,
+        directAddress = $"127.0.0.1:{MultiplayerServer.DefaultPort}",
+        lan = false,
+        debugMode = true,
+        devModeScope = DevModeScope.Everyone,
+        autoJoinPoint = AutoJoinPointFlags.Join,
+    };
 
     internal static void Publish(string path, string token) => File.WriteAllText(path, token + "\n");
 

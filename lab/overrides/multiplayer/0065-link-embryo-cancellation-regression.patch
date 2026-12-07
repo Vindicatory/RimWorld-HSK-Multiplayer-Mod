@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 980cab4..56ccba4 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -89,6 +89,7 @@
+       <Compile Include="../Client/HskLetterIdentity.cs" Link="HskLetterIdentity.cs" />
+       <Compile Include="../Client/Patches/HskPooledInteractionJob.cs" Link="HskPooledInteractionJob.cs" />
+       <Compile Include="../Client/Persistent/HskRitualWindowRouting.cs" Link="HskRitualWindowRouting.cs" />
++      <Compile Include="../Client/Patches/HskEmbryoOrderCleanup.cs" Link="HskEmbryoOrderCleanup.cs" />
+       <Compile Include="../Client/Patches/HskReplayCompatibility.cs" Link="HskReplayCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCeReloadPath.cs" Link="HskCeReloadPath.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
