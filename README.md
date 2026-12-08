@@ -4,14 +4,14 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 
 ## Project progress
 
-**December 8, 2026 · Alpha playtesting · 611 of 652 player commands verified (94%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **41 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
+**December 8, 2026 · Alpha playtesting · 618 of 652 player commands verified (95%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **34 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
 
 | What has been checked? | Result | Scope |
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **575 / 652** commands freshly confirmed, **0 new desyncs** | Before rejoin, 443 scenarios passed, 9 failed and 32 skipped. After rejoin, 445 passed, 8 failed and 31 skipped. Each phase also reused 75 earlier passes. The suite finished **FAIL**. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **469 offline tests passed**, **0** profile preflight errors | 116 lab tests and 353 Multiplayer tests. The updated cleanup for 53 in-game scenarios still awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **566 / 652** commands freshly confirmed, **1 desync** | Quicktest reconnected after a transporter desync and completed both phases. Initial results were 440 passed, 7 failed and 37 skipped. After rejoin, 443 passed, 6 failed and 35 skipped. Each phase reused 75 earlier passes. The suite finished **FAIL**. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **471 offline tests passed**, **0** profile preflight errors | 117 lab tests and 354 Multiplayer tests. The gene-set RNG fix and grouped pass reuse await a paired run. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 
@@ -80,7 +80,7 @@ Before placing the initial fixtures, Quicktest runs the map until at least three
 
 After a desync, Quicktest waits for the diagnostic archive and reconnects automatically. It keeps the interrupted result and resumes the remaining scenarios in the same phase. It rebuilds fixtures and repeats successful setup commands only when a remaining scenario needs them. Repeated failures without progress stop recovery. The report records each desync and archive name.
 
-To reuse earlier results, run `Start-HSK-Host+Client.cmd --test-all --skip-passed`. A reviewed independent scenario becomes eligible after passing on both peers before and after rejoin. Saved passes carry across updates and settings changes. Bill and indexed settings, paired setting edits, static cast orders, and Quarry assignment are eligible. Scenario chains, live checks, fixture setup, cleanup, rejoin, and offline checks run every time. The report counts reused scenarios separately from new command coverage.
+To reuse earlier results, run `Start-HSK-Host+Client.cmd --test-all --skip-passed`. A reviewed independent scenario becomes eligible after passing on both peers before and after rejoin. Saved passes carry across updates and settings changes. Quicktest also checks 14 groups of related letter choices, ideology roles and pawn orders. Every member needs a saved pass before the group can be skipped. For example, a missing prison-bed pass reruns the arrest, capture and prison-bed cases from both peers. Other completed groups can still be skipped. Live checks and their setup commands, cleanup, rejoin and offline checks run every time. Reused scenarios contribute no fresh command coverage.
 
 Run `--test-all` by itself to refresh the history. A pass on both peers in both phases adds the scenario. A failure in either phase removes its saved pass. Scenarios without a conclusive result keep their previous status.
 

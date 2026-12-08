@@ -21,6 +21,9 @@ internal static partial class HskCommandScenarios
             .Select(test => (test.Name, Group: "choice-letters"))
             .Concat(IdeologyRitualCommandCases().Select(test => (test.Name, Group: "ideology-rituals")))
             .Concat(PawnOrderCases().Concat(PawnTreatmentCases()).Select(test => (test.Name, Group: "pawn-orders-and-treatment")))
+            .Concat(new[] { ("mp-trade-deal-controls", "orbital-trade"), ("mp-trade-execute", "orbital-trade"),
+                ("mp-mech-assign-control-group", "mech-control-group"), ("mp-target-monolith-investigate", "monolith-investigation") }
+                .Select(test => (Name: test.Item1, Group: test.Item2)))
             .ToDictionary(test => test.Name, test => test.Group);
 
         private readonly HashSet<string> failedIsolationGroups = new();

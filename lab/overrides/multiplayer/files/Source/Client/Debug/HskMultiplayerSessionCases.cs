@@ -79,6 +79,8 @@ internal static partial class HskCommandScenarios
         {
             case SessionFixtureAction.OpenTrade:
                 var stock = fixtures.ExtraFixtures["mp-trade-stock"];
+                if (fixtures.ExtraFixtures["mp-trade"].TryGetComp<CompPowerTrader>() is { } beaconPower)
+                    beaconPower.PowerOn = true;
                 var trader = DefDatabase<TraderKindDef>.AllDefsListForReading.Where(kind =>
                     kind.orbital && kind.tradeCurrency == TradeCurrency.Silver && kind.WillTrade(stock.def))
                     .OrderBy(kind => kind.defName, StringComparer.Ordinal).First();
@@ -86,10 +88,7 @@ internal static partial class HskCommandScenarios
                 MpTradeSession.TryCreate(fixtures.ScenarioTradeShip, fixtures.Opener, false);
                 break;
             case SessionFixtureAction.CloseTrade:
-                if (Multiplayer.WorldComp.trading.FirstOrDefault(s => s.trader == fixtures.ScenarioTradeShip) is { } trade)
-                    Multiplayer.WorldComp.RemoveTradeSession(trade);
-                fixtures.ScenarioTradeShip?.Depart();
-                fixtures.ScenarioTradeShip = null;
+                CloseFixtureTrade(fixtures);
                 break;
             case SessionFixtureAction.OpenTransport:
                 map.MpComp().CreateTransporterLoadingSession(Faction.OfPlayer,
@@ -160,6 +159,15 @@ internal static partial class HskCommandScenarios
         }
     }
 
+    private static void CloseFixtureTrade(HskFullGameplay fixtures)
+    {
+        if (fixtures.ScenarioTradeShip is not { } ship) return;
+        foreach (var trade in Multiplayer.WorldComp.trading.Where(s => s.trader == ship).ToArray())
+            Multiplayer.WorldComp.RemoveTradeSession(trade);
+        ship.Depart();
+        fixtures.ScenarioTradeShip = null;
+    }
+
     private static TradeShip NewTradeShip(Map map, TraderKindDef trader)
     {
         var ship = new TradeShip(trader);
@@ -206,7 +214,11 @@ internal static partial class HskCommandScenarios
                 return (session != null && Stock() != null && session.playerNegotiator == fixtures.Opener).ToString();
             }
             var steps = new Queue<Step>();
-            steps.Enqueue(SessionFixtureStep(SessionFixtureAction.OpenTrade, Opened, "True"));
+            colonyCleanup.Add((() => fixtures.ScenarioTradeShip != null, () => CloseFixtureTrade(fixtures)));
+            steps.Enqueue(SessionFixtureStep(SessionFixtureAction.OpenTrade, Opened, "True") with
+            {
+                Details = () => $"trade-session={session != null}|stock-listed={session != null && Stock() != null}|negotiator={session?.playerNegotiator == fixtures.Opener}"
+            });
             steps.Enqueue(TransferSelection(1, () => session, Stock, -1));
             if (execute)
             {

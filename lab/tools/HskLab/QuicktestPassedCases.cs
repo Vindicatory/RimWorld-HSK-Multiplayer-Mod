@@ -20,7 +20,7 @@ internal static class QuicktestPassedCases
             var candidates = PreviouslyPassed(run, token);
             File.WriteAllLines(Path.Combine(run, HskQuicktestPassPlan.FileName), HskQuicktestPassPlan.Encode(token, candidates));
             string status = candidates.Length == 0 ? "No saved paired passes to reuse. Running the full in-game suite."
-                : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse passes only for independent scenarios.";
+                : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse independent passes and complete reviewed scenario families.";
             File.AppendAllText(report, status + Environment.NewLine);
             output.WriteLine(status);
         }

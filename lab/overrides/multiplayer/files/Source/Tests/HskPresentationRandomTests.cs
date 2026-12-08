@@ -41,6 +41,29 @@ namespace Verse
     }
 }
 
+namespace RimWorld
+{
+    internal sealed class GeneSet(params ushort[] ids)
+    {
+        public sealed record Gene(ushort shortHash);
+        public List<Gene> GenesListForReading { get; } = ids.Select(id => new Gene(id)).ToList();
+        private string? name;
+        public string Label
+        {
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            get { if (string.IsNullOrEmpty(name)) GenerateName(); return name!; }
+        }
+        public bool ThrowOnGenerate;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void GenerateName()
+        {
+            name = Rand.Next().ToString();
+            if (ThrowOnGenerate) throw new InvalidOperationException();
+        }
+    }
+}
+
 namespace Multiplayer.Tests
 {
     public class HskPresentationRandomTests
@@ -53,6 +76,7 @@ namespace Multiplayer.Tests
             harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch)).Patch();
             harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.SnowMeshRefresh)).Patch();
             harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.PawnSilhouette)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPresentationRandomPatch.GeneSetName)).Patch();
         }
 
         [OneTimeTearDown]
@@ -113,6 +137,28 @@ namespace Multiplayer.Tests
             Client.Multiplayer.reloading = false;
             grid.SetDepth(0.5f, 0.51f);
             Assert.That(Rand.Next(), Is.EqualTo(103));
+        }
+
+        [Test]
+        public void CachedAndUncachedGeneLabelsAgreeWithoutSpendingCommandRandomness()
+        {
+            var warm = new GeneSet(2, 7);
+            var cold = new GeneSet(2, 7);
+            _ = warm.Label;
+            Rand.State = 782;
+            Assert.That(cold.Label, Is.EqualTo(warm.Label));
+            Assert.That(new GeneSet(2, 8).Label, Is.Not.EqualTo(warm.Label));
+            Assert.That(Rand.State, Is.EqualTo(782));
+            Assert.Throws<InvalidOperationException>(() => { _ = new GeneSet(2) { ThrowOnGenerate = true }.Label; });
+            Assert.That(Rand.State, Is.EqualTo(782));
+            Assert.That(DeferredStackTracing.ignoreTraces, Is.Zero);
+            var explicitlyNamed = new GeneSet(2);
+            explicitlyNamed.GenerateName();
+            Assert.That(explicitlyNamed.Label, Is.EqualTo("783"));
+            Assert.That(Rand.State, Is.EqualTo(783));
+            Client.Multiplayer.Client = null;
+            _ = new GeneSet(2).Label;
+            Assert.That(Rand.State, Is.EqualTo(784));
         }
 
         [Test]

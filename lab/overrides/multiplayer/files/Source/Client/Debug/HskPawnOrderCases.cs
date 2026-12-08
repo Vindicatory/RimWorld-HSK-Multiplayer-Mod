@@ -237,7 +237,17 @@ internal static partial class HskCommandScenarios
                 {
                     var action = control != null ? control() : FloatMenuMakerMap.ChoicesAtFor(cell.ToVector3Shifted(), actor)
                         .Select(option => option.action).SingleOrDefault(candidate => candidate?.Method == method);
-                    if (action?.Method != method) throw new InvalidOperationException($"No enabled native option for {method.Name} at {cell}.");
+                    if (action?.Method != method)
+                    {
+                        var carried = actor.carryTracker.CarriedThing as Pawn;
+                        var bed = cell.GetThingList(map).OfType<Building_Bed>().FirstOrDefault();
+                        string bedInfo = carried == null || bed == null ? "" :
+                            $" carried={carried.thingIDNumber} capturable={carried.CanBeCaptured()} owner={bed.ForOwnerType}" +
+                            $" prisonCell={bed.Position.IsInPrisonCell(map)} usable={RestUtility.CanUseBedNow(bed, carried, false, true, GuestStatus.Prisoner)}" +
+                            $" validPrisonBed={RestUtility.IsValidBedFor(bed, carried, actor, false, true, true, GuestStatus.Prisoner)}" +
+                            $" reachable={actor.CanReach(bed, PathEndMode.ClosestTouch, Danger.Deadly)}";
+                        throw new InvalidOperationException($"No enabled native option for {method.Name} at {cell}.{bedInfo}");
+                    }
                     action();
                 }
                 finally

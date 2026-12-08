@@ -93,6 +93,24 @@ internal static class HskPresentationRandomPatch
         Rand.PopState();
     }
 
+    [HarmonyPatch(typeof(GeneSet), nameof(GeneSet.Label), MethodType.Getter)]
+    internal static class GeneSetName
+    {
+        static void Prefix(GeneSet __instance, string ___name, out bool __state)
+        {
+            __state = SharedGame && string.IsNullOrEmpty(___name);
+            if (!__state) return;
+            // Trade, caravans and transporters compare these cached labels when grouping cargo.
+            int seed = 17;
+            foreach (var gene in __instance.GenesListForReading)
+                seed = unchecked(seed * 31 + gene.shortHash);
+            Rand.PushState(seed);
+            DeferredStackTracing.ignoreTraces++;
+        }
+
+        static void Finalizer(bool __state) => HskPresentationRandomPatch.Finalizer(__state);
+    }
+
     [HarmonyPatch]
     internal static class PawnSilhouette
     {

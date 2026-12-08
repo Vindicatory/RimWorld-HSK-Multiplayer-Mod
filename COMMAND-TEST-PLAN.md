@@ -8,6 +8,8 @@ Keep setup, actions, and assertions together in one scenario when they share sta
 
 Use a separate fixture when two scenarios check different effects on the same kind of object. The containment cancellation and transfer destination scenarios use separate platform and pawn fixtures. When a live check intentionally needs an earlier command, declare the dependency in `HskQuicktestResumePlan`. Recovery rebuilds the full prerequisite chain, and a failed setup skips the checks that depend on it.
 
+For related alternatives with per-scenario cleanup, register their names together in `HskQuicktestResumePlan.reuseFamilies`. Both peers reuse a group only when every member has a saved paired pass and still has a cleanup boundary. Keep live prerequisites outside these groups.
+
 The static audit found 488 command-related rows across 44 of the 148 active packages. It found 154 rows with registration evidence and 334 rows requiring review. Several rows can describe the same action, and controls generated from definitions or runtime context can require discovery in the game. Use the inventory milestone to establish the number of distinct actions. The paired registries contain 53 native Combat Extended player registrations. Defensive Positions contributed six registrations to the initial inventory.
 
 ## Build the command inventory

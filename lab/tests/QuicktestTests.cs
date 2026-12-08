@@ -362,8 +362,21 @@ public class QuicktestTests
         string[] independent = { "mp-bill-paused", "ce-melee-equipment", "ce-melee-impact" };
         var candidates = independent.Append("unreviewed-case").Append("mp-session-cleanup");
 
-        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Reusable(candidates, independent),
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Reusable(candidates, independent, Array.Empty<string>()),
             Is.EqualTo(new[] { "mp-bill-paused" }));
+    }
+
+    [Test]
+    public void ReuseRequiresEveryMemberOfAnIsolatedFamilyAndIsStableOnTheReceivingPeer()
+    {
+        string[] scopes = { "mp-letter-joiner-accept", "mp-letter-joiner-reject", "mp-letter-ransom-accept", "mp-letter-ransom-reject" };
+        var candidates = scopes.Take(3).Append("mp-bill-paused").Append("mp-session-cleanup").ToArray();
+        string[] independent = { "mp-bill-paused", "mp-letter-ransom-accept" };
+        var expected = new[] { "mp-bill-paused", "mp-letter-joiner-accept", "mp-letter-joiner-reject" };
+        var actual = Multiplayer.Client.HskQuicktestResumePlan.Reusable(candidates, independent, scopes);
+        Assert.That(actual, Is.EqualTo(expected));
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Reusable(actual, independent, scopes), Is.EqualTo(expected));
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Reusable(candidates, independent, scopes.Skip(1)), Is.EqualTo(new[] { "mp-bill-paused" }));
     }
 
     [Test]

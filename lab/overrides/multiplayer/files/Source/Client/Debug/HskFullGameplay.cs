@@ -306,6 +306,12 @@ internal sealed class HskFullGameplay
             int loaded = (int)magazine.GetValue(rifleAmmo);
             if (loaded > 0 && loaded == (int)AccessTools.Property(rifleAmmo.GetType(), "MagSize").GetValue(rifleAmmo))
                 Report("ce-rifle-magazine-refilled", "PASS", $"rifle={Rifle.thingIDNumber}|rounds={loaded}|tick={map.AsyncTime().mapTicks}|rng={map.AsyncTime().randState:X16}", report);
+            else if (timedOut)
+            {
+                var shooter = Formation[0];
+                Report("ce-rifle-magazine-refilled", "FAIL", $"reload-timeout:rifle={Rifle.thingIDNumber}|rounds={loaded}" +
+                    $"|equipped={shooter.equipment?.Primary == Rifle}|downed={shooter.Downed}|job={shooter.CurJobDef?.defName ?? "none"}", report);
+            }
         }
         if (!MeleeAttackOrdered)
             Report("ce-melee-impact", "SKIP", "melee-order-unconfirmed", report);
