@@ -1,26 +1,25 @@
 # RimWorld HSK Multiplayer Lab
 
-Build and run an isolated Windows test setup for Hardcore SK (HSK) and RimWorld Multiplayer. The repository stores scripts and compatibility overrides. Downloads, build outputs, game copies, settings, logs, and saves are stored under the Git-ignored `.lab/` directory.
-
-Run the two game launchers from the repository root. Scripts, source overrides, tests, and project notes are in `lab/`. The commands below use paths relative to the repository root.
+This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore SK. Players can download **v0.1.0-alpha.2** for RimWorld **1.5.4409** and follow the installation guide in the release. The Windows lab in this repository is for building the patch and testing it with a host and a client. [Download and install the alpha](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.2)
 
 ## Project progress
 
-**~60% · Combat and recovery · Closed alpha** `██████░░░░`
+**December 8, 2026 · Alpha playtesting · 611 of 652 player commands verified (94%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **41 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
 
-Quicktest supports shared-colony co-op, Combat Extended combat, saving, and reconnecting. The closed alpha focuses on longer sessions on separate PCs and recovery after desyncs. [Latest verification](PROGRESS.md#latest-verification)
+| What has been checked? | Result | Scope |
+| --- | --- | --- |
+| 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
+| 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
+| 🟡 Latest paired run | **575 / 652** commands freshly confirmed, **0 new desyncs** | Before rejoin, 443 scenarios passed, 9 failed and 32 skipped. After rejoin, 445 passed, 8 failed and 31 skipped. Each phase also reused 75 earlier passes. The suite finished **FAIL**. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **469 offline tests passed**, **0** profile preflight errors | 116 lab tests and 353 Multiplayer tests. The updated cleanup for 53 in-game scenarios still awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
 
-| Progress | Milestone | What counts as done | Status |
-| ---: | --- | --- | --- |
-| 0% | Test setup | Build and launch an isolated HSK profile with Multiplayer. | ✅ Done |
-| 10% | Connection and load | Start the host and client, connect, and load the same colony. | ✅ Done |
-| 25% | Stable join | Start three fresh sessions and stay in sync after unpausing each one. | 🟡 Partially verified |
-| 40% | Basic co-op | Both players issue orders and run one colony for 30 minutes without a desync. | 🟡 Partially verified |
-| **60%** | **Combat and recovery** | Finish a Combat Extended encounter, save and reload the session, and reconnect the second player without a desync. | **🟠 Current** |
-| 80% | Multiple settlements | Play from two PCs with two settlements in one faction. Switch maps, send a caravan, and reconnect while both maps are active. | ⬜ Pending |
-| 100% | Stable release | Complete repeated multi-hour co-op sessions on the pinned HSK profile, including combat, saves, reconnects, and multiple settlements, with no crashes or desyncs in those runs. | ⬜ Pending |
+**What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 
-Overall progress is an estimate. The milestone checks track repeatable gameplay on the [pinned versions](#prepare-a-fresh-workspace).
+| Readiness milestone | Evidence still needed |
+| --- | --- |
+| 🟠 **~60% · One shared colony** | Repeat fresh joins and play 30–60 minutes with both players issuing orders. Finish a CE fight, save, reload, reconnect, and continue. |
+| ⚪ **80% · Two settlements** | Keep both maps active, switch between them, send a caravan, and reconnect from the second PC. |
+| ⚪ **100% · Stable release** | Repeat multi-hour co-op sessions with combat, saves, reconnects, and multiple settlements without crashes or desyncs. |
 
 ## Mod compatibility
 
