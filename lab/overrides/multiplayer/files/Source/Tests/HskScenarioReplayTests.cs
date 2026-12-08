@@ -4,6 +4,15 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [TestCase(true, false, true, false, false, true)]
+    [TestCase(true, true, true, false, false, false)]
+    [TestCase(true, false, false, false, false, false)]
+    [TestCase(true, false, true, true, true, false)]
+    [TestCase(false, false, true, false, false, false)]
+    public void OnlyAnUnavailableAndUnissuedBurstIsSkipped(bool burst, bool reserved, bool searched,
+        bool found, bool issued, bool skip) =>
+        Assert.That(HskLiveCheckBudget.MissingFiringLane(burst, reserved, searched, found, issued), Is.EqualTo(skip));
+
     [TestCase(-1435, true, false)]
     [TestCase(-1435, false, true)]
     [TestCase(15, false, false)]

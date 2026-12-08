@@ -88,11 +88,31 @@ namespace Multiplayer.Tests
             var plan = new HskFixtureFootprint<int>((cell, _) => cell != 8, (cell, _) => prepared.Add(cell));
             int[] Lane(int target) => target == 9 ? new[] { 7, 8, 9 } : new[] { 3, 4, 5 };
 
-            Assert.That(plan.TryReserveFirstRoute(new[] { 1, 2 }, new[] { 9, 5 }, Lane, out int target), Is.True);
+            Assert.That(plan.TryReserveFirstRoute(new[] { 1, 2 }, new[] { 9, 5 }, Lane, _ => Array.Empty<int>(), -1, out int target), Is.True);
             Assert.That(target, Is.EqualTo(5));
             Assert.That(prepared, Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
             Assert.That(plan.TryReserve(new[] { 4, 6 }), Is.False);
             Assert.That(plan.TryReserve(new[] { 6, 7 }), Is.True);
+        }
+
+        [Test]
+        public void FiringLaneCanCrossUnpavableGroundAndLeavesItsSafetyMarginUntouched()
+        {
+            var prepared = new List<(int, HskFixtureSurface)>();
+            var plan = new HskFixtureFootprint<int>((cell, surface) => cell == 1 ||
+                cell == 2 && surface == HskFixtureSurface.FiringLine ||
+                cell == 3 && surface == HskFixtureSurface.SafetyMargin,
+                (cell, surface) => prepared.Add((cell, surface)));
+            int[] Path(int target) => new[] { 1, target };
+            int[] Margin(int cell) => new[] { cell, 3 };
+
+            Assert.That(plan.TryReserveFirstRoute(new[] { 1 }, new[] { 8 }, Path, Margin, -1, out int missing), Is.False);
+            Assert.That(missing, Is.EqualTo(-1));
+            Assert.That(prepared, Is.Empty);
+            Assert.That(plan.TryReserveFirstRoute(new[] { 1 }, new[] { 8, 2 }, Path, Margin, -1, out int target), Is.True);
+            Assert.That(target, Is.EqualTo(2));
+            Assert.That(prepared, Is.EqualTo(new[] { (1, HskFixtureSurface.Concrete), (2, HskFixtureSurface.FiringLine) }));
+            Assert.That(plan.TryReserve(new[] { 3 }, HskFixtureSurface.SafetyMargin), Is.False);
         }
 
         [TestCase(25f, 100)]

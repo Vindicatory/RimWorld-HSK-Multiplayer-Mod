@@ -1,11 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
 
 namespace Multiplayer.Client.Saving;
 
 internal static class ReloadInspector
 {
+    // The theme stores the selected clip, then looks up the main-menu player inside a try block.
+    internal static bool GuardEntrySongPlayer(List<CodeInstruction> code, FieldInfo clip, Type current, MethodInfo canPlay, ILGenerator il)
+    {
+        int lookup = code.FindIndex(op => op.opcode == OpCodes.Ldtoken && Equals(op.operand, current));
+        if (lookup < 1 || !code[lookup - 1].StoresField(clip)) return false;
+        int exit = code.FindIndex(lookup, op => op.opcode == OpCodes.Leave || op.opcode == OpCodes.Leave_S);
+        if (exit < 0) return false;
+        var done = il.DefineLabel();
+        code[exit].labels.Add(done);
+        code.InsertRange(lookup, new[] {
+            new CodeInstruction(OpCodes.Call, canPlay).MoveLabelsFrom(code[lookup]),
+            new CodeInstruction(OpCodes.Brfalse, done)
+        });
+        return true;
+    }
+
     internal static Type Restore<T>(IEnumerable<T> resolved, Predicate<T> onMap,
         Action<T> select, Type previousTab, Predicate<Type> visible)
     {

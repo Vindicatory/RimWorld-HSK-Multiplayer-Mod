@@ -2,6 +2,9 @@ namespace Multiplayer.Client;
 
 internal static class HskLiveCheckBudget
 {
+    internal static bool MissingFiringLane(bool awaitingBurst, bool reserved, bool searched, bool found, bool issued) =>
+        awaitingBurst && !reserved && searched && !found && !issued;
+
     // A refill can complete on the tick the reload job loses its time extension.
     internal static bool CanObserveTurret(bool timedOut, bool awaitingReload) => !timedOut || awaitingReload;
 

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Multiplayer.Client;
 
-internal enum HskFixtureSurface { Concrete, Soil, Existing }
+internal enum HskFixtureSurface { Concrete, Soil, Existing, FiringLine, SafetyMargin }
 
 internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> clear,
     Action<T, HskFixtureSurface> prepare = null)
@@ -23,22 +23,29 @@ internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> cl
         reserved.UnionWith(footprint.Select(site => site.Cell));
         if (prepare != null)
             foreach (var (cell, surface) in footprint)
-                prepare(cell, surface);
+                if (surface != HskFixtureSurface.SafetyMargin)
+                    prepare(cell, surface);
         return true;
     }
 
     internal bool TryReserveFirstRoute(IEnumerable<T> worksite, IEnumerable<T> destinations,
-        Func<T, IEnumerable<T>> route, out T destination)
+        Func<T, IEnumerable<T>> route, Func<T, IEnumerable<T>> margin, T invalid, out T destination)
     {
-        var site = worksite.ToArray();
+        destination = invalid;
+        var site = worksite.Distinct().ToArray();
+        if (site.Any(cell => !CanReserve(cell, HskFixtureSurface.Concrete))) return false;
         foreach (var candidate in destinations)
         {
-            if (!TryReserve(site.Concat(route(candidate))))
-                continue;
+            var path = route(candidate).Distinct().ToArray();
+            var line = path.Except(site).ToArray();
+            if (line.Any(cell => !CanReserve(cell, HskFixtureSurface.FiringLine))) continue;
+            var buffer = path.SelectMany(margin).Except(site).Except(line);
+            if (!TryReserve(site.Select(cell => (cell, HskFixtureSurface.Concrete))
+                .Concat(line.Select(cell => (cell, HskFixtureSurface.FiringLine)))
+                .Concat(buffer.Select(cell => (cell, HskFixtureSurface.SafetyMargin))))) continue;
             destination = candidate;
             return true;
         }
-        destination = default;
         return false;
     }
 

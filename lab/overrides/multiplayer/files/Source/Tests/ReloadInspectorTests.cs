@@ -1,11 +1,52 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
+using HarmonyLib;
 using Multiplayer.Client.Saving;
 
 namespace Multiplayer.Tests;
 
 public class ReloadInspectorTests
 {
+    private sealed class Song { public int clip; }
+    private static bool HasMenuPlayer(bool available) => available;
+
+    [TestCase(true, 3)]
+    [TestCase(false, 2)]
+    public void ThemeStillSetsTheClipWhenItsMenuPlayerIsAbsent(bool player, int expected)
+    {
+        var method = new DynamicMethod("entrySong", typeof(void), new[] { typeof(Song), typeof(bool) }, typeof(Song), true);
+        var il = method.GetILGenerator();
+        var clip = AccessTools.Field(typeof(Song), nameof(Song.clip));
+        var end = il.BeginExceptionBlock();
+        var code = new List<CodeInstruction> {
+            new(OpCodes.Ldarg_0), new(OpCodes.Ldc_I4_2), new(OpCodes.Stfld, clip),
+            new(OpCodes.Ldtoken, typeof(Song)), new(OpCodes.Pop),
+            new(OpCodes.Ldarg_0), new(OpCodes.Ldc_I4_3), new(OpCodes.Stfld, clip), new(OpCodes.Leave, end)
+        };
+        // Bind the runtime state probe to the second argument in this stand-in.
+        Assert.That(ReloadInspector.GuardEntrySongPlayer(code, clip, typeof(Song),
+            AccessTools.Method(typeof(ReloadInspectorTests), nameof(HasMenuPlayer)), il), Is.True);
+        foreach (var op in code)
+        {
+            foreach (var label in op.labels) il.MarkLabel(label);
+            switch (op.operand)
+            {
+                case System.Reflection.MethodInfo called: il.Emit(OpCodes.Ldarg_1); il.Emit(op.opcode, called); break;
+                case System.Reflection.FieldInfo field: il.Emit(op.opcode, field); break;
+                case Type type: il.Emit(op.opcode, type); break;
+                case Label label: il.Emit(op.opcode, label); break;
+                default: il.Emit(op.opcode); break;
+            }
+        }
+        il.BeginFinallyBlock();
+        il.EndExceptionBlock();
+        il.Emit(OpCodes.Ret);
+        var song = new Song();
+        ((Action<Song, bool>)method.CreateDelegate(typeof(Action<Song, bool>)))(song, player);
+        Assert.That(song.clip, Is.EqualTo(expected));
+    }
+
     [Test]
     public void ChoosesTheSameEligibleBioSubjectFromEitherPawnOrder()
     {

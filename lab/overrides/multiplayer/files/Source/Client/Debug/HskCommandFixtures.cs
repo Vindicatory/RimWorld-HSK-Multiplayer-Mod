@@ -136,9 +136,8 @@ internal static partial class HskCommandFixtures
             var turretCells = FindBuildingSite(map, footprint, turretDef, CandidateCells(map)
                 .Distinct().OrderByDescending(cell => cell.DistanceToSquared(map.Center) >= 625 && !cell.CloseToEdge(map, 16)),
                 reserveSite: (cells, origin) => footprint.TryReserveFirstRoute(cells,
-                    GenAdj.CardinalDirections.Select(direction => origin + direction * 12)
-                        .OrderByDescending(cell => cell.DistanceToSquared(map.Center)),
-                    target => FiringLane(origin, target), out firingCell));
+                    FiringTargets(origin, map.Center), target => GenSight.PointsOnLineOfSight(origin, target),
+                    point => GenRadial.RadialCellsAround(point, 3f, true), IntVec3.Invalid, out firingCell));
             if (!turretCells.Building.IsValid)
                 turretCells = ReserveBuilding(map, footprint, turretDef);
             var crateCells = ReserveBuilding(map, footprint, crateDef, dropMargin: 1);
@@ -313,9 +312,14 @@ internal static partial class HskCommandFixtures
     private static bool CanPrepareGround(Map map, HashSet<IntVec3> impacts, IntVec3 cell, HskFixtureSurface surface,
         bool clearNaturalThings, bool allowFogged = false)
     {
-        if (!cell.InBounds(map) || (!allowFogged && cell.Fogged(map)) || impacts.Contains(cell) || map.zoneManager.ZoneAt(cell) != null ||
-            cell.GetThingList(map).Any(thing => !clearNaturalThings || !CanClearForFixture(thing)))
+        if (!cell.InBounds(map) || (!allowFogged && cell.Fogged(map)) || impacts.Contains(cell) || map.zoneManager.ZoneAt(cell) != null)
             return false;
+        if (surface == HskFixtureSurface.SafetyMargin)
+            return cell.GetThingList(map).All(thing => CanClearForFixture(thing) ||
+                thing.Faction == null && (thing.def.building?.isNaturalRock == true || thing.def.IsWithinCategory(ThingCategoryDefOf.Chunks)));
+        if (cell.GetThingList(map).Any(thing => !clearNaturalThings || !CanClearForFixture(thing)))
+            return false;
+        if (surface == HskFixtureSurface.FiringLine) return true;
 
         var terrain = cell.GetTerrain(map);
         var desired = FixtureTerrain(surface);
@@ -589,9 +593,11 @@ internal static partial class HskCommandFixtures
         return (IntVec3.Invalid, IntVec3.Invalid);
     }
 
-    private static IEnumerable<IntVec3> FiringLane(IntVec3 origin, IntVec3 target) =>
-        new CellRect(Math.Min(origin.x, target.x), Math.Min(origin.z, target.z),
-            Math.Abs(origin.x - target.x) + 1, Math.Abs(origin.z - target.z) + 1).ExpandedBy(3).Cells;
+    private static IEnumerable<IntVec3> FiringTargets(IntVec3 origin, IntVec3 center) =>
+        from length in new[] { 12, 8, 4 }
+        from cell in GenAdj.AdjacentCells.Select(direction => origin + direction * length)
+            .OrderByDescending(target => target.DistanceToSquared(center))
+        select cell;
 
     private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)
         .Concat(CellRect.WholeMap(map).Cells).Where(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8));

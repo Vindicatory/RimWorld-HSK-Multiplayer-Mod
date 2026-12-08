@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Multiplayer.Client.Saving;
 using RimWorld;
@@ -87,6 +90,25 @@ internal static class RimThemesReload
                 Rand.PopState();
             }
         }
+    }
+
+    [HarmonyPatch]
+    private static class EntrySong
+    {
+        static MethodBase TargetMethod() => themes == null ? null : AccessTools.DeclaredMethod(themes, "changeSongTheme");
+        static bool Prepare() => TargetMethod() != null;
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            if (!ReloadInspector.GuardEntrySongPlayer(code, AccessTools.Field(typeof(SongDef), nameof(SongDef.clip)),
+                typeof(Current), AccessTools.DeclaredMethod(typeof(EntrySong), nameof(CanPlay)), generator))
+                Log.Warning("HSK could not locate the RimThemesLite entry song player.");
+            return code;
+        }
+
+        private static bool CanPlay() => Multiplayer.Client == null ||
+            (Current.Root_Entry != null && Current.Root_Entry.musicManagerEntry?.audioSource != null);
     }
 
     [HarmonyPatch]

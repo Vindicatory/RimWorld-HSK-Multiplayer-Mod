@@ -425,9 +425,11 @@ internal sealed class HskFullGameplay
             {
                 bool burstCompleted = reported.Contains(Burst);
                 string state = TurretTimeoutEvidence();
-                Report(burstCompleted ? Reload : Burst, "FAIL", state, report);
+                bool unavailable = HskLiveCheckBudget.MissingFiringLane(!burstCompleted && turretStage == TurretStage.Burst,
+                    firingCell.IsValid, nextShotSearch > 0, shotCell.IsValid, replay != null);
+                Report(burstCompleted ? Reload : Burst, unavailable ? "SKIP" : "FAIL", state, report);
                 if (!burstCompleted)
-                    Report(Reload, "SKIP", "burst-failed", report);
+                    Report(Reload, "SKIP", unavailable ? "no-firing-lane" : "burst-failed", report);
             }
             End("live-test-timeout", "FAIL", report);
         }
@@ -447,15 +449,20 @@ internal sealed class HskFullGameplay
                     return;
                 nextShotSearch = TickPatch.Timer + 30;
                 var gun = AccessTools.Property(Turret.GetType(), "AttackVerb")?.GetValue(Turret) as Verb;
+                if (gun == null)
+                {
+                    TurretBurstFailed("turret-attack-verb-unavailable", report);
+                    return;
+                }
                 var origin = Turret.Position;
                 int centerDistance = origin.DistanceToSquared(map.Center);
                 var otherPawns = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != Operator).Select(pawn => pawn.Position).ToArray();
-                float range = Math.Min(gun?.EffectiveRange ?? 18f, GenRadial.MaxRadialPatternRadius - 1f);
+                float range = Math.Min(gun.EffectiveRange, GenRadial.MaxRadialPatternRadius - 1f);
                 shotCell = HskFixtureFootprint<IntVec3>.BurstTargets(GenRadial.RadialCellsAround(Turret.Position, range, false),
                         cell => cell.DistanceToSquared(origin), cell => cell.DistanceToSquared(map.Center) > centerDistance)
                     .Prepend(firingCell).Distinct()
                     .FirstOrFallback(cell => cell.IsValid && cell.InBounds(map) &&
-                        cell.GetThingList(map).All(thing => thing is Plant or Filth) && gun?.CanHitTarget(cell) == true &&
+                        cell.GetThingList(map).All(thing => thing is Plant or Filth) && gun.CanHitTarget(cell) &&
                         !GenSight.PointsOnLineOfSight(origin, cell).Any(point =>
                             otherPawns.Any(pawnCell => pawnCell.DistanceToSquared(point) <= 9)), IntVec3.Invalid);
                 if (!shotCell.IsValid)
