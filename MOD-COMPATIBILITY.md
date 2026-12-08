@@ -33,6 +33,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Combat Extended - Extended Loadout | `pirateby.ce.extendedloadout` | 🟡 Partially verified | Enabled | The item picker and loadout column edits passed before and after rejoin. |
 | Performance Optimizer | `taranchuk.performanceoptimizer` | 🟠 Fix awaiting retest | Enabled | The pinned profile permits only seasonal plant tint caching and plant sway shaders. Preflight verifies the optimizer binary and both peers' settings. [Allowlist](lab/PERFORMANCE-OPTIMIZER.md) |
 | Simple FX: Smoke | `owlchemist.simplefx.smoke2` | 🟠 Fix awaiting retest | Enabled | Smoke fleck creation uses presentation RNG in multiplayer. Repeat with different camera or map views. |
+| Simple sidearms | `petetimessix.simplesidearms` | 🟠 Fix awaiting retest | Enabled | Desync 70 involved an automatic weapon swap after rejoin. Interface reads and inventory candidate order now have offline regressions. Repeat combat wait with multiple carried weapons. [Evidence](PROGRESS.md#latest-desync-and-open-evidence) |
 | Skynet | `skyarkhangel.skynet` | 🟠 Fix awaiting retest | Enabled | Corpse ticks and reanimation use their owning or incident map. Repeat the resurrection scenario with different views. |
 | RimThemesLite | `skyarkhangel.rimthemeslite` | 🟡 Partially verified | Enabled | The host's local theme and pawn inspector passed the reload check. |
 | Combat Extended | `ceteam.combatextended` | 🟡 Partially verified | Enabled | Fire modes, ammo selection, CIWS, attachments, and live turret bursts passed in both phases. Manual turret reload timed out initially and passed after rejoin. |
@@ -158,7 +159,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | Scattered Flames | `owlchemist.scatteredflames` | ⚪ Unknown |
 | SeedsPlease | `notfood.seedsplease` | ⚪ Unknown |
 | Sensible Bed Ownership | `sensiblebedownership.1trickpwnyta` | ⚪ Unknown |
-| Simple sidearms | `petetimessix.simplesidearms` | ⚪ Unknown |
 | Social Interface | `dimonsever000.socialinterface.specific` | ⚪ Unknown |
 | Survival Tools Lite | `skyarkhangel.survivaltoolslite` | ⚪ Unknown |
 | Take It To Storage! | `legodude17.htsb` | ⚪ Unknown |

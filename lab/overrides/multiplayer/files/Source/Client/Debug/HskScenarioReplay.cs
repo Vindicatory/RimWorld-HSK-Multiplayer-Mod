@@ -5,6 +5,8 @@ internal static class HskLiveCheckBudget
     // A refill can complete on the tick the reload job loses its time extension.
     internal static bool CanObserveTurret(bool timedOut, bool awaitingReload) => !timedOut || awaitingReload;
 
+    internal static bool ActiveReloadToil(int ticksLeft, bool moving) => moving || ticksLeft > 0;
+
     internal static bool Expired(int mapTicks, int sessionTicks, bool full, bool reloadInProgress = false) => full
         ? mapTicks >= (reloadInProgress ? 2400 : 1800) || sessionTicks >= 7200
         : sessionTicks >= 900;

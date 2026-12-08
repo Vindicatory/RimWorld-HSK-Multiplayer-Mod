@@ -109,6 +109,7 @@ internal sealed class HskFullGameplay
     internal Pawn Salvager { get; }
     internal Pawn[] Formation { get; }
     internal Building MeleeTarget { get; }
+    internal Pawn UnnaturalCorpseCopy { get; set; }
     private readonly int targetHitPoints;
     private readonly ThingComp rifleAmmo;
     internal bool RifleReloadOrdered;
@@ -196,7 +197,8 @@ internal sealed class HskFullGameplay
 
     internal bool ReloadInProgress => turretStage == TurretStage.Reload && !reported.Contains(Reload) &&
         replay?.Tick >= 0 && Operator.CurJob is { def.defName: "ReloadTurret" } job && job.targetA.Thing == Turret &&
-        Operator.jobs.curDriver is { ticksLeftThisToil: > 0 };
+        Operator.jobs.curDriver is { } driver &&
+        HskLiveCheckBudget.ActiveReloadToil(driver.ticksLeftThisToil, Operator.pather?.Moving == true);
 
     internal void RetireAutoloaderFixture(Map fixtureMap)
     {
@@ -259,7 +261,11 @@ internal sealed class HskFullGameplay
         }, pawn => pawn.thingIDNumber, ids);
         foreach (var pawn in heldPawns) pawn.Destroy(DestroyMode.Vanish);
         foreach (var pawn in retired.OfType<Pawn>())
+        {
             StopFixtureJob(pawn);
+            // A cooldown can retain its weapon verb even after the attack job has ended.
+            pawn.stances?.CancelBusyStanceHard();
+        }
         foreach (var thing in retired)
             HskCommandFixtures.DestroyFullFixture(thing);
         if (loadedMap.zoneManager.ZoneAt(stockpileCell) is Zone_Stockpile { label: HskHaulScenario.StockpileLabel } stockpile)

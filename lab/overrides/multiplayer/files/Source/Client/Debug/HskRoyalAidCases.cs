@@ -96,7 +96,7 @@ internal static partial class HskCommandScenarios
     {
         pawn.holdingOwner?.Remove(pawn);
         if (!pawn.Destroyed) pawn.Destroy(DestroyMode.Vanish);
-        foreach (var table in PawnSaveTables()) table.Remove(pawn);
+        HskFixtureCleanup.ForgetPawn(PawnSaveTables(), pawn);
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]

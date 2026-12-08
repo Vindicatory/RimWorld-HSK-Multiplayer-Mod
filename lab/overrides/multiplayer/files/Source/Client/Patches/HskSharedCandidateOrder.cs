@@ -13,6 +13,22 @@ internal static class HskSharedCandidateOrder
 {
     private static bool Shared => Multiplayer.reloading || (Multiplayer.Client != null && !Multiplayer.InInterface);
 
+    [HarmonyPatch]
+    private static class SidearmsDecision
+    {
+        static bool Prepare() => TargetMethod() != null;
+        static MethodBase TargetMethod() => AccessTools.TypeByName("PeteTimesSix.SimpleSidearms.Utilities.WeaponAssingment") is { } type
+            ? AccessTools.DeclaredMethod(type, "equipBestWeaponFromInventoryByPreference") : null;
+
+        static void Prefix(Pawn __0)
+        {
+            if (!HskCandidateDiagnostics.Collecting || __0?.inventory?.innerContainer is not { } contents)
+                return;
+            var weapons = contents.Where(item => item.def.IsWeapon).OrderBy(item => item.thingIDNumber);
+            HskCandidateDiagnostics.Observe($"sidearms pawn={__0.thingIDNumber} job={__0.CurJob?.def?.defName} drafted={__0.Drafted} primary={__0.equipment?.Primary?.thingIDNumber} inventory=[{string.Join(",", weapons.Select(item => $"{item.thingIDNumber}x{item.stackCount}"))}]");
+        }
+    }
+
     [HarmonyPatch(typeof(DamageWorker), nameof(DamageWorker.ExplosionAffectCell))]
     private static class Blast
     {

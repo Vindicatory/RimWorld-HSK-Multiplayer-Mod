@@ -467,7 +467,7 @@ internal static partial class HskCommandScenarios
             string remaining = null;
             var cleanup = SessionFixtureStep(SessionFixtureAction.CloseLeakedSessions,
                 () => ((remaining = string.Join(",", PendingCleanup())).Length == 0).ToString(), "True")
-                with { Details = () => $"cleanup={before}|sessions={string.Join(",", sessions)}|remaining={remaining}" };
+                with { Details = () => $"cleanup={before}|sessions={string.Join(",", sessions)}|remaining={remaining}|corpse-copy={fixtures.UnnaturalCorpseCopy?.thingIDNumber}" };
             return new Prepared(new Queue<Step>(new[] { cleanup }), -1);
         }
 
@@ -488,7 +488,12 @@ internal static partial class HskCommandScenarios
             if (ActivePawnOrderFixtures().Any()) yield return "pawn-order-fixtures";
             if (ActiveColonyControlFixtures().Any()) yield return "colony-control-fixtures";
             if (ActiveCeOrderFixtures().Any()) yield return "ce-order-fixtures";
+            if (DetachedCorpseCopy() is { } copy && PawnSaveTables().Any(table => table.Contains(copy)))
+                yield return "detached-corpse-copy";
         }
+
+        private Pawn DetachedCorpseCopy() => fixtures.UnnaturalCorpseCopy is { Spawned: false, holdingOwner: null } copy &&
+            !Find.WorldPawns.Contains(copy) ? copy : null;
 
         internal void CloseLeakedSessions()
         {
@@ -517,6 +522,8 @@ internal static partial class HskCommandScenarios
             FacilityGrowingZone?.Delete();
             foreach (var thing in actions)
                 HskCommandFixtures.DestroyFullFixture(thing);
+            if (DetachedCorpseCopy() is { } copy)
+                HskFixtureCleanup.ForgetPawn(PawnSaveTables(), copy);
             foreach (var manager in SessionManagers())
                 foreach (var session in manager.AllSessions.Where(leakedSessions.Contains).ToArray())
                     CloseSession(manager, session);

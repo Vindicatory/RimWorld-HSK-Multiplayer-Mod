@@ -4,6 +4,16 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [TestCase(-1435, true, false)]
+    [TestCase(-1435, false, true)]
+    [TestCase(15, false, false)]
+    public void ReloadTravelAndTimedWorkShareTheBoundedExtension(int ticksLeft, bool moving, bool expired)
+    {
+        bool active = HskLiveCheckBudget.ActiveReloadToil(ticksLeft, moving);
+        Assert.That(HskLiveCheckBudget.Expired(1800, 5000, true, active), Is.EqualTo(expired));
+        Assert.That(HskLiveCheckBudget.Expired(2400, 5000, true, active), Is.True);
+    }
+
     [TestCase(true, true, true)]
     [TestCase(true, false, false)]
     [TestCase(false, false, true)]

@@ -36,6 +36,7 @@ internal static partial class HskCommandFixtures
             if (site.IsValid)
             {
                 var corpse = MakeUnnaturalCorpseFixture(haunted);
+                game.UnnaturalCorpseCopy = corpse.InnerPawn;
                 var tracker = new UnnaturalCorpseTracker(haunted, corpse);
                 tracker.research = tracker.researchToDestroy;
                 GenSpawn.Spawn(corpse, site, map);

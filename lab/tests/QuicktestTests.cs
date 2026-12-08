@@ -444,6 +444,18 @@ public class QuicktestTests
     }
 
     [Test]
+    public void RetiringTheCorpseCopyPreservesTheOriginalPawnsWorkAndTechRecords()
+    {
+        object original = new(), copy = new();
+        var tables = new[] { new System.Collections.Hashtable(), new System.Collections.Hashtable() };
+        foreach (var table in tables) { table.Add(original, 1); table.Add(copy, 2); }
+        Multiplayer.Client.HskFixtureCleanup.ForgetPawn(tables, copy);
+        Multiplayer.Client.HskFixtureCleanup.ForgetPawn(tables, copy);
+        foreach (var table in tables)
+            Assert.That(table.Keys, Is.EquivalentTo(new[] { original }));
+    }
+
+    [Test]
     public void QuicktestGunsDeclareMassAndSmeltingBehavior()
     {
         var guns = Directory.GetFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Defs"), "*.xml")

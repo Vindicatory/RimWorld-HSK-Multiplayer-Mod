@@ -13,6 +13,8 @@ namespace Multiplayer.Tests
         public void Patch()
         {
             harmony.CreateClassProcessor(typeof(HskPawnCompatibility.SidearmsGizmo)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPawnCompatibility.SidearmsMemory)).Patch();
+            harmony.CreateClassProcessor(typeof(HskPawnCompatibility.SidearmsWeaponOrder)).Patch();
             harmony.CreateClassProcessor(typeof(HskPawnCompatibility.WorkbenchOriginMap)).Patch();
         }
 
@@ -24,6 +26,46 @@ namespace Multiplayer.Tests
         {
             Scribe.mode = LoadSaveMode.Inactive;
             Scribe_References.Reset();
+            Client.Multiplayer.Client = null;
+            Client.Multiplayer.InInterface = false;
+            Client.Multiplayer.reloading = false;
+        }
+
+        [Test]
+        public void DrawingSidearmsOnOnlyOnePeerCannotReconcileItsSavedPreferences()
+        {
+            var pawn = new Pawn();
+            var memory = SimpleSidearms.rimworld.CompSidearmMemory.Component;
+            memory.Reconciliations = 0;
+            Client.Multiplayer.Client = new object();
+            Client.Multiplayer.InInterface = true;
+            Assert.That(SimpleSidearms.rimworld.CompSidearmMemory.GetMemoryCompForPawn(pawn), Is.SameAs(memory));
+            Assert.That(memory.Reconciliations, Is.Zero);
+            Client.Multiplayer.InInterface = false;
+            Assert.That(SimpleSidearms.rimworld.CompSidearmMemory.GetMemoryCompForPawn(pawn), Is.SameAs(memory));
+            Assert.That(memory.Reconciliations, Is.EqualTo(1));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SidearmCandidatesKeepEquippedPriorityAndIgnoreInventoryInsertionOrder(bool reload)
+        {
+            var pawn = new Pawn();
+            var first = new ThingWithComps { thingIDNumber = 21 };
+            var second = new ThingWithComps { thingIDNumber = 22 };
+            pawn.inventory.innerContainer.AddRange(new[] { first, second });
+            Client.Multiplayer.reloading = reload;
+            Client.Multiplayer.Client = reload ? null : new object();
+            var equipped = PeteTimesSix.SimpleSidearms.Extensions.Equipped;
+            var expected = new[] { equipped, first, second };
+            List<ThingWithComps> Read() => PeteTimesSix.SimpleSidearms.Extensions.GetCarriedWeapons(pawn, true, false);
+            Assert.That(Read(), Is.EqualTo(expected));
+            pawn.inventory.innerContainer.Reverse();
+            Assert.That(Read(), Is.EqualTo(expected));
+            Assert.That(pawn.inventory.innerContainer, Is.EqualTo(new[] { second, first }));
+            Client.Multiplayer.InInterface = true;
+            Client.Multiplayer.reloading = false;
+            Assert.That(Read(), Is.EqualTo(new[] { equipped, second, first }));
         }
 
         [Test]
@@ -65,6 +107,23 @@ namespace Multiplayer.Tests
 
 namespace SimpleSidearms.rimworld
 {
+    internal sealed class CompSidearmMemory
+    {
+        internal static readonly CompSidearmMemory Component = new();
+        internal int Reconciliations;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static T? TryGetComp<T>(Pawn pawn) where T : class => Component as T;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static CompSidearmMemory? GetMemoryCompForPawn(Pawn pawn, bool fillExisting = true)
+        {
+            var memory = TryGetComp<CompSidearmMemory>(pawn);
+            if (memory != null) memory.Reconciliations++;
+            return memory;
+        }
+    }
+
     internal sealed class Gizmo_SidearmsList
     {
         public object Owner { get; }
@@ -74,6 +133,18 @@ namespace SimpleSidearms.rimworld
         {
             Owner = selection.Count < 2 ? pawn : selection.Where(pair => pair.Key is Pawn).First().Key;
         }
+    }
+}
+
+namespace PeteTimesSix.SimpleSidearms
+{
+    internal static class Extensions
+    {
+        internal static readonly ThingWithComps Equipped = new() { thingIDNumber = 96 };
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static List<ThingWithComps> GetCarriedWeapons(Pawn pawn, bool includeEquipped, bool includeTools)
+            => new[] { Equipped }.Concat(pawn.inventory.innerContainer.Cast<ThingWithComps>()).ToList();
     }
 }
 
