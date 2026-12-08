@@ -132,19 +132,22 @@ internal static partial class HskCommandScenarios
         private Prepared PenDisplaySpecies()
         {
             var pen = ActionFixture("pen");
-            var cow = DefDatabase<ThingDef>.GetNamedSilentFail("Cow");
-            if (pen?.TryGetComp<CompAnimalPenMarker>() is not { } marker || cow == null ||
-                marker.ForceDisplayedAnimalDefs.Contains(cow))
+            if (pen?.TryGetComp<CompAnimalPenMarker>() is not { } marker)
+                return Prepared.Skip("no-pen-marker-fixture");
+            var species = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(def => def.race?.Roamer == true && !marker.ForceDisplayedAnimalDefs.Contains(def))
+                .OrderBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
+            if (species == null)
                 return Prepared.Skip("no-pen-species-slot");
             var initial = marker.ForceDisplayedAnimalDefs.ToHashSet();
             var show = Command(typeof(CompAnimalPenMarker), nameof(CompAnimalPenMarker.AddForceDisplayedAnimal));
             var hide = Command(typeof(CompAnimalPenMarker), nameof(CompAnimalPenMarker.RemoveForceDisplayedAnimal));
             return new Prepared(new Queue<Step>(new[]
             {
-                InvokeStep(1, marker, show, () => new object[] { cow },
+                InvokeStep(1, marker, show, () => new object[] { species },
                     () => (marker.ForceDisplayedAnimalDefs.Count == initial.Count + 1 &&
-                        marker.ForceDisplayedAnimalDefs.Contains(cow) && initial.IsSubsetOf(marker.ForceDisplayedAnimalDefs)).ToString(), "True"),
-                InvokeStep(0, marker, hide, () => new object[] { cow },
+                        marker.ForceDisplayedAnimalDefs.Contains(species) && initial.IsSubsetOf(marker.ForceDisplayedAnimalDefs)).ToString(), "True"),
+                InvokeStep(0, marker, hide, () => new object[] { species },
                     () => initial.SetEquals(marker.ForceDisplayedAnimalDefs).ToString(), "True"),
             }), pen.thingIDNumber);
         }

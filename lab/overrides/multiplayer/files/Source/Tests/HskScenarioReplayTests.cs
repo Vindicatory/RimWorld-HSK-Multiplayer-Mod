@@ -30,6 +30,19 @@ public class HskScenarioReplayTests
         => Assert.That(HskLiveCheckBudget.CanObserveTurret(expired, awaiting), Is.EqualTo(expected));
 
     [Test]
+    public void SlowReloadGetsItsActualDurationOnceAndStillHasAHardStop()
+    {
+        var wait = new HskReloadWait();
+        Assert.That(wait.Deadline(400, 19, -1), Is.Zero);
+        long deadline = wait.Deadline(2000, 19, 737);
+        Assert.That(HskLiveCheckBudget.Expired(2400, 5000, true, true, wait.Deadline(2400, 19, 337)), Is.False);
+        Assert.That(wait.Deadline(2500, 19, 737), Is.EqualTo(deadline));
+        Assert.That(wait.Deadline(2500, 20, 737), Is.Zero);
+        Assert.That(HskLiveCheckBudget.Expired((int)deadline, 6000, true, true, deadline), Is.True);
+        Assert.That(HskLiveCheckBudget.Expired(2400, 7200, true, true, deadline), Is.True);
+    }
+
+    [Test]
     public void GivesAnActiveReloadBoundedTimeToFinishItsCurrentToil()
     {
         Assert.That(HskLiveCheckBudget.Expired(1800, 5000, full: true, reloadInProgress: true), Is.False);

@@ -10,8 +10,8 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **80 / 652** commands confirmed in this run, **0 desyncs** | Each phase reused 459 cases, passed 74 and skipped 26. CE turret fire and reload passed on both peers. The first snapshot lost a faction ideology. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **510 offline tests passed**, **0** profile preflight errors | 130 lab tests and 380 Multiplayer tests. The faction ideology fix awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **79 / 652** commands confirmed in this run, **0 desyncs** | Each phase reused 459 scenarios and encountered 26 unavailable prerequisites. After rejoin, the CE turret reload exceeded the test deadline. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **515 offline tests passed**, **0** profile preflight errors | 132 lab tests and 383 Multiplayer tests. The updated Quicktest build awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 
@@ -83,6 +83,8 @@ After a desync, Quicktest waits for the diagnostic archive and reconnects automa
 For a shorter run, use `Start-HSK-Host+Client.cmd --test-all --skip-passed`. In run `8445-3279-17360`, both peers reused **459 of 559 scenarios** and ran **100 per phase**. The count in the in-game progress bar reflects the active profile. A full sweep uses `Start-HSK-Host+Client.cmd --test-all`.
 
 Both peers must have passed a scenario before and after rejoin to reuse it. The launcher keeps cases that previously exercised a command still awaiting paired coverage, including known cases that invoke a concrete override of an unconfirmed base method. Quicktest keeps incomplete groups together and runs live checks, their prerequisites, the gate checkpoint and cleanup. Historical passes carry across builds. Only freshly exercised commands can add to paired coverage.
+
+If either peer reports a missing prerequisite, both peers rebuild the fixtures and retry once in that phase. The final report lists each scenario still blocked and its reason. A blocked scenario earns no pass and remains eligible for the next run. After a desync, Quicktest resumes unfinished cases and records the interrupted case as a failure.
 
 Run `--test-all` by itself to refresh the history. A pass on both peers in both phases adds the scenario. A failure in either phase removes its saved pass. Scenarios without a conclusive result keep their previous status.
 

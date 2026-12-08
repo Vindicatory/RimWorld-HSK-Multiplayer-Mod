@@ -146,8 +146,11 @@ internal static class HskDesyncSmoke
             }
 
             int elapsed = mapTime.mapTicks - run.MapTick;
+            var fixtures = HskCommandScenarios.ActiveFixtures;
+            long reloadDeadline = fixtures?.ReloadDeadline(elapsed) ?? 0;
+            bool reloading = reloadDeadline > 0 || fixtures?.ReloadInProgress == true;
             bool timedOut = HskLiveCheckBudget.Expired(elapsed, TickPatch.Timer - run.LiveStart, full: run.Completed != null,
-                reloadInProgress: HskCommandScenarios.ActiveFixtures?.ReloadInProgress == true);
+                reloadInProgress: reloading, reloadDeadline: reloadDeadline);
             if (run.TickSample == null && (elapsed >= 60 || timedOut))
                 run.TickSample = elapsed < 60 ? Skip("map-paused") : new Outcome("PASS",
                     FormattableString.Invariant($"{mapTime.mapTicks}|{mapTime.randState:X16}|{Find.UniqueIDsManager.nextThingID}|{Find.UniqueIDsManager.nextJobID}|{PawnState(run.Map).Evidence}|{BuildingState(run.Map).Evidence}|{Turrets(run.Map).Evidence}"));
@@ -198,11 +201,14 @@ internal static class HskDesyncSmoke
         pending = null;
         HskCommandScenarios.End(desynced ? "multiplayer-desynced" : "run-ended", desynced);
         var final = Sample(run, AfterTicks, read);
+        if (run.Plan != null)
+            foreach (var missing in HskFullQuicktest.MissingResults(run.Plan))
+                Sample(run, missing, () => Skip("scenario-ended-without-result"));
         int passed = run.Results.Count(outcome => outcome.Status == "PASS");
         int failed = run.Results.Count(outcome => outcome.Status == "FAIL");
         int skipped = run.Results.Count - passed - failed;
         bool stalled = run.Results.Any(outcome => outcome is { Status: "SKIP", Evidence: "haul-live-ticks-stalled" });
-        string status = failed > 0 ? "FAIL" : final.Status == "SKIP" || stalled ? "INCOMPLETE" : "PASS";
+        string status = failed > 0 ? "FAIL" : final.Status == "SKIP" || stalled || run.Completed != null && skipped > 0 ? "INCOMPLETE" : "PASS";
         Write(run, "summary", status, FormattableString.Invariant($"passed={passed},failed={failed},skipped={skipped}"));
         run.Completed?.Invoke(status);
     }
@@ -327,7 +333,7 @@ internal static class HskDesyncSmoke
             run.Results.Add(outcome);
             Write(run, check, outcome.Status, outcome.Evidence);
             if (run.Plan != null)
-                HskFullQuicktest.CaseFinished(check);
+                HskFullQuicktest.CaseFinished(check, outcome.Status);
         }
         return outcome;
     }

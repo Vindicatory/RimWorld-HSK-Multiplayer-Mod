@@ -10,9 +10,27 @@ internal static class HskLiveCheckBudget
 
     internal static bool ActiveReloadToil(int ticksLeft, bool moving) => moving || ticksLeft > 0;
 
-    internal static bool Expired(int mapTicks, int sessionTicks, bool full, bool reloadInProgress = false) => full
-        ? mapTicks >= (reloadInProgress ? 2400 : 1800) || sessionTicks >= 7200
+    internal static bool Expired(int mapTicks, int sessionTicks, bool full, bool reloadInProgress = false, long reloadDeadline = 0) => full
+        ? mapTicks >= (reloadInProgress ? System.Math.Max(2400L, reloadDeadline) : 1800) || sessionTicks >= 7200
         : sessionTicks >= 900;
+}
+
+internal sealed class HskReloadWait
+{
+    private int jobId = -1;
+    private long deadline;
+
+    // CE calculates the wait from the operator's reload speed. Capture it once so a stuck toil cannot extend itself.
+    internal long Deadline(int elapsed, int job, int ticksLeft)
+    {
+        if (jobId < 0)
+        {
+            if (ticksLeft <= 0) return 0;
+            jobId = job;
+            deadline = (long)elapsed + ticksLeft + 30;
+        }
+        return jobId == job ? deadline : 0;
+    }
 }
 
 internal sealed record HskMapEventProbe(int StartedAt, int PreviousTimestamp)

@@ -124,6 +124,8 @@ internal static class SmokeReport
                 line.StartsWith($"HSK_FULL {token} archive ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} rejoin-", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} reused ", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} retry ", StringComparison.Ordinal) ||
+                line.StartsWith($"HSK_FULL {token} phase-reviewed ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} fixture-", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} world-ready ", StringComparison.Ordinal) ||
                 line.StartsWith($"HSK_FULL {token} phase-queued ", StringComparison.Ordinal)))
@@ -155,7 +157,7 @@ internal static class SmokeReport
             foreach (string phase in new[] { "initial", "rejoin" })
             {
                 writer.WriteLine($"=== {phase} ===");
-                var (code, passes) = CompareAttempts(phase, attempts, peerAttempts, host, client, writer);
+                var (code, passes) = CompareAttempts(token, phase, attempts, peerAttempts, host, client, writer);
                 paired.Add(phase, passes);
                 failed |= code == 1;
                 pending |= code == 2;
@@ -204,6 +206,10 @@ internal static class SmokeReport
         if (events.Count == 0 || events[^1].Groups[1].Value != "rejoin")
             return null;
         var attempt = events[^1];
+        string number = attempt.Groups[2].Value.Split(' ')[0];
+        if (Regex.IsMatch(log, $@"(?m)^{prefix} review-required rejoin {number}\r?$") &&
+            !Regex.IsMatch(log, $@"(?m)^{prefix} phase-reviewed rejoin {number} outstanding=\d+\r?$"))
+            return null;
         var smoke = Read(log, attempt.Groups[3].Value);
         return smoke?.Plan != null && smoke.Summary is { } summary
             ? new(new Result(summary.Status, $"rejoin-attempt={attempt.Groups[2].Value.Replace(' ', '@')}"), attempt.Groups[2].Value)
@@ -215,7 +221,7 @@ internal static class SmokeReport
             .GroupBy(m => (m.Groups[1].Value, int.Parse(m.Groups[2].Value)))
             .ToDictionary(group => group.Key, group => group.Last().Groups[3].Value);
 
-    private static (int Code, HashSet<string> Passed) CompareAttempts(string phase,
+    private static (int Code, HashSet<string> Passed) CompareAttempts(string token, string phase,
         Dictionary<(string Phase, int Attempt), string> host, Dictionary<(string Phase, int Attempt), string> client,
         string hostLog, string clientLog, TextWriter output)
     {
@@ -254,11 +260,14 @@ internal static class SmokeReport
                 {
                     final[name] = left;
                     if (left.Status == "PASS") passed.Add(name);
+                    else passed.Remove(name);
                 }
             }
         }
 
         bool pending = attempted.Count == 0;
+        string marker = $"HSK_FULL {token} retry {phase} ";
+        bool retried = hostLog.Contains(marker, StringComparison.Ordinal) && clientLog.Contains(marker, StringComparison.Ordinal);
         foreach (string name in attempted)
         {
             if (!final.TryGetValue(name, out var result))
@@ -268,12 +277,13 @@ internal static class SmokeReport
             }
             else
             {
-                output.WriteLine($"{result.Status} {name} {result.Evidence}");
+                string status = retried && result.Status == "SKIP" ? "BLOCKED" : result.Status;
+                output.WriteLine($"{status} {name} {result.Evidence}");
                 pending |= result.Status == "SKIP";
             }
         }
         output.WriteLine($"Phase totals: {final.Values.Count(result => result.Status == "PASS")} passed, {final.Values.Count(result => result.Status == "FAIL")} failed, " +
-            $"{final.Values.Count(result => result.Status == "SKIP")} skipped, {attempted.Count - final.Count} missing.");
+            $"{final.Values.Count(result => result.Status == "SKIP")} {(retried ? "blocked after retry" : "skipped")}, {attempted.Count - final.Count} missing.");
         return (failed ? 1 : pending ? 2 : 0, passed);
     }
 

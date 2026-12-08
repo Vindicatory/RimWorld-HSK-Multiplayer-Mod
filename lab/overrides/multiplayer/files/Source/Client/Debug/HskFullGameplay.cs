@@ -49,6 +49,7 @@ internal sealed class HskFullGameplay
     private int nextShotSearch;
     private int roundsBeforeReload = -1;
     private string reloadJobExit;
+    private readonly HskReloadWait reloadWait = new();
     private int nextReloadCheck;
     private TurretStage turretStage;
 
@@ -200,6 +201,17 @@ internal sealed class HskFullGameplay
         replay?.Tick >= 0 && Operator.CurJob is { def.defName: "ReloadTurret" } job && job.targetA.Thing == Turret &&
         Operator.jobs.curDriver is { } driver &&
         HskLiveCheckBudget.ActiveReloadToil(driver.ticksLeftThisToil, Operator.pather?.Moving == true);
+
+    internal long ReloadDeadline(int elapsed)
+    {
+        var job = Operator.CurJob;
+        var carried = Operator.carryTracker?.CarriedThing;
+        if (turretStage != TurretStage.Reload || reported.Contains(Reload) || replay?.Tick is not >= 0 ||
+            job?.def.defName != "ReloadTurret" || job.targetA.Thing != Turret || Operator.jobs.curDriver == null ||
+            carried == null || carried != job.targetB.Thing || Operator.Position != Turret.InteractionCell)
+            return 0;
+        return reloadWait.Deadline(elapsed, job.loadID, Operator.jobs.curDriver.ticksLeftThisToil);
+    }
 
     internal void RetireAutoloaderFixture(Map fixtureMap)
     {

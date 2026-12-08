@@ -18,6 +18,12 @@ internal static partial class HskFullQuicktest
 {
     private static readonly string token = ReadToken();
     private static readonly HashSet<string> reported = new();
+    private static readonly HashSet<string> passed = new();
+    private static readonly HashSet<string> skipped = new();
+    private static readonly Dictionary<int, (string[] Passes, string[] Skips)> reviews = new();
+    private static bool sendReview;
+    private static bool retried;
+    private static string[] retryKeep;
     private static readonly Dictionary<int, string> covered = new();
     private static HashSet<string> retained = new();
     private static HashSet<string> failedCases = new();
@@ -112,6 +118,12 @@ internal static partial class HskFullQuicktest
             Current.Game == null || Multiplayer.GameComp?.debugMode != true)
             return;
 
+        if (sendReview && !recovering && Multiplayer.ShouldSync && TwoPlayersReady)
+        {
+            sendReview = false;
+            ReviewAttempt(token, attempt, Multiplayer.session.playerId, passed.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                skipped.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        }
         if (Multiplayer.LocalServer == null && !recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
             RequestRejoin();
 
@@ -124,6 +136,12 @@ internal static partial class HskFullQuicktest
             {
                 readyRejoin = null;
                 ContinueAfterRejoin(request);
+            }
+            else if (retryKeep != null && !recovering && SelectTestMap())
+            {
+                requested = true;
+                StartPhase(token, phase, attempt + 1, retryKeep, failedCases.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                    reusedPasses.OrderBy(x => x, StringComparer.Ordinal).ToArray());
             }
             else if (attempt == -1 && SelectTestMap())
                 WaitForLanding(TestMap);
@@ -215,11 +233,18 @@ internal static partial class HskFullQuicktest
         Touch();
     }
 
-    internal static void CaseFinished(string name)
+    internal static void CaseFinished(string name, string result)
     {
         reported.Add(name);
+        if (result == "PASS") passed.Add(name);
+        else passed.Remove(name);
+        if (result == "SKIP") skipped.Add(name);
+        else skipped.Remove(name);
         Touch();
     }
+
+    internal static string[] MissingResults(IEnumerable<string> plan) =>
+        plan.Except(reported).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
     internal static void RecordCoverage(Dictionary<int, string> entries)
     {
@@ -248,7 +273,7 @@ internal static partial class HskFullQuicktest
     {
         try
         {
-            var request = new HskQuicktestRejoinRequest(attempt, interrupted ?? "", reported.ToArray());
+            var request = new HskQuicktestRejoinRequest(attempt, interrupted ?? "", passed.ToArray());
             File.WriteAllText(RejoinRequestFile, request.Encode());
         }
         catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
@@ -392,7 +417,7 @@ internal static partial class HskFullQuicktest
         else
         {
             blocked = failedCases.Append(failedCase).Distinct().ToArray();
-            keep = HskQuicktestResumePlan.Retained(reported.Concat(retained), request.Reported.Concat(retained), blocked);
+            keep = HskQuicktestResumePlan.Retained(passed, request.Reported, blocked);
             stalledRecoveries = keep.Length > retained.Count ? 0 : stalledRecoveries + 1;
             if (++recoveries > 16 || stalledRecoveries >= 2)
             {
@@ -457,6 +482,10 @@ internal static partial class HskFullQuicktest
 
         HskDesyncSmoke.Suspend();
         bool isRecovery = nextPhase == phase;
+        if (!isRecovery) retried = false;
+        reviews.Clear();
+        retryKeep = null;
+        sendReview = false;
         if (!isRecovery) covered.Clear();
         phase = nextPhase;
         attempt = nextAttempt;
@@ -474,6 +503,9 @@ internal static partial class HskFullQuicktest
         reported.Clear();
         reported.UnionWith(retained);
         failedCases = blocked.ToHashSet();
+        passed.Clear();
+        passed.UnionWith(retained.Except(failedCases));
+        skipped.Clear();
         failed |= blocked.Length != 0;
         phaseDone = false;
         recovering = false;
@@ -481,6 +513,7 @@ internal static partial class HskFullQuicktest
         status = "Preparing fixtures";
         Touch();
         PublishResult(FormattableString.Invariant($"HSK_FULL {token} attempt {PhaseName} {attempt} {TickPatch.Timer}/{map.uniqueID}"));
+        PublishResult($"HSK_FULL {token} review-required {PhaseName} {attempt}");
         if (reusedPasses.Count != 0)
             PublishResult($"HSK_FULL {token} reused {PhaseName} {attempt} count={reusedPasses.Count}");
         if (nextPhase == 0 && nextAttempt == 0)
@@ -524,6 +557,32 @@ internal static partial class HskFullQuicktest
     private static void CompletePhase(string result)
     {
         failed |= result == "FAIL";
+        sendReview = true;
+        status = "Comparing incomplete scenarios with the other player";
+        Touch();
+    }
+
+    [SyncMethod(debugOnly = true)]
+    private static void ReviewAttempt(string launchToken, int number, int player, string[] passes, string[] skips)
+    {
+        if (!Multiplayer.ExecutingCmds || !Active || token != launchToken || number != attempt ||
+            TickPatch.Simulating || recovering || reviews.ContainsKey(player)) return;
+        reviews.Add(player, (passes, skips));
+        if (reviews.Count != 2) return;
+        var peers = reviews.Values.ToArray();
+        var (pending, paired) = HskQuicktestResumePlan.Review(peers[0], peers[1]);
+        if (!retried && pending.Length > 0)
+        {
+            retried = true;
+            // Rebuild shared prerequisites along with the case that still needs them.
+            retryKeep = HskCommandScenarios.ReusableCases(paired.Concat(reusedPasses))
+                .Except(reusedPasses).Concat(failedCases).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            status = $"Preparing another attempt for {pending.Length} incomplete scenarios";
+            PublishResult($"HSK_FULL {token} retry {PhaseName} {attempt} count={pending.Length} cases={string.Join(",", pending)}");
+            Touch();
+            return;
+        }
+        PublishResult($"HSK_FULL {token} phase-reviewed {PhaseName} {attempt} outstanding={pending.Length}");
         phaseDone = true;
         status = phase == 0 ? "Waiting for checkpoint reload" : "Collecting test results";
         Touch();

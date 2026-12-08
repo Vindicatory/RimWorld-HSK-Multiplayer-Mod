@@ -1,0 +1,32 @@
+diff --git a/Source/Client/Saving/SaveLoad.cs b/Source/Client/Saving/SaveLoad.cs
+index 1a04aab..cd5799d 100644
+--- a/Source/Client/Saving/SaveLoad.cs
++++ b/Source/Client/Saving/SaveLoad.cs
+@@ -172,6 +172,7 @@ namespace Multiplayer.Client
+             try
+             {
+                 ScribeUtil.StartWritingToDoc();
++                using var relatedPawns = new HskRelatedPawnSnapshot((CustomXmlWriter)Scribe.saver.writer);
+ 
+                 Scribe.EnterNode("savegame");
+                 ScribeMetaHeaderUtility.WriteMetaHeader();
+@@ -184,6 +185,7 @@ namespace Multiplayer.Client
+                 List<Map> maps = Find.Maps;
+                 Scribe_Collections.Look(ref maps, "maps", LookMode.Deep);
+                 Find.CameraDriver.Expose();
++                relatedPawns.WriteMissing();
+                 Scribe.ExitNode();
+             }
+             finally
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index def3325..910d483 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -103,6 +103,7 @@
+       <Compile Include="../Client/Patches/HskCommandReplay.cs" Link="HskCommandReplay.cs" />
+       <Compile Include="../Client/Patches/HskLoadoutOwnerKey.cs" Link="HskLoadoutOwnerKey.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
++      <Compile Include="../Client/Saving/HskRelatedPawnReferences.cs" Link="HskRelatedPawnReferences.cs" />
+       <Compile Include="../Client/Patches/HskFactionIdeologyRetention.cs" Link="HskFactionIdeologyRetention.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>

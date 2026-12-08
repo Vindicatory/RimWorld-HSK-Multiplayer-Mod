@@ -22,6 +22,16 @@ public class HskReplayRecoveryTests
     }
 
     [Test]
+    public void InheritedCommandUsesTheRegisteredImplementationButAnOverrideOrOverloadDoesNot()
+    {
+        var args = new[] { typeof(int), typeof(Action) };
+        var method = typeof(BaseEffect).GetMethod("ConfirmationDialog", args)!;
+        Assert.That(HskReplayCompatibility.SameImplementation(typeof(InheritedEffect).GetMethod(method.Name, args), method), Is.True);
+        Assert.That(HskReplayCompatibility.SameImplementation(typeof(OverrideEffect).GetMethod(method.Name, args), method), Is.False);
+        Assert.That(HskReplayCompatibility.SameImplementation(typeof(BaseEffect).GetMethod(method.Name, new[] { typeof(int) }), method), Is.False);
+    }
+
+    [Test]
     public void RitualReplayResolvesTheGameCallbackOverloadAndRespectsOverrides()
     {
         Assert.That(HskReplayCompatibility.RitualConfirmation(typeof(InheritedEffect), typeof(int)).DeclaringType,

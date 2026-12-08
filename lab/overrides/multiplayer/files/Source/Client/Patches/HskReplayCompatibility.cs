@@ -7,6 +7,9 @@ namespace Multiplayer.Client;
 
 internal static class HskReplayCompatibility
 {
+    internal static bool SameImplementation(MethodInfo actual, MethodInfo registered) =>
+        actual != null && actual.Module == registered.Module && actual.MetadataToken == registered.MetadataToken;
+
     internal static MethodInfo RitualConfirmation(Type effect, Type target) =>
         effect.GetMethod("ConfirmationDialog", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
             null, new[] { target, typeof(Action) }, null);

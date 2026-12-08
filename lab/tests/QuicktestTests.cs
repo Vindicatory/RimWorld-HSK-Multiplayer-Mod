@@ -636,6 +636,43 @@ public class QuicktestTests
     }
 
     [Test]
+    public void AnUnfinishedCaseOnEitherPeerRemainsEligibleForRetry()
+    {
+        string[] hostSkips = Enumerable.Range(1, 26).Select(i => $"missing-{i}").ToArray();
+        var (pending, paired) = Multiplayer.Client.HskQuicktestResumePlan.Review(
+            (new[] { "done", "host-only" }, hostSkips),
+            (new[] { "done", "missing-2" }, new[] { "host-only", "missing-1" }));
+        Assert.That(pending, Is.EquivalentTo(hostSkips.Append("host-only")));
+        Assert.That(paired, Is.EqualTo(new[] { "done" }));
+    }
+
+    [Test]
+    public void LauncherWaitsForBothPeerReviewsAndUsesTheRetriedOutcome()
+    {
+        PrepareProfile();
+        const string token = "10-20-30";
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string Attempt(string phase, int number, int tick, bool blocked) =>
+            $"HSK_FULL {token} attempt {phase} {number} {tick}/3\nHSK_FULL {token} review-required {phase} {number}\n" +
+            $"HSK_SMOKE {tick}/3 begin RUNNING fixture\nHSK_SMOKE {tick}/3 fixture " + (blocked ? "SKIP no-item" : "PASS replayed") +
+            $"\nHSK_SMOKE {tick}/3 summary " + (blocked ? "INCOMPLETE passed=0,failed=0,skipped=1" : "PASS passed=1,failed=0,skipped=0") + "\n";
+        string log = Attempt("initial", 0, 40, false) + $"HSK_FULL {token} phase-reviewed initial 0 outstanding=0\n" +
+            Attempt("rejoin", 1, 80, true);
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.CompleteFull(run, token, log, log, output), Is.Null);
+        log += $"HSK_FULL {token} retry rejoin 1 count=1 cases=fixture\n";
+        string blocked = log + Attempt("rejoin", 2, 120, true) + $"HSK_FULL {token} phase-reviewed rejoin 2 outstanding=1\n";
+        using var blockedReport = new StringWriter();
+        Assert.That(SmokeReport.CompleteFull(run, token, blocked, blocked, blockedReport), Is.EqualTo(2));
+        Assert.That(blockedReport.ToString(), Does.Contain("BLOCKED fixture no-item").And.Contain("1 blocked after retry"));
+        log += Attempt("rejoin", 2, 120, false);
+        string reviewed = log + $"HSK_FULL {token} phase-reviewed rejoin 2 outstanding=0\n";
+        Assert.That(SmokeReport.CompleteFull(run, token, reviewed, log, output), Is.Null);
+        Assert.That(SmokeReport.CompleteFull(run, token, reviewed, reviewed, output), Is.Zero);
+        Assert.That(output.ToString(), Does.Contain("PASS fixture replayed").And.Not.Contain("SKIP fixture"));
+    }
+
+    [Test]
     public void FullReportWaitsForTheSameCompletedRejoinAttemptAndPreservesLateDesyncs()
     {
         PrepareProfile();

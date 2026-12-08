@@ -12,6 +12,21 @@ internal static partial class HskCommandFixtures
         HskFixtureFootprint<IntVec3> footprint, List<Thing> created, Action<Zone_Stockpile> registerZone)
     {
         var cells = CandidateCells(map);
+        if (HskFullQuicktest.Scheduled("mp-research-project-selection"))
+        {
+            var projects = DefDatabase<ResearchProjectDef>.AllDefsListForReading
+                .Where(project => project.knowledgeCategory == null && project.baseCost > 0f).ToArray();
+            if (!projects.Any(project => project.CanStartNow))
+            {
+                var bench = projects.Where(project => !project.IsFinished && !project.IsHidden &&
+                        project.PrerequisitesCompleted && project.TechprintRequirementMet &&
+                        project.PlayerMechanitorRequirementMet && project.AnalyzedThingsRequirementsMet &&
+                        project.requiredResearchFacilities.NullOrEmpty() && project.requiredResearchBuilding != null)
+                    .OrderBy(project => project.baseCost).ThenBy(project => project.defName, StringComparer.Ordinal)
+                    .Select(project => project.requiredResearchBuilding).FirstOrDefault();
+                if (bench != null) AddBuilding("mp-colony-research-bench", bench);
+            }
+        }
         var pawnCell = cells.FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
         if (pawnCell.IsValid)
             Keep("mp-colony-pawn", SpawnPawn(map, pawnCell, pawn => pawn.RaceProps.Humanlike &&

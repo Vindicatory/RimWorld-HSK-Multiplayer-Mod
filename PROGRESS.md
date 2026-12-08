@@ -33,11 +33,10 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `21520-13972-4940` completed with zero new desyncs. Each phase reused 459/559 scenarios and recorded 74 passes, zero failures and 26 skips. Both phases confirmed 80/652 registrations. Cumulative coverage remains 622/652, with 30 awaiting a first paired pass.
-- The CE turret fired on both peers and reloaded to 120 rounds before and after rejoin. Snap Out also passed both phases. The host retained the HSK theme and pawn tabs across reload, with no entry-song exception.
-- Before hosting, the game removed Open Doctrine while faction Mendoerinor still referenced it. The first snapshot omitted `Ideo_11` and both peers selected a random replacement on load. The removal guard now retains ideologies while any faction uses them as primary or minor. The report also flags unresolved or unsaved references on either peer, including when the runner reads buffered results. Verify the guard during new world creation and the first host snapshot.
-- The updated build is deployed to Quicktest. All 130 lab and 380 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items).
-- Remaining scenario skips include nine static-cast variants, three node-tree choices blocked by an open dialog, vanilla turret controls, and unavailable or ineligible fixtures. The earlier tribal chief generation failure remains open.
+- Run `11651-673-32483` recorded zero new desyncs. Both phases reused 459/559 scenarios. Initial results were 74 passes and 26 skips. After rejoin there were 73 passes, one CE reload failure and the same 26 skips. Both phases confirmed 79/652 registrations. Cumulative coverage remains 622/652.
+- Runtime skips included nine static-cast items, research, the pen marker and profile-specific commands such as secondary faction creation. Each phase now compares peer outcomes and rebuilds fixtures for one retry. Reports retain the blocker if a prerequisite stays unavailable. Recovery retains paired successes and separately records interrupted failures. The fixtures now check worn and equipped verb owners, eligible pen species and research bench requirements.
+- The CE reload had 337 native work ticks left at the old deadline. Its test now allows the matching active reload to finish within a bounded extension. The first host snapshot also omitted living pawn `Alien_Nova704`, referenced by an ex-lover and Work Tab. Snapshot saving now preserves eligible unowned related pawns under their original IDs. Verify both changes on the next paired run.
+- The new build is deployed to Quicktest. All 132 lab and 383 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items). The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

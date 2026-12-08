@@ -22,6 +22,14 @@ internal static class HskQuicktestResumePlan
     internal static string[] Retained(IEnumerable<string> host, IEnumerable<string> client, IEnumerable<string> failed) =>
         host.Intersect(client).Concat(failed).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
+    internal static (string[] Outstanding, string[] Paired) Review(
+        (string[] Passes, string[] Skips) host, (string[] Passes, string[] Skips) client)
+    {
+        var outstanding = host.Skips.Union(client.Skips).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var paired = host.Passes.Intersect(client.Passes).Except(outstanding).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        return (outstanding, paired);
+    }
+
     // These alternatives exercise the same fixture or callback from different peers.
     // Keep the entire family active while any member lacks a paired pass.
     private static readonly string[][] reuseFamilies =

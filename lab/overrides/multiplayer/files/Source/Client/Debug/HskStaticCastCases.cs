@@ -78,11 +78,14 @@ internal static partial class HskCommandScenarios
         {
             if (ActionFixture("static-cast-" + key) is not Pawn { Spawned: true, Downed: false } caster)
                 return Prepared.Skip("no-static-cast-fixture:" + definition);
-            var verbs = pawnTarget ? caster.apparel.WornApparel.SingleOrDefault(item => item.def.defName == definition)
-                ?.GetComp<CompApparelVerbOwner>()?.AllVerbs : caster.equipment.PrimaryEq?.AllVerbs;
+            var apparel = caster.apparel.WornApparel.SingleOrDefault(item => item.def.defName == definition);
+            var verbs = apparel != null ? apparel.GetComp<CompApparelVerbOwner>()?.AllVerbs :
+                caster.equipment.AllEquipmentListForReading.SingleOrDefault(item => item.def.defName == definition)
+                    ?.GetComp<CompEquippable>()?.AllVerbs;
             var command = Command(typeof(Verb_CastBase), nameof(Verb_CastBase.OrderForceTarget));
             var verb = verbs?.OfType<Verb_CastBase>().FirstOrDefault(candidate => candidate.CasterPawn == caster &&
-                AccessTools.Method(candidate.GetType(), nameof(Verb_CastBase.OrderForceTarget)) == command);
+                HskReplayCompatibility.SameImplementation(AccessTools.Method(candidate.GetType(),
+                    nameof(Verb_CastBase.OrderForceTarget), new[] { typeof(LocalTargetInfo) }), command));
             if (verb == null) return Prepared.Skip("no-base-static-cast-verb:" + definition);
 
             bool CanAim(LocalTargetInfo aim) => verb.targetParams.CanTarget(aim.ToTargetInfo(map)) &&
