@@ -195,9 +195,7 @@ internal static partial class HskCommandScenarios
             this.report = report;
             this.fixtures = fixtures;
             failedSetups = fixtures == null ? new() : new(HskFullQuicktest.FailedCases);
-            cases = fixtures == null ? standardCases : FullCases().Where(test => !HskFullQuicktest.ReusedPasses.Contains(test.Name) &&
-                (HskQuicktestResumePlan.RunCommand(test.Name, HskFullQuicktest.Retained, HskFullQuicktest.FailedCases) ||
-                 test.Name == "mp-session-cleanup")).ToArray();
+            cases = fixtures == null ? standardCases : FullCases().Where(test => HskFullQuicktest.Scheduled(test.Name)).ToArray();
             players = Multiplayer.session.players.Where(player => !player.IsArbiter && player.status == PlayerStatus.Playing)
                 .Select(player => player.id).Distinct().OrderBy(id => id).ToArray();
         }
@@ -473,6 +471,7 @@ internal static partial class HskCommandScenarios
 
         private IEnumerable<string> PendingCleanup()
         {
+            if (OrderFixture("mp-dlc-portal") is MapPortal { Spawned: true }) yield return "map-portal";
             if (SessionManagers().SelectMany(manager => manager.AllSessions).Any(leakedSessions.Contains)) yield return "sessions";
             var seed = OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>();
             if (seed?.PlantCells.Count > 0) yield return "plant-cells";
@@ -497,6 +496,8 @@ internal static partial class HskCommandScenarios
 
         internal void CloseLeakedSessions()
         {
+            if (OrderFixture("mp-dlc-portal") is MapPortal { Spawned: true })
+                SetRitualFixture(fixtures, map, SessionFixtureAction.ClearPortal);
             OrderFixture("mp-dlc-plantable")?.TryGetComp<CompPlantable>()?.PlantCells.Clear();
             if (fixtures.CeStabilizeInjury is { } injury)
             {

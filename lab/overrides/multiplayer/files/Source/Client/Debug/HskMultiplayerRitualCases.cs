@@ -74,7 +74,6 @@ internal static partial class HskCommandScenarios
             var sessions = map.MpComp().sessionManager;
             MapPortalSession Current() => sessions.AllSessions.OfType<MapPortalSession>().FirstOrDefault(value => value.portal == portal);
             if (Current() != null) return Prepared.Skip("existing-portal-session");
-            colonyCleanup.Add((() => portal.Spawned, () => SetRitualFixture(fixtures, map, SessionFixtureAction.ClearPortal)));
             MapPortalSession session = null;
             Transferable Passenger() => session.GetTransferableByThingId(pawn.thingIDNumber);
             Step Open(int actor) => InvokeStep(actor, null, Command(typeof(MapPortalSession), "CreateSession"),

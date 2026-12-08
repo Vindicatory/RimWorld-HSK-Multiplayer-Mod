@@ -104,6 +104,9 @@ internal static class HskQuicktestResumePlan
         !failed.Contains(name) && (!retained.Contains(name) || dependencies.Any(entry =>
             entry.Setup == name && entry.Tests.Any(test => RunCommand(test, retained, failed))));
 
+    internal static bool Scheduled(string name, HashSet<string> reused, HashSet<string> retained, HashSet<string> failed) =>
+        !reused.Contains(name) && (name == "mp-session-cleanup" || RunCommand(name, retained, failed));
+
     internal static string FailedSetup(string name, HashSet<string> failed)
     {
         foreach (var entry in dependencies)

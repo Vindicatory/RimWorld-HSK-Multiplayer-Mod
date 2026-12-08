@@ -1,0 +1,25 @@
+diff --git a/Source/Client/Patches/TimestampFixer.cs b/Source/Client/Patches/TimestampFixer.cs
+index dedc99b..5df7793 100644
+--- a/Source/Client/Patches/TimestampFixer.cs
++++ b/Source/Client/Patches/TimestampFixer.cs
+@@ -42,7 +42,7 @@ public static class TimestampFixer
+         try
+         {
+             // Auxiliary save which is used to visit the pawn's data
+-            Scribe.saver.DebugOutputFor(p);
++            HskPawnTimestampVisit.Visit(Scribe.saver, p, currentOffset.Value);
+         }
+         finally
+         {
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index cd079b5..9bad409 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -81,6 +81,7 @@
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />
+       <Compile Include="../Client/Patches/HskPawnCompatibility.cs" Link="HskPawnCompatibility.cs" />
++      <Compile Include="../Client/Patches/HskPawnTimestampVisit.cs" Link="HskPawnTimestampVisit.cs" />
+       <Compile Include="../Client/Patches/HskLandformImport.cs" Link="HskLandformImport.cs" />
+       <Compile Include="../Client/Patches/HskPlacementRetry.cs" Link="HskPlacementRetry.cs" />
+       <Compile Include="../Client/Patches/HskSeedSowing.cs" Link="HskSeedSowing.cs" />

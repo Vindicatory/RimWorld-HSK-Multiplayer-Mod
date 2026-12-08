@@ -48,6 +48,7 @@ internal sealed class HskFullGameplay
     private IntVec3 shotCell = IntVec3.Invalid;
     private int nextShotSearch;
     private int roundsBeforeReload = -1;
+    private string reloadJobExit;
     private int nextReloadCheck;
     private TurretStage turretStage;
 
@@ -302,6 +303,22 @@ internal sealed class HskFullGameplay
     {
         if (replay != null && expected.Equals(entry))
             replay.Observe(command.playerId, command.ticks, ReferenceEquals(commandTarget, target));
+    }
+
+    [HarmonyPatch(typeof(Pawn_JobTracker), "CleanupCurrentJob")]
+    private static class ReloadJobExit
+    {
+        static void Prefix(Pawn_JobTracker __instance, JobCondition condition)
+        {
+            if (__instance.curJob is not { def.defName: "ReloadTurret" } job ||
+                HskCommandScenarios.ActiveFixtures is not { } fixtures || __instance.pawn != fixtures.Operator ||
+                job.targetA.Thing != fixtures.Turret || fixtures.turretStage != TurretStage.Reload)
+                return;
+
+            var source = job.targetB.Thing;
+            fixtures.reloadJobExit = $"job={job.loadID},condition={condition},toil={__instance.curDriver?.CurToilIndex}," +
+                $"ammo={source?.thingIDNumber},cell={source?.PositionHeld},stack={source?.stackCount},rounds={fixtures.Rounds}";
+        }
     }
 
     internal bool Advance(int actor, bool timedOut, bool haulComplete, Action<string, string, string> report)
@@ -567,7 +584,8 @@ internal sealed class HskFullGameplay
             : turretStage == TurretStage.Reload && replay == null ? "reload-not-eligible" : "live-test-timeout";
         var job = Operator.CurJob;
         var driver = Operator.jobs.curDriver;
+        string stock = $"|fixture-ammo={TurretAmmo.thingIDNumber}@{TurretAmmo.PositionHeld}|last-reload-exit={reloadJobExit ?? "none-observed"}";
         return FormattableString.Invariant(
-            $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={job?.def?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}|operator-cell={Operator.Position}|interaction-cell={Turret.InteractionCell}|toil={driver?.CurToilIndex ?? -1}/{driver?.ticksLeftThisToil ?? -1}|ammo-target={job?.targetB.Thing?.thingIDNumber ?? -1}|carried={Operator.carryTracker?.CarriedThing?.thingIDNumber ?? -1}|moving={Operator.pather?.Moving == true}");
+            $"{reason}|stage={turretStage}|turret={Turret.thingIDNumber}|gunner={gunner?.thingIDNumber ?? -1}|operator={Operator.thingIDNumber}|operator-job={job?.def?.defName ?? "none"}|command={command}|replay={replay?.Tick ?? -1}|rounds={Rounds}|map-ammo={TurretAmmo.Spawned}|map-tick={map.AsyncTime().mapTicks}|turret-cell={Turret.Position}|firing-cell={firingCell}|operator-cell={Operator.Position}|interaction-cell={Turret.InteractionCell}|toil={driver?.CurToilIndex ?? -1}/{driver?.ticksLeftThisToil ?? -1}|ammo-target={job?.targetB.Thing?.thingIDNumber ?? -1}|carried={Operator.carryTracker?.CarriedThing?.thingIDNumber ?? -1}|moving={Operator.pather?.Moving == true}") + stock;
     }
 }

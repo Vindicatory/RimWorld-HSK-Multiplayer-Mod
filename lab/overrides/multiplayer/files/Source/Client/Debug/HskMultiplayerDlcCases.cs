@@ -55,7 +55,8 @@ internal static partial class HskCommandFixtures
         }
         if (ModsConfig.AnomalyActive)
         {
-            AddBuilding("mp-dlc-portal", "PitGate");
+            if (HskFullQuicktest.Scheduled("mp-map-portal-loading"))
+                AddBuilding("mp-dlc-portal", "PitGate");
             AddBuilding("mp-dlc-psychic-spot", "PsychicRitualSpot");
         }
         if (ModsConfig.RoyaltyActive || ModsConfig.IdeologyActive)
@@ -85,7 +86,13 @@ internal static partial class HskCommandFixtures
             if (!site.Building.IsValid) return;
             var building = SpawnBuilding(map, def, site.Building, created: created);
             if (building is PitGate pitGate)
+            {
+                // Enable the loading gizmo while keeping the fixture's first incident on cooldown.
                 pitGate.tickOpened = Find.TickManager.TicksGame - 450;
+                pitGate.lastIncidentTick = Find.TickManager.TicksGame;
+                if (!pitGate.IsCoolingDown || !pitGate.IsEnterable(out _))
+                    throw new InvalidOperationException("The fixture pit gate must allow loading while incidents are on cooldown.");
+            }
             Keep(key, building);
         }
 

@@ -443,6 +443,18 @@ public class QuicktestTests
         Assert.That(workers, Is.EqualTo(new[] { 22, 25 }));
     }
 
+    [TestCase(true, false, false, false)]
+    [TestCase(false, true, false, false)]
+    [TestCase(false, false, true, false)]
+    [TestCase(false, false, false, true)]
+    public void OnlyScheduledPortalTestsCreateAnIncidentSource(bool reuse, bool retain, bool failed, bool expected)
+    {
+        const string portal = "mp-map-portal-loading";
+        HashSet<string> WithPortal(bool include) => include ? new() { portal } : new();
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.Scheduled(portal,
+            WithPortal(reuse), WithPortal(retain), WithPortal(failed)), Is.EqualTo(expected));
+    }
+
     [Test]
     public void RetiringTheCorpseCopyPreservesTheOriginalPawnsWorkAndTechRecords()
     {

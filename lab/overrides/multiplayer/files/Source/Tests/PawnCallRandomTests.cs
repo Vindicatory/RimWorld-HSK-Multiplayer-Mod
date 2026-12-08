@@ -147,7 +147,7 @@ namespace Verse
         public IReadOnlyList<Pawn> AllPawnsSpawned => Pawns;
     }
 
-    internal class Thing
+    internal class Thing : IExposable
     {
         public static bool allowDestroyNonDestroyable;
         public IntVec3 Position;
@@ -155,6 +155,7 @@ namespace Verse
         public int thingIDNumber = 42;
         public int stackCount = 1;
         public bool Destroyed { get; init; }
+        public bool Discarded { get; init; }
         public ThingDef def = new();
         public Map? Map { get; set; }
         public Map? MapHeld { get; set; }

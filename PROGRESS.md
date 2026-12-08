@@ -33,10 +33,11 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `8503-22644-15136` reused 459/559 scenarios on both peers. Each phase reported 73 passed, one failed and 26 skipped. Both freshly confirmed 79/652 registrations. Cumulative coverage remains 622/652, with 30 awaiting their first paired pass.
-- Initially the CE reload command replayed on both peers. The operator was walking to ammunition with a negative toil timer when the test expired. After rejoin the magazine refilled. The test now grants travel and timed work the same bounded extension and still requires more rounds in the magazine.
-- Labor permit cleanup passed in both phases. Work Tab and Tech Advancing still referenced pawns 6558 and 7442, both allocated before the permit. Session cleanup now reports the Anomaly test corpse's copied pawn ID and checks that the detached copy has no saved work or tech record. Compare those IDs on the next run. The second reconnect also found a cooldown referencing the first phase's test knife 5997. Quicktest clears retiring actors' stances before destroying their equipment.
-- The updated build is deployed. All 124 lab and 366 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items).
+- Run `8445-3279-17360` completed both phases with zero new desyncs. Both peers reused 459/559 scenarios. Initial results were 72 passes, one failure and 27 skips. Rejoin had 72 passes and 28 skips. Both freshly confirmed 74/652 registrations. Historical coverage remains 622/652, with 30 awaiting a first paired pass.
+- The portal test was reused while its Anomaly pit gate remained spawned. The pinned gate can fire its first incident immediately when marked ready for entry. Fleshbeasts attacked the Snap Out actors in both phases and downed the turret operator after rejoin. Quicktest now creates the gate only for a scheduled portal test, starts it on incident cooldown and checks its removal before live gameplay.
+- Initially the CE reload command replayed on both peers. The operator was back on `ManTurret` with 108 rounds at timeout. The reason the magazine stayed unchanged is open. The next timeout records the reload job's exit condition, toil, ammo stack and fixture stock location.
+- Labor permit and session cleanup passed twice. The fixture corpse copies were 5774 and 6600. Both logs were free of the previous unresolved pawn and knife references. Repeated destroyed-pawn warnings matched Multiplayer's auxiliary timestamp serialization. Timestamp transfer now skips equal clocks and discarded pawns and uses the game's destroyed-pawn save rule for retained world pawns.
+- The updated build is deployed. All 128 lab and 371 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items).
 - Remaining scenario skips include nine static-cast variants, three node-tree choices blocked by an open dialog, vanilla turret controls, and unavailable or ineligible fixtures. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence

@@ -57,6 +57,7 @@ internal static partial class HskFullQuicktest
     internal static HashSet<string> Retained => retained;
     internal static HashSet<string> FailedCases => failedCases;
     internal static HashSet<string> ReusedPasses => reusedPasses;
+    internal static bool Scheduled(string name) => HskQuicktestResumePlan.Scheduled(name, reusedPasses, retained, failedCases);
     internal static string CoverageFile => phase < 0 ? null : $"HSK-CommandCoverage-{token}-{PhaseName}.tsv";
 
     internal static void PublishResult(string line, bool warning = false)
