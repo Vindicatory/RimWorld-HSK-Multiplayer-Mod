@@ -30,5 +30,6 @@
         <None Include="../../Start-HSK-Host+Client.cmd" Link="Start-HSK-Host+Client.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Test-HSK.cmd" Link="Test-HSK.cmd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../Lab.cmd" Link="Lab.cmd" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../overrides/hsk/Mods/Multiplayer/1.5/Defs/*.xml" Link="Defs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

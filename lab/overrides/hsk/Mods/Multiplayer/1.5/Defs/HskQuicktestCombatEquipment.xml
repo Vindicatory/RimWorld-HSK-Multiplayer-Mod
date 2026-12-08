@@ -23,6 +23,8 @@
   </ThingDef>
   <ThingDef ParentName="BaseGun" MayRequire="ceteam.combatextended">
     <defName>HSK_QuicktestCiwsGun</defName>
+    <smeltable>false</smeltable>
+    <statBases><Mass>10</Mass></statBases>
     <label>Quicktest interceptor</label>
     <description>The gun used by the test interception turret.</description>
     <graphicData>
@@ -52,6 +54,8 @@
   </ThingDef>
   <ThingDef Class="CombatExtended.WeaponPlatformDef" ParentName="BaseGun" MayRequire="ceteam.combatextended">
     <defName>HSK_QuicktestWeaponPlatform</defName>
+    <smeltable>false</smeltable>
+    <statBases><Mass>3</Mass></statBases>
     <label>Quicktest weapon platform</label>
     <description>A test fixture with one attachment slot.</description>
     <thingClass>CombatExtended.WeaponPlatform</thingClass>

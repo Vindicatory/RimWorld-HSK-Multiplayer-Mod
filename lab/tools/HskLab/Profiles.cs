@@ -32,8 +32,11 @@ internal sealed partial class LabCommands
             var destination = Path.Combine(mod, "1.5", folder);
             Directory.CreateDirectory(destination);
             foreach (var file in Directory.EnumerateFiles(binaries))
-                if (DeployAssembly(file, Path.Combine(destination, Path.GetFileName(file)))) updated++;
+                if (DeployFile(file, Path.Combine(destination, Path.GetFileName(file)))) updated++;
         }
+        if (options.Profile == "HSK")
+            updated += DeployDefinitions(Path.Combine(root, "lab", "overrides", "hsk", "Mods", "Multiplayer", "1.5", "Defs"),
+                Path.Combine(mod, "1.5", "Defs"));
         manifest["multiplayerBuild"] = "local";
         manifest["multiplayerPatches"] = JsonSerializer.SerializeToNode(patches);
         manifest["multiplayerSourceFiles"] = JsonSerializer.SerializeToNode(files);
@@ -44,7 +47,20 @@ internal sealed partial class LabCommands
         Console.WriteLine($"Deployed Multiplayer ({updated} files updated): {run}");
     }
 
-    internal static bool DeployAssembly(string source, string target)
+    internal static int DeployDefinitions(string source, string destination)
+    {
+        if (!Directory.Exists(source)) return 0;
+        int updated = 0;
+        foreach (string file in Directory.EnumerateFiles(source, "*.xml", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(destination, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (DeployFile(file, target)) updated++;
+        }
+        return updated;
+    }
+
+    internal static bool DeployFile(string source, string target)
     {
         var sha256 = Hash(source);
         if (File.Exists(target) && Hash(target) == sha256) return false;

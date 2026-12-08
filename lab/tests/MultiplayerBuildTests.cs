@@ -102,11 +102,26 @@ public class MultiplayerBuildTests
         File.WriteAllText(source, "same assembly");
         File.Copy(source, destination);
         using (File.Open(destination, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Assert.That(LabCommands.DeployAssembly(source, destination), Is.False);
+            Assert.That(LabCommands.DeployFile(source, destination), Is.False);
 
         File.WriteAllText(source, "new assembly");
-        Assert.That(LabCommands.DeployAssembly(source, destination), Is.True);
+        Assert.That(LabCommands.DeployFile(source, destination), Is.True);
         Assert.That(File.ReadAllText(destination), Is.EqualTo("new assembly"));
+    }
+
+    [Test]
+    public void DeployUpdatesTheNestedDefinitionInAnExistingProfile()
+    {
+        var source = Path.Combine(root, "Defs");
+        var dest = Path.Combine(root, "game", "Defs");
+        Directory.CreateDirectory(Path.Combine(source, "Nested"));
+        string file = Path.Combine("Nested", "Fixture.xml");
+        File.WriteAllText(Path.Combine(source, file), "<Defs/>");
+        Assert.That(LabCommands.DeployDefinitions(source, dest), Is.EqualTo(1));
+        File.WriteAllText(Path.Combine(source, file), "<Defs><ThingDef/></Defs>");
+        Assert.That(LabCommands.DeployDefinitions(source, dest), Is.EqualTo(1));
+        Assert.That(File.ReadAllText(Path.Combine(dest, file)), Is.EqualTo(File.ReadAllText(Path.Combine(source, file))));
+        Assert.That(LabCommands.DeployDefinitions(source, dest), Is.Zero);
     }
 
     private string Stage(bool clean = false) => new LabCommands(root).PrepareBuildWorkspace(clean);

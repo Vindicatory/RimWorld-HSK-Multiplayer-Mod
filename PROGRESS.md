@@ -6,7 +6,7 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with matching assertions before and after rejoin | 618 / 652 verified across retained reports | 34 against the last recorded registry |
+| Player registrations with matching assertions before and after rejoin | 622 / 652 verified across retained reports | 30 against the last recorded registry |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
@@ -33,11 +33,11 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `690-30278-2189` completed both phases without a recorded desync. Initial results were 389 passes, 3 failures and 70 skips. Rejoin had 387 passes, 3 failures and 72 skips. Each phase reused 97 scenarios. The report freshly confirms 508/652 player registrations and counts 618/652 across retained runs under the current registry. Overall result FAIL.
-- Both peers opened and decoded the same festival in each phase. The native longjump order also passed twice. Prison-bed carry skipped because its setup was missing. Creep arrest never sent a command. Transporter loading and CE reload failed initially. Rescue and the CE burst failed after rejoin.
-- Quicktest now reserves one prison and its approach early for both pawn and letter cases, verifies native arrest eligibility, and selects rescue beds after clearing orders using the game's reservation rules. Pod test stock stays in a dedicated stockpile eligible for the cargo manifest.
-- Live CE checks reserve a wider firing lane, search within weapon range and inspect a replayed reload on the deadline tick. Both peers recorded 120 rounds after the previous reload timeout. The previous report cannot establish the exact obstruction for the second burst. The revised cases need a paired run.
-- All 117 lab and 360 Multiplayer offline tests passed. The deployed profile passed preflight across 148 packages and 209 DLLs with zero errors and 41 review items. Open log evidence includes unresolved pawn references in ritual obligations and mod save data. The earlier tribal chief generation failure remains open.
+- Run `1614-5722-3241` completed both phases with zero failures and zero new desyncs. Initial results were 435 passes and 27 skips. Rejoin had 430 passes and 32 skips. Both phases reused 97 scenarios. The report is INCOMPLETE because of the skips.
+- Both peers freshly verified 568/652 player registrations. Four gained their first paired confirmation, bringing cumulative coverage to 622/652 with 30 still open. Creep arrest, prison-bed carry, rescue, transporter editing, festival replay, CE turret burst and reload all passed in both phases.
+- The four missing pawn IDs 67484, 67489, 67493 and 67497 fell within the labor permit allocation range 67484–67504. The test now tracks newly generated workers through the quest's departure list, retires them even in transit and checks both Work Tab and Tech Advancing save dictionaries after cleanup. This needs a paired save/rejoin pass. Other unresolved ritual, map and pawn references remain open.
+- Fixed the missing mass and smelting settings on both CE test guns. Incremental HSK deployment now updates the XML definitions too. All 120 lab and 360 Multiplayer offline tests passed. The deployed definition matches the source and preflight found zero errors across 148 active packages and 209 DLLs (41 review items).
+- Remaining scenario skips include nine static-cast variants, three node-tree choices blocked by an open dialog, vanilla turret controls, and unavailable or ineligible fixtures. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

@@ -400,6 +400,27 @@ public class QuicktestTests
     }
 
     [Test]
+    public void LaborerCleanupDeduplicatesQuestPartsAndKeepsExistingPawns()
+    {
+        var workers = Multiplayer.Client.HskFixtureCleanup.NewQuestPawns(new[] { 19, 25, 22, 25, 4 }, id => id, 22);
+        Assert.That(workers, Is.EqualTo(new[] { 22, 25 }));
+    }
+
+    [Test]
+    public void QuicktestGunsDeclareMassAndSmeltingBehavior()
+    {
+        var guns = Directory.GetFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Defs"), "*.xml")
+            .SelectMany(path => XDocument.Load(path).Root!.Elements("ThingDef"))
+            .Where(def => (string?)def.Attribute("ParentName") == "BaseGun").ToArray();
+        Assert.That(guns.Select(gun => (string?)gun.Element("defName")), Does.Contain("HSK_QuicktestCiwsGun").And.Contain("HSK_QuicktestWeaponPlatform"));
+        foreach (var gun in guns)
+        {
+            Assert.That((decimal?)gun.Element("statBases")?.Element("Mass"), Is.GreaterThan(0m));
+            Assert.That((bool?)gun.Element("smeltable") == false || gun.Element("costList")?.HasElements == true, Is.True);
+        }
+    }
+
+    [Test]
     public void RejoinCleanupHandlesMissingHoldersAndRetiresOnlyTrackedPassengersOnce()
     {
         var holders = new[] { "nested", "no-container", "other" };

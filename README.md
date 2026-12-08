@@ -4,14 +4,14 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 
 ## Project progress
 
-**December 8, 2026 · Alpha playtesting · 618 of 652 player commands verified (95%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **34 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
+**December 8, 2026 · Alpha playtesting · 622 of 652 player commands verified (95%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **30 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
 
 | What has been checked? | Result | Scope |
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **508 / 652** commands freshly confirmed, **0 desyncs** | Both peers completed the festival and longjump before and after rejoin. Initial results were 389 passes, 3 failures and 70 skips. After rejoin there were 387 passes, 3 failures and 72 skips. Each phase reused 97 cases. The suite finished **FAIL**. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **477 offline tests passed**, **0** profile preflight errors | 117 lab tests and 360 Multiplayer tests. Revised prison, rescue, cargo and live turret scenarios await paired verification. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **568 / 652** commands freshly confirmed, **0 failures**, **0 desyncs** | The initial phase had 435 passes and 27 skips. After rejoin there were 430 passes and 32 skips. Both phases reused 97 cases. Four commands earned their first paired pass. The skips leave the suite **INCOMPLETE**. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **480 offline tests passed**, **0** profile preflight errors | 120 lab tests and 360 Multiplayer tests. The revised labor permit cleanup awaits paired verification. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections;
+using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Util;
 using RimWorld;
@@ -21,6 +23,7 @@ internal static partial class HskCommandScenarios
         internal readonly HashSet<Thing> Things;
         internal readonly HashSet<Letter> Letters = Find.LetterStack.LettersListForReading.ToHashSet();
         internal readonly int LastAidRequest = Faction.OfEmpire.lastMilitaryAidRequestTick;
+        private readonly int firstNewThingId = Find.UniqueIDsManager.nextThingID;
 
         internal RoyalAidFixture(Map map)
         {
@@ -31,6 +34,9 @@ internal static partial class HskCommandScenarios
 
         internal IEnumerable<Quest> LaborQuests => Find.QuestManager.QuestsListForReading.Where(quest =>
             quest.root == QuestScriptDefOf.Permit_CallLaborers && !Quests.Contains(quest));
+        internal Pawn[] NewLaborers() => HskFixtureCleanup.NewQuestPawns(LaborQuests.SelectMany(quest =>
+            quest.PartsListForReading.OfType<QuestPart_Leave>().Where(part => part.leaveOnCleanup)
+                .SelectMany(part => part.pawns)), pawn => pawn.thingIDNumber, firstNewThingId);
         internal IEnumerable<TransportShip> PermitShips => Find.TransportShipManager.AllTransportShips.Where(ship =>
             ship.ShuttleComp?.permitShuttle == true && !Ships.Contains(ship));
         internal IEnumerable<Pawn> AidPawns(Map map) => map.mapPawns.AllPawnsSpawned.Where(pawn =>
@@ -53,6 +59,8 @@ internal static partial class HskCommandScenarios
     internal static void ClearRoyalAidFixture(HskFullGameplay fixtures, Map map)
     {
         if (fixtures.RoyalAidTest is not { } state) return;
+        // The shuttle may still hold the workers when the permit quest is removed.
+        var laborers = state.NewLaborers();
         foreach (var quest in state.LaborQuests.ToArray())
         {
             quest.CleanupQuestParts();
@@ -70,7 +78,25 @@ internal static partial class HskCommandScenarios
             Find.Archive.ArchivablesListForReading.Remove(letter);
         }
         Faction.OfEmpire.lastMilitaryAidRequestTick = state.LastAidRequest;
+        foreach (var pawn in laborers)
+            RetirePermitLaborer(pawn);
         fixtures.RoyalAidTest = null;
+    }
+
+    private static IEnumerable<IDictionary> PawnSaveTables()
+    {
+        foreach (var (typeName, fieldName) in new[] { ("WorkTab.PriorityManager", "priorities"),
+                     ("TechAdvancing.MapCompSaveHandler", "ColonyPeople") })
+            if (AccessTools.TypeByName(typeName) is { } type &&
+                AccessTools.Field(type, fieldName)?.GetValue(null) is IDictionary table)
+                yield return table;
+    }
+
+    private static void RetirePermitLaborer(Pawn pawn)
+    {
+        pawn.holdingOwner?.Remove(pawn);
+        if (!pawn.Destroyed) pawn.Destroy(DestroyMode.Vanish);
+        foreach (var table in PawnSaveTables()) table.Remove(pawn);
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -172,6 +198,7 @@ internal static partial class HskCommandScenarios
             var lastUse = permit.LastUsedTick;
             colonyCleanup.Add((() => fixtures.RoyalAidTest != null, () => ClearRoyalAidFixture(fixtures, map)));
 
+            Pawn[] laborers = Array.Empty<Pawn>();
             bool EffectObserved()
             {
                 var state = fixtures.RoyalAidTest;
@@ -180,7 +207,7 @@ internal static partial class HskCommandScenarios
                     RoyalTitlePermitWorker_DropResources => state.Arrivals(map, cell).OfType<DropPodIncoming>().Any(pod =>
                         pod.Position == cell && def.royalAid.itemsToDrop.All(item =>
                             pod.Contents.innerContainer.Where(thing => thing.def == item.thingDef).Sum(thing => thing.stackCount) == item.count)),
-                    RoyalTitlePermitWorker_CallLaborers => state.LaborQuests.Count() == 1,
+                    RoyalTitlePermitWorker_CallLaborers => state.LaborQuests.Count() == 1 && (laborers = state.NewLaborers()).Length > 0,
                     RoyalTitlePermitWorker_CallShuttle => state.PermitShips.SingleOrDefault() is { } ship && ship.ShuttleComp.acceptChildren,
                     RoyalTitlePermitWorker_CallAid => state.AidPawns(map).Any() || state.AidPods(map).Any(),
                     RoyalTitlePermitWorker_OrbitalStrike => state.Arrivals(map, cell).OfType<Bombardment>().Any(effect =>
@@ -207,7 +234,8 @@ internal static partial class HskCommandScenarios
                     }
                     worker.OrderForceTarget(new LocalTargetInfo(cell));
                 }, () => (permit.LastUsedTick != lastUse && EffectObserved()).ToString(), "True"),
-                InvokeStep(0, null, setup, () => new object[] { false }, () => (fixtures.RoyalAidTest == null).ToString(), "True"),
+                InvokeStep(0, null, setup, () => new object[] { false }, () => (fixtures.RoyalAidTest == null &&
+                    laborers.All(pawn => pawn.Destroyed && pawn.holdingOwner == null && !PawnSaveTables().Any(table => table.Contains(pawn)))).ToString(), "True"),
             }), caller.thingIDNumber);
         }
     }
