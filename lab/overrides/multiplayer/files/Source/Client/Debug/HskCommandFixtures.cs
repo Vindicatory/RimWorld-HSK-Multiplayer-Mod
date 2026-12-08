@@ -126,6 +126,7 @@ internal static partial class HskCommandFixtures
         var created = new List<Thing>();
         Zone_Stockpile stockpile = null;
         Zone_Stockpile filterStockpile = null;
+        Zone_Stockpile podStockpile = null;
         Zone_Stockpile colonyStockpile = null;
         Zone_Growing facilityGrowingZone = null;
         string stage = "buildings and pawns";
@@ -187,6 +188,8 @@ internal static partial class HskCommandFixtures
             stage = "CE equipment and loadouts";
             var gameplay = new HskFullGameplay(map, turret, wreck, crate, meal, wreckMeal, hauler, item, haulCell,
                 operatorPawn, opener, salvager, formation, gate, meleeTarget, firingCell, created);
+            stage = "shared prison and choice letter fixtures";
+            PrepareLetterCells(gameplay, map, footprint, created);
             var filterCell = CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
             if (filterCell.IsValid)
             {
@@ -256,7 +259,7 @@ internal static partial class HskCommandFixtures
             stage = "map action fixtures";
             PrepareMapActionFixtures(gameplay, map, footprint, created);
             stage = "cargo action fixtures";
-            PrepareCargoActionFixtures(gameplay, map, footprint, created);
+            PrepareCargoActionFixtures(gameplay, map, footprint, created, zone => gameplay.PodStockpile = podStockpile = zone);
             stage = "device action fixtures";
             PrepareDeviceActionFixtures(gameplay, map, footprint, created);
             stage = "facility action fixtures";
@@ -267,8 +270,6 @@ internal static partial class HskCommandFixtures
             PrepareColonyControlFixtures(gameplay, map, footprint, created);
             stage = "royalty and targeted interaction fixtures";
             PrepareAdvancedActionFixtures(gameplay, map, footprint, created);
-            stage = "choice letter fixtures";
-            PrepareLetterCells(gameplay, map, footprint, created);
             stage = "interface and ability fixtures";
             PrepareInterfaceOrderFixtures(gameplay, map, footprint, created);
             PrepareSpecialTargetFixtures(gameplay, map, footprint, created);
@@ -286,6 +287,7 @@ internal static partial class HskCommandFixtures
         {
             stockpile?.Delete();
             filterStockpile?.Delete();
+            podStockpile?.Delete();
             colonyStockpile?.Delete();
             facilityGrowingZone?.Delete();
             foreach (var thing in Enumerable.Reverse(created))
@@ -589,7 +591,7 @@ internal static partial class HskCommandFixtures
 
     private static IEnumerable<IntVec3> FiringLane(IntVec3 origin, IntVec3 target) =>
         new CellRect(Math.Min(origin.x, target.x), Math.Min(origin.z, target.z),
-            Math.Abs(origin.x - target.x) + 1, Math.Abs(origin.z - target.z) + 1).ExpandedBy(1).Cells;
+            Math.Abs(origin.x - target.x) + 1, Math.Abs(origin.z - target.z) + 1).ExpandedBy(3).Cells;
 
     private static IEnumerable<IntVec3> CandidateCells(Map map) => GenRadial.RadialCellsAround(map.Center, 32f, true)
         .Concat(CellRect.WholeMap(map).Cells).Where(cell => cell.InBounds(map) && !cell.CloseToEdge(map, 8));

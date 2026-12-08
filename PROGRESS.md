@@ -33,12 +33,11 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `5164-15891-10461` recovered from desync 69 and finished both phases with an overall FAIL. The initial phase had 421 passes, 8 failures and 33 skips. After rejoin there were 427 passes, 4 failures and 31 skips. Both peers reused 97 scenarios per phase. They freshly confirmed 562/652 registrations, with 618/652 confirmed across retained runs and 34 still awaiting a first pass.
-- The transporter, trade controls, trade execution, session cleanup and CE rifle refill passed on both peers in both phases. Grouped pass reuse added 22 skips per phase compared with the preceding run. [Reuse rules](README.md#run-the-full-quicktest-suite)
-- The next build restores a CE autoloader's ammo component when a saved reload job asks for it before spawn. It also lets Minerals finish its original exception handler on regular maps during settlement generation. Both fixes have offline regressions. The original mineral placement exception should now appear in the warning.
-- The prison-bed fixture now refreshes the room as RimWorld does when converting a bed through the UI. Both peers check that the destination is a prison cell before issuing the carry order. Creep arrest also requires a valid prison bed. Ability and jump-pack orders now check the native landing cell, verb and CastJump job. Rescue and hospital-bed orders failed only in the initial phase. On a failed order the report now includes the actual jobs and targets.
-- The host also failed to generate a `Tribal_ChiefRanged` capable of Shooting after 120 attempts during initial world generation. The source of that restriction is open.
-- All 117 lab and 357 Multiplayer offline tests passed. The deployed Quicktest profile passed preflight with 148 active packages, 209 mod DLLs, zero errors and 41 review items. The new fixes await paired verification.
+- Run `690-30278-2189` completed both phases without a recorded desync. Initial results were 389 passes, 3 failures and 70 skips. Rejoin had 387 passes, 3 failures and 72 skips. Each phase reused 97 scenarios. The report freshly confirms 508/652 player registrations and counts 618/652 across retained runs under the current registry. Overall result FAIL.
+- Both peers opened and decoded the same festival in each phase. The native longjump order also passed twice. Prison-bed carry skipped because its setup was missing. Creep arrest never sent a command. Transporter loading and CE reload failed initially. Rescue and the CE burst failed after rejoin.
+- Quicktest now reserves one prison and its approach early for both pawn and letter cases, verifies native arrest eligibility, and selects rescue beds after clearing orders using the game's reservation rules. Pod test stock stays in a dedicated stockpile eligible for the cargo manifest.
+- Live CE checks reserve a wider firing lane, search within weapon range and inspect a replayed reload on the deadline tick. Both peers recorded 120 rounds after the previous reload timeout. The previous report cannot establish the exact obstruction for the second burst. The revised cases need a paired run.
+- All 117 lab and 360 Multiplayer offline tests passed. The deployed profile passed preflight across 148 packages and 209 DLLs with zero errors and 41 review items. Open log evidence includes unresolved pawn references in ritual obligations and mod save data. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

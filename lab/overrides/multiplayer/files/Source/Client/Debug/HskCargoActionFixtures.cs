@@ -7,7 +7,7 @@ namespace Multiplayer.Client;
 internal static partial class HskCommandFixtures
 {
     private static void PrepareCargoActionFixtures(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint,
-        List<Thing> created)
+        List<Thing> created, System.Action<Zone_Stockpile> trackStockpile)
     {
         if (AddBuilding<Building_Grave>("grave", "Grave") is { } grave &&
             DefDatabase<PawnKindDef>.GetNamedSilentFail("Husky") is { } animalKind)
@@ -33,6 +33,12 @@ internal static partial class HskCommandFixtures
             var cell = CandidateCells(map).FirstOrFallback(candidate => footprint.TryReserve(new[] { candidate }), IntVec3.Invalid);
             if (cell.IsValid)
             {
+                var storage = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager) { label = "HSK pod cargo" };
+                map.zoneManager.RegisterZone(storage);
+                trackStockpile(storage);
+                storage.AddCell(cell);
+                storage.settings.filter.SetDisallowAll();
+                storage.settings.filter.SetAllow(ThingDefOf.WoodLog, true);
                 var stock = ThingMaker.MakeThing(ThingDefOf.WoodLog);
                 stock.stackCount = 4;
                 Keep("pod-stock", stock);

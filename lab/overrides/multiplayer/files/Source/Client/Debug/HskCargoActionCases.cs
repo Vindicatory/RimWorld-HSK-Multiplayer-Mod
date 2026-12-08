@@ -115,9 +115,10 @@ internal static partial class HskCommandScenarios
                     new Command_LoadToTransporter { transComp = pod }.ProcessInput(new Event { type = EventType.MouseDown }), () =>
                     {
                         opened = Current();
-                        return (opened != null && opened.transporters.SequenceEqual(new[] { pod }) &&
+                        return (stock.IsInAnyStorage() && opened != null && opened.transporters.SequenceEqual(new[] { pod }) &&
                             opened.GetTransferableByThingId(stock.thingIDNumber) != null).ToString();
-                    }, "True", TargetMatches: target => target is Command_LoadToTransporter command && command.transComp == pod),
+                    }, "True", Details: () => $"session={opened != null}|pods={opened?.transporters.Count}|stock={stock.thingIDNumber}|stored={stock.IsInAnyStorage()}",
+                    TargetMatches: target => target is Command_LoadToTransporter command && command.transComp == pod),
                 TransferSelection(0, () => opened, () => opened.GetTransferableByThingId(stock.thingIDNumber), 3),
                 SessionEdit(1, Command(typeof(TransporterLoading), nameof(TransporterLoading.TryAccept)), () => opened,
                     () => (Current() == null && pod.LoadingInProgressOrReadyToLaunch && Pending()?.CountToTransfer == 3).ToString(), "True"),

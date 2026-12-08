@@ -38,7 +38,6 @@ internal static partial class HskCommandFixtures
         }
 
         AddBed("hospital", BedOwnerType.Colonist, medical: true);
-        AddPrisonRoom();
         if (ModsConfig.IdeologyActive)
             AddBed("slave-bed", BedOwnerType.Slave);
         AddBuilding("casket", "CryptosleepCasket");
@@ -171,27 +170,6 @@ internal static partial class HskCommandFixtures
             if (AddBuilding(key, "Bed") is not Building_Bed bed) return;
             bed.ForOwnerType = owner;
             bed.Medical = medical;
-        }
-
-        void AddPrisonRoom()
-        {
-            var def = DefDatabase<ThingDef>.GetNamed("Bed");
-            var center = CandidateCells(map).FirstOrFallback(cell =>
-                footprint.TryReserve(CellRect.CenteredOn(cell, 3).Cells), IntVec3.Invalid);
-            if (!center.IsValid) return;
-            var entrance = center + IntVec3.South * 2;
-            foreach (var edge in CellRect.CenteredOn(center, 2).EdgeCells)
-                game.ExtraIds.Add(SpawnBuilding(map, edge == entrance ? ThingDefOf.Door : ThingDefOf.Wall,
-                    edge, Faction.OfPlayer, created).thingIDNumber);
-            var bed = (Building_Bed)SpawnBuilding(map, def, center, Faction.OfPlayer, created);
-            bed.ForOwnerType = BedOwnerType.Prisoner;
-            // The owner setter dirties room stats. The shape notification also recomputes IsPrisonCell.
-            var room = bed.GetRoom();
-            bed.GetDistrict()?.Notify_RoomShapeOrContainedBedsChanged();
-            room?.Notify_RoomShapeChanged();
-            if (room?.IsPrisonCell != true)
-                Log.Warning($"HSK prison fixture at {center} has no prison room (proper={room?.ProperRoom}, edge={room?.TouchesMapEdge}).");
-            Track("prison-bed", bed);
         }
 
         Building AddBuilding(string key, string defName)

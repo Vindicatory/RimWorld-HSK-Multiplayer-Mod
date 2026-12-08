@@ -104,9 +104,15 @@ internal static partial class HskCommandScenarios
             if (PawnOrderFixture(actorKey) is not Pawn { Spawned: true } worker ||
                 PawnOrderFixture(patientKey) is not Pawn { Spawned: true } patient || PawnOrderFixture(bedKey) is not Building_Bed)
                 return Prepared.Skip("no-pawn-and-bed-fixture");
-            var bed = RestUtility.FindBedFor(patient, worker, checkSocialProperness: false, ignoreOtherReservations: true, guestStatus: owner);
-            if (bed == null) return Prepared.Skip("no-reachable-bed-for-pawn");
-            return HumanlikeJob(ordinal, worker, patient, job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == bed, peer);
+            Building_Bed bed = null;
+            var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddHumanlikeOrders", ordinal);
+            return MenuJobCase(worker, new[] { MenuJob(peer, worker, patient.Position, method,
+                job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == bed) },
+                afterClearing: () =>
+                {
+                    bed = RestUtility.FindBedFor(patient, worker, false, false, owner) ?? RestUtility.FindBedFor(patient, worker, false, true, owner);
+                    return bed != null;
+                });
         }
 
         private Prepared CasketOrder(int peer = 1)
@@ -209,10 +215,13 @@ internal static partial class HskCommandScenarios
         }
 
         private Prepared MenuJobCase(Pawn worker, params Step[] orders)
+            => MenuJobCase(worker, orders, null);
+
+        private Prepared MenuJobCase(Pawn worker, Step[] orders, Func<bool> afterClearing)
         {
             colonyCleanup.Add((() => worker.Spawned && worker.jobs.AllJobs().Any(), () => HskFullGameplay.StopFixtureJob(worker)));
             return new Prepared(new Queue<Step>(new[] { SessionFixtureStep(SessionFixtureAction.ClearPawnOrderJobs,
-                () => PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()).ToString(), "False") }.Concat(orders)),
+                () => (!PawnOrderWorkers().Any(pawn => pawn.jobs.AllJobs().Any()) && (afterClearing?.Invoke() ?? true)).ToString(), "True") }.Concat(orders)),
                 worker.thingIDNumber);
         }
 

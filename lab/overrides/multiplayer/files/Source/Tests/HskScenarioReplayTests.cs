@@ -4,6 +4,12 @@ namespace Multiplayer.Tests;
 
 public class HskScenarioReplayTests
 {
+    [TestCase(true, true, true)]
+    [TestCase(true, false, false)]
+    [TestCase(false, false, true)]
+    public void DeadlineCanObserveAnIssuedReloadWithoutStartingAnotherCommand(bool expired, bool awaiting, bool expected)
+        => Assert.That(HskLiveCheckBudget.CanObserveTurret(expired, awaiting), Is.EqualTo(expected));
+
     [Test]
     public void GivesAnActiveReloadBoundedTimeToFinishItsCurrentToil()
     {

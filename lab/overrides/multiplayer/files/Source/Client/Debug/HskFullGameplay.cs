@@ -58,6 +58,7 @@ internal sealed class HskFullGameplay
     internal Dictionary<string, Building> SwitchBuildings { get; } = new();
     internal Dictionary<string, Thing> ExtraFixtures { get; } = new();
     internal Zone_Stockpile FilterStockpile { get; set; }
+    internal Zone_Stockpile PodStockpile { get; set; }
     internal TradeShip ScenarioTradeShip { get; set; }
     internal Pawn[] SplitCaravanPawns { get; set; }
     internal Pawn[] ActionCaravanPawns { get; set; }
@@ -265,6 +266,8 @@ internal sealed class HskFullGameplay
             stockpile.Delete();
         if (FilterStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == FilterStockpile.ID)?.Delete();
+        if (PodStockpile != null)
+            loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == PodStockpile.ID)?.Delete();
         if (ColonyStockpile != null)
             loadedMap.zoneManager.AllZones.FirstOrDefault(zone => zone.ID == ColonyStockpile.ID)?.Delete();
         if (FacilityGrowingZone != null)
@@ -374,7 +377,8 @@ internal sealed class HskFullGameplay
             Report(Burst, "SKIP", reason, report);
             Report(Reload, "SKIP", reason, report);
         }
-        else if (!timedOut && actor >= 0 && haulComplete)
+        else if (actor >= 0 && haulComplete && HskLiveCheckBudget.CanObserveTurret(timedOut,
+                     turretStage == TurretStage.Reload && replay != null))
         {
             try
             {
@@ -423,7 +427,8 @@ internal sealed class HskFullGameplay
                 var origin = Turret.Position;
                 int centerDistance = origin.DistanceToSquared(map.Center);
                 var otherPawns = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != Operator).Select(pawn => pawn.Position).ToArray();
-                shotCell = HskFixtureFootprint<IntVec3>.BurstTargets(GenRadial.RadialCellsAround(Turret.Position, 18f, false),
+                float range = Math.Min(gun?.EffectiveRange ?? 18f, GenRadial.MaxRadialPatternRadius - 1f);
+                shotCell = HskFixtureFootprint<IntVec3>.BurstTargets(GenRadial.RadialCellsAround(Turret.Position, range, false),
                         cell => cell.DistanceToSquared(origin), cell => cell.DistanceToSquared(map.Center) > centerDistance)
                     .Prepend(firingCell).Distinct()
                     .FirstOrFallback(cell => cell.IsValid && cell.InBounds(map) &&

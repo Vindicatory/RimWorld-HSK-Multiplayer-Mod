@@ -16,7 +16,7 @@ internal static partial class HskCommandFixtures
     {
         // Reserve the letter pawns' cells and the prison entrance together so the native arrest check has a route.
         CellRect LetterArea(IntVec3 cell) => new(cell.x, cell.z, 2, 2);
-        var prison = ModsConfig.AnomalyActive && DefDatabase<ThingDef>.GetNamedSilentFail("Bed") != null
+        var prison = DefDatabase<ThingDef>.GetNamedSilentFail("Bed") != null
             ? CandidateCells(map).FirstOrFallback(center => footprint.TryReserve(CellRect.CenteredOn(center, 2).Cells
                 .Concat(LetterArea(center + new IntVec3(-4, 0, 0)).Cells)), IntVec3.Invalid)
             : IntVec3.Invalid;
@@ -36,6 +36,9 @@ internal static partial class HskCommandFixtures
         }
         var bed = (Building_Bed)SpawnBuilding(map, DefDatabase<ThingDef>.GetNamed("Bed"), prison, Faction.OfPlayer, created);
         bed.ForOwnerType = BedOwnerType.Prisoner;
+        bed.GetDistrict()?.Notify_RoomShapeOrContainedBedsChanged();
+        bed.GetRoom()?.Notify_RoomShapeChanged();
+        game.ExtraFixtures.Add("mp-pawn-order-prison-bed", bed);
         game.ExtraIds.Add(bed.thingIDNumber);
     }
 }
@@ -279,18 +282,21 @@ internal static partial class HskCommandScenarios
         {
             if (!ModsConfig.AnomalyActive || LetterVisitors() == null) return Prepared.Skip("no-creep-joiner-fixture");
             return SignalLetter(LetterFixtureKind.Creep,
-                LetterOption(typeof(ChoiceLetter_AcceptCreepJoiner), nameof(ChoiceLetter.Choices), ordinal), signal, staysOpen: ordinal == 1);
+                LetterOption(typeof(ChoiceLetter_AcceptCreepJoiner), nameof(ChoiceLetter.Choices), ordinal), signal, staysOpen: ordinal == 1,
+                ready: () => ordinal != 1 || (LetterState.Letter is ChoiceLetter_AcceptCreepJoiner letter &&
+                    PawnOrderFixture("prison-bed") is Building_Bed { Spawned: true, ForPrisoners: true } bed &&
+                    bed.Position.IsInPrisonCell(map) && CaptureUtility.CanArrest(letter.speaker, letter.pawn, out _)));
         }
 
         private Prepared SignalLetter(LetterFixtureKind kind, MethodInfo entry, string signal, bool staysOpen = false,
-            string optionLabel = null) =>
+            string optionLabel = null, Func<bool> ready = null) =>
             WithLetter(kind, LetterChoice(entry, () =>
             {
                 var subject = LetterState.Letter is ChoiceLetter_AcceptVisitors visitors ? visitors.pawns.SingleOrDefault() : null;
                 return (LetterState.Recorder.Count == 1 && LetterState.Recorder.Last == signal &&
                     (kind != LetterFixtureKind.Visitors || subject != null && LetterState.Recorder.Subject == subject) &&
                     ActiveLetter(LetterState.Letter) == staysOpen).ToString();
-            }, optionLabel));
+            }, optionLabel), ready);
 
         private Prepared RansomLetter(bool accept)
         {
