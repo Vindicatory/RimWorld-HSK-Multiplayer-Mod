@@ -208,9 +208,16 @@ internal sealed class HskFullGameplay
         var carried = Operator.carryTracker?.CarriedThing;
         if (turretStage != TurretStage.Reload || reported.Contains(Reload) || replay?.Tick is not >= 0 ||
             job?.def.defName != "ReloadTurret" || job.targetA.Thing != Turret || Operator.jobs.curDriver == null ||
-            carried == null || carried != job.targetB.Thing || Operator.Position != Turret.InteractionCell)
+            job.targetB.Thing is not { } ammoTarget || carried != null && carried != ammoTarget)
             return 0;
-        return reloadWait.Deadline(elapsed, job.loadID, Operator.jobs.curDriver.ticksLeftThisToil);
+        bool carrying = carried != null;
+        var destination = carrying ? Turret.InteractionCell : ammoTarget.PositionHeld;
+        var path = Operator.pather;
+        int nodes = path is { Moving: true } && path.Destination.Cell == destination ? path.curPath?.NodesLeftCount ?? 0 : 0;
+        long travel = reloadWait.ObserveTravel(elapsed, job.loadID, carrying, nodes);
+        return carrying && Operator.Position == Turret.InteractionCell && path?.Moving != true
+            ? Math.Max(travel, reloadWait.Deadline(elapsed, job.loadID, Operator.jobs.curDriver.ticksLeftThisToil))
+            : travel;
     }
 
     internal void RetireAutoloaderFixture(Map fixtureMap)

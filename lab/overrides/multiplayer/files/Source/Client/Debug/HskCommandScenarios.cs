@@ -18,7 +18,7 @@ namespace Multiplayer.Client;
 internal static partial class HskCommandScenarios
 {
     internal static IEnumerable<string> Names(bool full) => Run.Names(full).Append(HskHaulScenario.LiveName);
-    internal static string[] ReusableCases(IEnumerable<string> passed) => Run.ReusableCases(passed);
+    internal static string[] ReusableCases(IEnumerable<string> passed, bool samePhase = false) => Run.ReusableCases(passed, samePhase);
 
     private static readonly Type turretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
     private static readonly Type modesType = turretType?.Assembly.GetType("CombatExtended.CompFireModes");
@@ -159,8 +159,8 @@ internal static partial class HskCommandScenarios
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
             : standardCases.Select(test => test.Name);
 
-        internal static string[] ReusableCases(IEnumerable<string> passed) => HskQuicktestResumePlan.ReusableCommands(passed,
-            FullCases().Select(test => test.Name), isolationGroups.Keys);
+        internal static string[] ReusableCases(IEnumerable<string> passed, bool samePhase) => HskQuicktestResumePlan.ReusableCommands(passed,
+            FullCases().Select(test => test.Name), isolationGroups.Keys, samePhase);
         private readonly (string Name, Func<Run, Prepared> Prepare)[] cases;
         private readonly HskFullGameplay fixtures;
         private readonly Map map;

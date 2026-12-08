@@ -4,14 +4,14 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 
 ## Project progress
 
-**December 8, 2026 · Alpha playtesting · 622 of 652 player commands verified (95%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **30 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
+**December 8, 2026 · Alpha playtesting · 627 of 652 player commands verified (96%).** A command counts once both players see the expected result before and after the client rejoins. Across retained runs, **25 commands still need their first paired pass**. The separate estimate for overall co-op readiness remains **about 60%**. Longer campaigns on separate PCs are the next milestone. [Verification history](PROGRESS.md#latest-verification)
 
 | What has been checked? | Result | Scope |
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **79 / 652** commands confirmed in this run, **0 desyncs** | Each phase reused 459 scenarios and encountered 26 unavailable prerequisites. After rejoin, the CE turret reload exceeded the test deadline. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **515 offline tests passed**, **0** profile preflight errors | 132 lab tests and 383 Multiplayer tests. The updated Quicktest build awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **83 / 652** commands confirmed in this run, **0 desyncs** | Both peers passed research, pen species and nine static-cast items. The CE reload deadline and the repeated Stargate recall failed. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **517 offline tests passed**, **0** profile preflight errors | 133 lab tests and 384 Multiplayer tests. The retry and reload changes await a paired run. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 

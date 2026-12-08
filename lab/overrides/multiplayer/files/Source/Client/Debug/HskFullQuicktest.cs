@@ -575,7 +575,7 @@ internal static partial class HskFullQuicktest
         {
             retried = true;
             // Rebuild shared prerequisites along with the case that still needs them.
-            retryKeep = HskCommandScenarios.ReusableCases(paired.Concat(reusedPasses))
+            retryKeep = HskCommandScenarios.ReusableCases(paired.Concat(reusedPasses), samePhase: true)
                 .Except(reusedPasses).Concat(failedCases).OrderBy(x => x, StringComparer.Ordinal).ToArray();
             status = $"Preparing another attempt for {pending.Length} incomplete scenarios";
             PublishResult($"HSK_FULL {token} retry {PhaseName} {attempt} count={pending.Length} cases={string.Join(",", pending)}");

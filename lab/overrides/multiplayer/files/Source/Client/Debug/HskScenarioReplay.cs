@@ -19,6 +19,25 @@ internal sealed class HskReloadWait
 {
     private int jobId = -1;
     private long deadline;
+    private int travelJob = -1;
+    private int leg = -1;
+    private int fewestNodes = int.MaxValue;
+    private long travelDeadline;
+
+    // CE walks to its chosen ammo stack, then carries it back before starting timed work.
+    internal long ObserveTravel(int elapsed, int job, bool carrying, int nodesLeft)
+    {
+        if (travelJob >= 0 && travelJob != job) return 0;
+        int currentLeg = carrying ? 1 : 0;
+        if (nodesLeft > 0 && (currentLeg > leg || currentLeg == leg && nodesLeft < fewestNodes))
+        {
+            travelJob = job;
+            leg = currentLeg;
+            fewestNodes = nodesLeft;
+            travelDeadline = (long)elapsed + 300;
+        }
+        return travelDeadline;
+    }
 
     // CE calculates the wait from the operator's reload speed. Capture it once so a stuck toil cannot extend itself.
     internal long Deadline(int elapsed, int job, int ticksLeft)

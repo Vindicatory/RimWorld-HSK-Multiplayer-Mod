@@ -6,7 +6,7 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with matching assertions before and after rejoin | 622 / 652 verified across retained reports | 30 against the last recorded registry |
+| Player registrations with matching assertions before and after rejoin | 627 / 652 verified across retained reports | 25 against the last recorded registry |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
@@ -33,10 +33,10 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `11651-673-32483` recorded zero new desyncs. Both phases reused 459/559 scenarios. Initial results were 74 passes and 26 skips. After rejoin there were 73 passes, one CE reload failure and the same 26 skips. Both phases confirmed 79/652 registrations. Cumulative coverage remains 622/652.
-- Runtime skips included nine static-cast items, research, the pen marker and profile-specific commands such as secondary faction creation. Each phase now compares peer outcomes and rebuilds fixtures for one retry. Reports retain the blocker if a prerequisite stays unavailable. Recovery retains paired successes and separately records interrupted failures. The fixtures now check worn and equipped verb owners, eligible pen species and research bench requirements.
-- The CE reload had 337 native work ticks left at the old deadline. Its test now allows the matching active reload to finish within a bounded extension. The first host snapshot also omitted living pawn `Alien_Nova704`, referenced by an ex-lover and Work Tab. Snapshot saving now preserves eligible unowned related pawns under their original IDs. Verify both changes on the next paired run.
-- The new build is deployed to Quicktest. All 132 lab and 383 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items). The earlier tribal chief generation failure remains open.
+- Run `18125-26014-24289` recorded zero desyncs and passed the host UI check. Initial results were 83 passed, one failed and 16 blocked. After rejoin, 84 passed, one failed and 15 remained blocked. The run confirmed 83/652 registrations in both phases. Retained evidence covers 627/652. Research selection, pen species and all nine static-cast scenarios now have paired passes.
+- Stargate dispatched passenger 19005 and recalled them after rejoin. Each phase's retry repeated the completed action against consumed cargo. Quicktest now retains a paired checkpoint action for retries in the same phase and still requires fresh evidence after rejoin.
+- The CE operator was carrying the selected ammo back to the turret at the initial deadline. The other three reloads completed. The test now grants time while the operator advances on the path to the ammo or back to the interaction cell. Stalled paths and the overall session remain bounded.
+- Quicktest has the updated build. All 133 lab and 384 Multiplayer offline tests passed. Preflight found zero errors across 148 packages and 209 DLLs. Verify the checkpoint and reload changes in the next paired run. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

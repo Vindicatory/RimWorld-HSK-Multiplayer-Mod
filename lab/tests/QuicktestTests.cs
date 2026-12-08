@@ -636,6 +636,21 @@ public class QuicktestTests
     }
 
     [Test]
+    public void PairedCheckpointActionsRunOncePerPhaseEvenWhenUnrelatedCasesNeedRetries()
+    {
+        const string gate = "stargate-checkpoint-transfer";
+        string[] catalog = { gate, "mp-research-project-selection" };
+        var (pending, paired) = Multiplayer.Client.HskQuicktestResumePlan.Review(
+            (new[] { gate }, new[] { catalog[1] }), (new[] { gate }, new[] { catalog[1] }));
+        Assert.That(pending, Is.EqualTo(new[] { catalog[1] }));
+        string[] Keep(string[] passed, bool samePhase) => Multiplayer.Client.HskQuicktestResumePlan.ReusableCommands(
+            passed, catalog, Array.Empty<string>(), samePhase);
+        Assert.That(Keep(paired, true), Is.EqualTo(new[] { gate }));
+        Assert.That(Keep(paired, false), Is.Empty);
+        Assert.That(Keep(Array.Empty<string>(), true), Is.Empty);
+    }
+
+    [Test]
     public void AnUnfinishedCaseOnEitherPeerRemainsEligibleForRetry()
     {
         string[] hostSkips = Enumerable.Range(1, 26).Select(i => $"missing-{i}").ToArray();

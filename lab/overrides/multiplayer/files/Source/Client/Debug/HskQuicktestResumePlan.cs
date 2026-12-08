@@ -68,14 +68,17 @@ internal static class HskQuicktestResumePlan
     }
 
     // Keep shared fixtures together. Live combat, hauling and the gate checkpoint need their setup every run.
-    internal static string[] ReusableCommands(IEnumerable<string> passed, IEnumerable<string> commands, IEnumerable<string> isolated)
+    internal static string[] ReusableCommands(IEnumerable<string> passed, IEnumerable<string> commands, IEnumerable<string> isolated,
+        bool samePhase = false)
     {
         var registered = commands.ToArray();
         var history = new HashSet<string>(passed, StringComparer.Ordinal);
         var eligible = new HashSet<string>(registered, StringComparer.Ordinal);
+        // Dispatch and recall consume the checkpoint state. Each phase needs its own paired assertion.
         eligible.RemoveWhere(name => (name.StartsWith("ce-", StringComparison.Ordinal) && !IsLoadoutCase(name)) ||
             name.StartsWith("snap-out-", StringComparison.Ordinal) ||
-            name is "forbid-item-command" or "wreck-designation-command" or "stargate-checkpoint-transfer"
+            (!samePhase && name == "stargate-checkpoint-transfer") ||
+            name is "forbid-item-command" or "wreck-designation-command"
                 or "mp-session-cleanup" or "mp-jobless-path-cleanup");
         eligible.IntersectWith(Reusable(history, eligible, isolated));
         var groups = registered.GroupBy(SharedFixture).Where(group => group.Key != null)
