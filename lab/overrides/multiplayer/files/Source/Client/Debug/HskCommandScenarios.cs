@@ -159,10 +159,8 @@ internal static partial class HskCommandScenarios
             ? FullCases().Select(test => test.Name).Concat(HskFullGameplay.LiveNames)
             : standardCases.Select(test => test.Name);
 
-        internal static string[] ReusableCases(IEnumerable<string> passed) => HskQuicktestResumePlan.Reusable(passed,
-            BillSettingCases(false).Concat(IndexedSettingCases(false)).Concat(CommandTargetIsolationCases())
-                .Concat(WorkAndLoadoutIsolationCases()).Concat(StaticCastCases()).Select(test => test.Name)
-                .Append("mp-quarry-worker-assignment"), isolationGroups.Keys);
+        internal static string[] ReusableCases(IEnumerable<string> passed) => HskQuicktestResumePlan.ReusableCommands(passed,
+            FullCases().Select(test => test.Name), isolationGroups.Keys);
         private readonly (string Name, Func<Run, Prepared> Prepare)[] cases;
         private readonly HskFullGameplay fixtures;
         private readonly Map map;

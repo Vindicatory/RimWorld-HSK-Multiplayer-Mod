@@ -59,6 +59,47 @@ internal static class HskQuicktestResumePlan
             .OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 
+    // Keep shared fixtures together. Live combat, hauling and the gate checkpoint need their setup every run.
+    internal static string[] ReusableCommands(IEnumerable<string> passed, IEnumerable<string> commands, IEnumerable<string> isolated)
+    {
+        var registered = commands.ToArray();
+        var history = new HashSet<string>(passed, StringComparer.Ordinal);
+        var eligible = new HashSet<string>(registered, StringComparer.Ordinal);
+        eligible.RemoveWhere(name => (name.StartsWith("ce-", StringComparison.Ordinal) && !IsLoadoutCase(name)) ||
+            name.StartsWith("snap-out-", StringComparison.Ordinal) ||
+            name is "forbid-item-command" or "wreck-designation-command" or "stargate-checkpoint-transfer"
+                or "mp-session-cleanup" or "mp-jobless-path-cleanup");
+        eligible.IntersectWith(Reusable(history, eligible, isolated));
+        var groups = registered.GroupBy(SharedFixture).Where(group => group.Key != null)
+            .Select(group => group.ToArray()).Concat(reuseFamilies).ToArray();
+        int previousCount;
+        do
+        {
+            previousCount = eligible.Count;
+            foreach (var family in groups)
+                if (!family.All(eligible.Contains)) eligible.ExceptWith(family);
+        } while (previousCount != eligible.Count);
+        return eligible.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
+
+    private static string SharedFixture(string name)
+    {
+        if (IsLoadoutCase(name)) return "ce-loadouts";
+        if (name.StartsWith("Rimatomics.", StringComparison.Ordinal) || name.StartsWith("rimatomics-", StringComparison.Ordinal)) return "rimatomics";
+        if (name.StartsWith("DubsBadHygiene.", StringComparison.Ordinal) || name.StartsWith("hygiene-", StringComparison.Ordinal)) return "hygiene";
+        if (name.StartsWith("mp-persistent-dialog-", StringComparison.Ordinal)) return "mp-node-tree-";
+        if (name is "mp-planting-spots" or "mp-planting-clear-queued-cells") return "planting";
+        if (name is "mp-settle-empty-tile" or "mp-settle-existing-map" or "mp-abandon-loaded-settlement") return "mp-caravan-";
+        return sharedPrefixes.FirstOrDefault(prefix => name.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private static readonly string[] sharedPrefixes = { "hospitality-", "mp-node-tree-", "mp-caravan-", "mp-shuttle-",
+        "mp-ship-", "mp-monument-", "mp-bills-", "mp-ritual-", "mp-psychic-ritual-", "mp-genebank-",
+        "mp-controls-biosculpter-", "mp-growth-vat-", "mp-target-item-", "mp-mech-control-group-", "mp-ability-queue-" };
+
+    private static bool IsLoadoutCase(string name) => name.StartsWith("ce-loadout-", StringComparison.Ordinal) ||
+        name.StartsWith("ce-extended-", StringComparison.Ordinal) || name == "ce-personal-loadout-owners";
+
     internal static bool RunCommand(string name, HashSet<string> retained, HashSet<string> failed) =>
         !failed.Contains(name) && (!retained.Contains(name) || dependencies.Any(entry =>
             entry.Setup == name && entry.Tests.Any(test => RunCommand(test, retained, failed))));

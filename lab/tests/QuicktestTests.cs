@@ -367,6 +367,43 @@ public class QuicktestTests
     }
 
     [Test]
+    public void BroadReuseSkipsPairedCommandsButRunsLiveSetupAndIncompleteSharedFixtures()
+    {
+        string[] catalog = { "mp-facility-door-hold-open", "mp-pawn-medical-care", "mp-caravan-split",
+            "mp-settle-existing-map", "mp-session-cleanup", "inventory-haul-command", "stargate-checkpoint-transfer" };
+        var history = catalog.Except(new[] { "mp-settle-existing-map" }).Append("removed-command");
+        var reused = Multiplayer.Client.HskQuicktestResumePlan.ReusableCommands(history, catalog, Array.Empty<string>());
+        Assert.That(reused, Is.EqualTo(new[] { "mp-facility-door-hold-open", "mp-pawn-medical-care" }));
+        Assert.That(Multiplayer.Client.HskQuicktestResumePlan.ReusableCommands(reused, catalog, Array.Empty<string>()), Is.EqualTo(reused));
+        var complete = Multiplayer.Client.HskQuicktestResumePlan.ReusableCommands(catalog, catalog, Array.Empty<string>());
+        Assert.That(complete, Does.Contain("mp-caravan-split").And.Contain("mp-settle-existing-map"));
+    }
+
+    [TestCase("policy", "RimWorld.Policy", "set_RenamableLabel", "RimWorld.Policy.set_RenamableLabel")]
+    [TestCase("mp-crate-eject", "RimWorld.Building_Casket", "EjectContents", "RimWorld.Building_Crate.EjectContents")]
+    public void PassedScenarioWithAnUnconfirmedCommandRunsUntilBothInventoriesAgreeInBothPhases(
+        string scenario, string type, string method, string replay)
+    {
+        const string token = "70-80-90";
+        string result = $"PASS {scenario} thing=1|{replay}@9/p0:True\nPASS other ok\n";
+        Directory.CreateDirectory(run);
+        File.WriteAllText(Quicktest.ReportPath(run, token), $"=== initial ===\n{result}=== rejoin ===\n{result}Player command coverage: test\nOverall result: PASS\n");
+        string signature = $"7|SyncMethod|0|0|False|False|{type}, Assembly-CSharp::{method}<>(String):Void";
+        string FileFor(string role, string phase) => Path.Combine(run, role, $"HSK-CommandCoverage-{token}-{phase}.tsv");
+        foreach (var role in new[] { "Host", "Client" })
+        {
+            Directory.CreateDirectory(Path.Combine(run, role));
+            foreach (var phase in new[] { "initial", "rejoin" })
+                File.WriteAllText(FileFor(role, phase), $"Header\nfp\t7\t{signature}\t{scenario}\n");
+        }
+        var client = FileFor("Client", "rejoin");
+        File.WriteAllText(client, $"Header\nfp\t7\t{signature}\tUnverified\n");
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "next"), Is.EqualTo(new[] { "other" }));
+        File.Copy(FileFor("Host", "rejoin"), client, true);
+        Assert.That(QuicktestPassedCases.PreviouslyPassed(run, "next"), Is.EquivalentTo(new[] { "other", scenario }));
+    }
+
+    [Test]
     public void ReuseRequiresEveryMemberOfAnIsolatedFamilyAndIsStableOnTheReceivingPeer()
     {
         string[] scopes = { "mp-letter-joiner-accept", "mp-letter-joiner-reject", "mp-letter-ransom-accept", "mp-letter-ransom-reject" };

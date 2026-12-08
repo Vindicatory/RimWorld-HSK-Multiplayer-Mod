@@ -5,6 +5,18 @@ namespace HskLab;
 
 internal static class QuicktestPassedCases
 {
+    // These fixtures select concrete overrides at runtime. A prior replay can name the
+    // override even while the registry still lacks paired evidence for its base command.
+    private static readonly (string Base, string ScenarioPrefix)[] baseCommandCases =
+    {
+        ("RimWorld.Building_Casket.EjectContents", "mp-grave-eject"),
+        ("RimWorld.Building_Casket.EjectContents", "mp-cryptosleep-eject"),
+        ("RimWorld.Building_Casket.EjectContents", "mp-ancient-cryptosleep-eject"),
+        ("RimWorld.Building_Casket.EjectContents", "mp-crate-eject"),
+        ("RimWorld.RoyalTitlePermitWorker_Targeted.OrderForceTarget", "mp-permit-"),
+        ("Verse.Area.set_RenamableLabel", "mp-allowed-area-lifecycle"),
+        ("Verse.Verb_CastBase.OrderForceTarget", "mp-static-cast-"),
+    };
     private const string RefreshMode = "Quicktest pass history: refresh";
     private const string ReuseMode = "Quicktest pass history: reuse";
     private static readonly Regex ResultRow = new(@"^(PASS|FAIL) ([\w.-]+)(?:\s|$)", RegexOptions.Compiled);
@@ -20,7 +32,7 @@ internal static class QuicktestPassedCases
             var candidates = PreviouslyPassed(run, token);
             File.WriteAllLines(Path.Combine(run, HskQuicktestPassPlan.FileName), HskQuicktestPassPlan.Encode(token, candidates));
             string status = candidates.Length == 0 ? "No saved paired passes to reuse. Running the full in-game suite."
-                : $"Found {candidates.Length} previously paired scenarios. Quicktest will reuse independent passes and complete reviewed scenario families.";
+                : $"Found {candidates.Length} previously paired scenarios eligible for reuse before checking live setup and shared fixtures.";
             File.AppendAllText(report, status + Environment.NewLine);
             output.WriteLine(status);
         }
@@ -34,9 +46,12 @@ internal static class QuicktestPassedCases
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var passed = new List<string>();
-        foreach (var report in new DirectoryInfo(run).EnumerateFiles("TestAll-*.txt")
+        var reports = new DirectoryInfo(run).EnumerateFiles("TestAll-*.txt")
             .Where(report => report.Name != $"TestAll-{token}.txt")
-            .OrderByDescending(report => report.LastWriteTimeUtc).ThenByDescending(report => report.Name, StringComparer.Ordinal))
+            .OrderByDescending(report => report.LastWriteTimeUtc).ThenByDescending(report => report.Name, StringComparer.Ordinal).ToArray();
+        var missing = SmokeReport.UnverifiedReplayMethods(run, reports);
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var report in reports)
         {
             var lines = Quicktest.Lines(Quicktest.ReadShared(report.FullName) ?? "").ToArray();
             if (!lines.Any(line => line is "Overall result: PASS" or "Overall result: FAIL" or "Overall result: INCOMPLETE"))
@@ -58,6 +73,14 @@ internal static class QuicktestPassedCases
                 var row = ResultRow.Match(line);
                 if (!row.Success) continue;
                 string name = row.Groups[2].Value;
+                if (missing.Count > 0 && !needed.Contains(name))
+                {
+                    foreach (string step in line.Split('|'))
+                    {
+                        int at = step.IndexOf('@');
+                        if (at > 0 && missing.Contains(step[..at])) { needed.Add(name); break; }
+                    }
+                }
                 phase[name] = phase.GetValueOrDefault(name, true) && row.Groups[1].Value == "PASS";
             }
             foreach (string name in initial.Keys.Union(rejoin.Keys))
@@ -71,6 +94,9 @@ internal static class QuicktestPassedCases
                     passed.Add(name);
             }
         }
-        return passed.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        foreach (var (entry, prefix) in baseCommandCases)
+            if (missing.Contains(entry))
+                needed.UnionWith(passed.Where(name => name.StartsWith(prefix, StringComparison.Ordinal)));
+        return passed.Except(needed).OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 }

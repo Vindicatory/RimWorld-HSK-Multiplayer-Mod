@@ -344,6 +344,35 @@ internal static class SmokeReport
         return null;
     }
 
+    // A scenario can pass its state checks without earning paired credit for every registration it exercised.
+    internal static HashSet<string> UnverifiedReplayMethods(string run, IEnumerable<FileInfo> newestFirst)
+    {
+        HashSet<(string Signature, string? DuplicateId)>? remaining = null;
+        foreach (var report in newestFirst)
+        {
+            if (ReadReportPasses(report.FullName) is not { } passes) continue;
+            var (registry, verified, problem) = ReadCoverage(run, report.Name[8..^4], passes);
+            if (problem != null) continue;
+            remaining ??= registry;
+            remaining.ExceptWith(verified);
+            if (remaining.Count == 0) break;
+        }
+        var methods = new HashSet<string>(StringComparer.Ordinal);
+        if (remaining == null) return methods;
+        foreach (var key in remaining)
+        {
+            // Read the registered target, excluding any serializers later in the signature.
+            var target = key.Signature.Split('|').ElementAtOrDefault(5);
+            if (target == null) continue;
+            int typeEnd = target.IndexOf(',');
+            int separator = target.IndexOf("::", StringComparison.Ordinal);
+            int arguments = target.IndexOf("<>(", StringComparison.Ordinal);
+            if (typeEnd > 0 && separator > typeEnd && arguments > separator)
+                methods.Add(target[..typeEnd] + "." + target[(separator + 2)..arguments]);
+        }
+        return methods;
+    }
+
     private static (HashSet<(string Signature, string? DuplicateId)> Registry,
         HashSet<(string Signature, string? DuplicateId)> Verified, string? Problem) ReadCoverage(string run,
         string token, Dictionary<string, HashSet<string>> paired)
