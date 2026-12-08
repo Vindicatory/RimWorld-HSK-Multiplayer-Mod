@@ -128,6 +128,7 @@ namespace Verse
 
     internal static class Find
     {
+        public static RimWorld.FactionManager FactionManager { get; } = new();
         public static TickManager TickManager { get; } = new();
         public static Map? CurrentMap { get; set; }
         public static List<Map> Maps { get; } = new();

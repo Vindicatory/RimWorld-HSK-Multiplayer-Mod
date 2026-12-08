@@ -1,0 +1,12 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 9bad409..def3325 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -103,6 +103,7 @@
+       <Compile Include="../Client/Patches/HskCommandReplay.cs" Link="HskCommandReplay.cs" />
+       <Compile Include="../Client/Patches/HskLoadoutOwnerKey.cs" Link="HskLoadoutOwnerKey.cs" />
+       <Compile Include="../Client/Saving/ReloadInspector.cs" Link="ReloadInspector.cs" />
++      <Compile Include="../Client/Patches/HskFactionIdeologyRetention.cs" Link="HskFactionIdeologyRetention.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
+     </ItemGroup>
+ 

@@ -479,7 +479,7 @@ internal static class Quicktest
         string captured = results[(firstBreak + 1)..(lastBreak + 1)];
         if (captured.Length == 0) return playerLog;
         return captured + string.Join('\n', Lines(playerLog).Where(line =>
-            line.Contains("Desynced after last valid tick", StringComparison.Ordinal)));
+            line.Contains("Desynced after last valid tick", StringComparison.Ordinal) || SmokeReport.IsBrokenSaveReference(line)));
     }
 
     internal static string? ReadShared(string path)

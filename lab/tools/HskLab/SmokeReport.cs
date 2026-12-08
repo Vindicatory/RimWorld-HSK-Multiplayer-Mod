@@ -18,6 +18,11 @@ internal static class SmokeReport
     }
     private sealed record FullCompletion(Result Summary, string? Attempt = null);
 
+    internal static bool IsBrokenSaveReference(string line) =>
+        line.StartsWith("Could not resolve reference to object with loadID ", StringComparison.Ordinal) ||
+        (line.StartsWith("Object with load ID ", StringComparison.Ordinal) &&
+         line.Contains("but is not deep-saved.", StringComparison.Ordinal));
+
     internal static int Compare(string run, TextWriter output) => Compare(
         Quicktest.ReadShared(Path.Combine(run, "Host", "Player.log")) ?? "",
         Quicktest.ReadShared(Path.Combine(run, "Client", "Player.log")) ?? "", output);
@@ -131,6 +136,14 @@ internal static class SmokeReport
         bool failed = offline.Contains("Offline result: FAIL") || hostSummary.Status == "FAIL" || clientSummary.Status == "FAIL" ||
             Regex.IsMatch(host, desyncMarker) || Regex.IsMatch(client, desyncMarker) ||
             uiChecks.Any(line => line.StartsWith(uiPrefix + "FAIL ", StringComparison.Ordinal));
+        foreach (var (role, log) in new[] { ("Host", host), ("Client", client) })
+        {
+            foreach (var error in Quicktest.Lines(log).Where(IsBrokenSaveReference).Distinct())
+            {
+                writer.WriteLine($"FAIL {role} save reference: {error}");
+                failed = true;
+            }
+        }
         bool pending = (!failed && !offline.Contains("Offline result: PASS")) ||
             hostSummary.Status == "INCOMPLETE" || clientSummary.Status == "INCOMPLETE";
         var attempts = ReadAttempts(host, prefix);

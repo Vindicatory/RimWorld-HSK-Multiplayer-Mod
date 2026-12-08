@@ -10,8 +10,8 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **74 / 652** commands freshly confirmed, **0 desyncs** | Both phases reused 459 cases. The CE turret reload timed out initially. After rejoin a fleshbeast downed the operator and the test skipped. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **507 offline tests passed**, **0** profile preflight errors | 128 lab tests and 379 Multiplayer tests. The revised turret fixture and theme music fix await a paired run. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **80 / 652** commands confirmed in this run, **0 desyncs** | Each phase reused 459 cases, passed 74 and skipped 26. CE turret fire and reload passed on both peers. The first snapshot lost a faction ideology. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **510 offline tests passed**, **0** profile preflight errors | 130 lab tests and 380 Multiplayer tests. The faction ideology fix awaits a paired run. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 

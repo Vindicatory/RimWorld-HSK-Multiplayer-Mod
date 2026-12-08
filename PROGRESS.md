@@ -33,10 +33,10 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `4074-20112-29073` completed both phases with zero new desyncs. Each phase reused 459/559 scenarios. Initial results were 72 passes, one failure and 27 skips. Rejoin had 71 passes, one failure and 28 skips. The run confirmed 74/652 registrations in both phases. Cumulative coverage remains 622/652.
-- The sole failure in both phases was the CE turret burst. Both peers had a gunner and 120 rounds but never queued a shot. Reservation failure returned map cell (0,0,0). Quicktest now preserves the invalid sentinel, searches eight directions at three distances and reserves a clear firing line with a three-cell safety margin. The dependent reload skipped both times. The earlier reload timeout after a replay with 108 rounds remains open.
-- The host passed the skin and inspector checks but logged a RimThemesLite exception when the theme tried to play its entry song in-game. Multiplayer now checks for the menu audio player after assigning the theme clip. Both logs were clear of the previous unresolved references, destroyed-pawn save warnings and fleshbeast injuries. Snap Out passed initially and skipped after rejoin because its counselor was incapacitated.
-- The updated build is deployed to Quicktest. All 128 lab and 379 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items). Check turret burst, reload and the host theme log in the next paired run.
+- Run `21520-13972-4940` completed with zero new desyncs. Each phase reused 459/559 scenarios and recorded 74 passes, zero failures and 26 skips. Both phases confirmed 80/652 registrations. Cumulative coverage remains 622/652, with 30 awaiting a first paired pass.
+- The CE turret fired on both peers and reloaded to 120 rounds before and after rejoin. Snap Out also passed both phases. The host retained the HSK theme and pawn tabs across reload, with no entry-song exception.
+- Before hosting, the game removed Open Doctrine while faction Mendoerinor still referenced it. The first snapshot omitted `Ideo_11` and both peers selected a random replacement on load. The removal guard now retains ideologies while any faction uses them as primary or minor. The report also flags unresolved or unsaved references on either peer, including when the runner reads buffered results. Verify the guard during new world creation and the first host snapshot.
+- The updated build is deployed to Quicktest. All 130 lab and 380 Multiplayer offline tests passed. Preflight found zero errors across 148 active packages and 209 DLLs (41 review items).
 - Remaining scenario skips include nine static-cast variants, three node-tree choices blocked by an open dialog, vanilla turret controls, and unavailable or ineligible fixtures. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence

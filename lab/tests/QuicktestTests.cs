@@ -48,6 +48,25 @@ public class QuicktestTests
         Assert.That(output.ToString(), Does.Contain("colonists=2/3 hazards=0"));
     }
 
+    [TestCase("Host", "Object with load ID Ideo_11 is referenced (xml node name: primaryIdeo) but is not deep-saved.")]
+    [TestCase("Client", "Could not resolve reference to object with loadID Pawn_72 of type Verse.Pawn.")]
+    public void FullReportRetainsBrokenSaveReferencesAlongsideBufferedResults(string role, string error)
+    {
+        const string token = "25";
+        Directory.CreateDirectory(Path.Combine(run, role));
+        File.WriteAllText(Quicktest.ReportPath(run, token), "Offline result: PASS\n");
+        string complete = $"HSK_FULL {token} summary PASS finished\n";
+        File.WriteAllText(Path.Combine(run, role, "Quicktest-Results.txt"), $"HSK_RESULTS {token}\n{complete}");
+        string evidence = Quicktest.FullTestEvidence(run, role, token, complete + error + "\n" + error);
+        Assert.That(Quicktest.FullTestEvidence(run, role, token, "HSK_FULL stale summary PASS finished\n" + error),
+            Does.Not.Contain(error));
+        using var output = new StringWriter();
+        Assert.That(SmokeReport.CompleteFull(run, token, role == "Host" ? evidence : complete,
+            role == "Client" ? evidence : complete, output), Is.EqualTo(1));
+        Assert.That(output.ToString().Split($"FAIL {role} save reference: {error}"), Has.Length.EqualTo(2));
+        Assert.That(output.ToString(), Does.Contain("Overall result: FAIL"));
+    }
+
     [Test]
     public void FullReportCompletesFromBothPeerResultsWhenPlayerLogsAreStillBuffered()
     {
