@@ -5,6 +5,7 @@ using System.Reflection;
 using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
 using Verse.AI.Group;
@@ -30,6 +31,9 @@ internal static partial class HskCommandScenarios
                 var festival = (Precept_Ritual)PreceptMaker.MakePrecept(def);
                 Faction.OfPlayer.ideos.PrimaryIdeo.AddPrecept(festival, init: true, fillWith: pattern);
                 fixtures.FestivalTest = festival;
+                fixtures.FestivalHostIdentity = null;
+                fixtures.FestivalPeersAgree = false;
+                LogFestivalIdentity("created", festival);
                 break;
             case FestivalAction.LimitGuests:
                 var session = map.MpComp().sessionManager.GetFirstOfType<RitualSession>();
@@ -44,6 +48,43 @@ internal static partial class HskCommandScenarios
             case FestivalAction.Remove:
                 ClearFestivalFixture(fixtures, map);
                 break;
+        }
+    }
+
+    private static string RegisteredFestivalIdentity(Precept ritual)
+    {
+        if (ritual?.ideo == null) return "";
+        var owner = ritual.ideo;
+        var registeredOwner = Find.IdeoManager.IdeosListForReading.FirstOrDefault(i => i.id == owner.id);
+        return ReferenceEquals(ritual, registeredOwner?.PreceptsListForReading.FirstOrDefault(p => p.Id == ritual.Id))
+            ? FormattableString.Invariant($"{owner.id}/{ritual.Id}/{ritual.randomSeed}/{ritual.def.defName}") : "";
+    }
+
+    private static void LogFestivalIdentity(string stage, Precept ritual) =>
+        MpLog.Log($"HSK_RITUAL_TARGET stage={stage} owner={ritual?.ideo?.id} precept={ritual?.Id}" +
+            $" registered={RegisteredFestivalIdentity(ritual)} fixture={ActiveFixtures?.FestivalTest?.Id}");
+
+    [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
+    private static void CompareFestivalIdentity(bool fromHost, string identity)
+    {
+        if (!Multiplayer.ExecutingCmds || !HskFullQuicktest.Active || ActiveFixtures is not { } fixtures) return;
+        if (fromHost) fixtures.FestivalHostIdentity = identity;
+        else
+        {
+            fixtures.FestivalPeersAgree = !string.IsNullOrEmpty(identity) && identity == fixtures.FestivalHostIdentity;
+            if (!fixtures.FestivalPeersAgree)
+                MpLog.Warn($"HSK_RITUAL_IDENTITY_MISMATCH host={fixtures.FestivalHostIdentity} client={identity}");
+        }
+    }
+
+    [HarmonyPatch(typeof(SyncMethod), "ReadTarget")]
+    private static class RitualReadTarget
+    {
+        static void Postfix(SyncMethod __instance, object __result)
+        {
+            if (HskFullQuicktest.Active && __instance.method.DeclaringType == typeof(Precept_Ritual) &&
+                __instance.method.Name == nameof(Precept_Ritual.ShowRitualBeginWindow))
+                LogFestivalIdentity("decoded", __result as Precept);
         }
     }
 
@@ -141,6 +182,7 @@ internal static partial class HskCommandScenarios
                 OrderFixture(TestRitualPartner) is not Pawn { Spawned: true, Downed: false } second ||
                 first.GetLord() != null || second.GetLord() != null) return Prepared.Skip("no-festival-spot-and-participants");
             var setup = Command(typeof(HskCommandScenarios), nameof(SetFestivalFixture));
+            var compare = Command(typeof(HskCommandScenarios), nameof(CompareFestivalIdentity));
             var show = Command(typeof(Precept_Ritual), nameof(Precept_Ritual.ShowRitualBeginWindow));
             var leave = RegisteredLambda(typeof(LordJob_Ritual), nameof(LordJob_Ritual.GetPawnGizmos), 0);
             var cancel = Command(typeof(LordJob_Ritual), nameof(LordJob_Ritual.Cancel));
@@ -153,6 +195,10 @@ internal static partial class HskCommandScenarios
             return new Prepared(new Queue<Step>(new[]
             {
                 Fixture(FestivalAction.Create, () => fixtures.FestivalTest != null),
+                InvokeStep(0, null, compare, () => new object[] { true, RegisteredFestivalIdentity(fixtures.FestivalTest) },
+                    () => (fixtures.FestivalHostIdentity != null).ToString(), "True"),
+                InvokeStep(1, null, compare, () => new object[] { false, RegisteredFestivalIdentity(fixtures.FestivalTest) },
+                    () => fixtures.FestivalPeersAgree.ToString(), "True"),
                 new Step(players[1], null, show, () => () => fixtures.FestivalTest.ShowRitualBeginWindow(new TargetInfo(spot)),
                     () => ((session = IdeologyRitualSession())?.data.ritual == fixtures.FestivalTest &&
                         session.data.target.Thing == spot).ToString(), "True", TargetMatches: value => ReferenceEquals(value, fixtures.FestivalTest)),

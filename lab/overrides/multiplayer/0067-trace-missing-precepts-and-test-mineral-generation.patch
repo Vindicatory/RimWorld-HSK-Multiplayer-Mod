@@ -1,0 +1,28 @@
+diff --git a/Source/Client/Syncing/Dict/SyncDictDlc.cs b/Source/Client/Syncing/Dict/SyncDictDlc.cs
+index 8539756..279cf45 100644
+--- a/Source/Client/Syncing/Dict/SyncDictDlc.cs
++++ b/Source/Client/Syncing/Dict/SyncDictDlc.cs
+@@ -159,7 +159,10 @@ namespace Multiplayer.Client
+                 (ByteReader data) => {
+                     var ideo = ReadSync<Ideo>(data);
+                     var id = data.ReadInt32();
+-                    return ideo?.PreceptsListForReading.FirstOrDefault(p => p.Id == id);
++                    var precept = ideo?.PreceptsListForReading.FirstOrDefault(p => p.Id == id);
++                    if (HskFullQuicktest.Active && id >= 0 && precept == null)
++                        Util.MpLog.Warn($"HSK_PRECEPT_MISSING owner={ideo?.id} wire-precept={id} fixture={HskCommandScenarios.ActiveFixtures?.FestivalTest?.Id}");
++                    return precept;
+                 },
+                 true
+             },
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 2808e33..cd079b5 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -93,6 +93,7 @@
+       <Compile Include="../Client/Debug/HskScenarioIsolation.cs" Link="HskScenarioIsolation.cs" />
+       <Compile Include="../Client/Patches/HskReplayCompatibility.cs" Link="HskReplayCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskCeReloadPath.cs" Link="HskCeReloadPath.cs" />
++      <Compile Include="../Client/Patches/HskMineralMap.cs" Link="HskMineralMap.cs" />
+       <Compile Include="../Client/Patches/EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerPolicy.cs" Link="HskPerformanceOptimizerPolicy.cs" />
+       <Compile Include="../Client/Patches/HskPerformanceOptimizerIsolation.cs" Link="HskPerformanceOptimizerIsolation.cs" />

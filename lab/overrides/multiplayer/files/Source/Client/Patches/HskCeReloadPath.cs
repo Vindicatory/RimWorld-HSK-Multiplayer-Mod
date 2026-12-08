@@ -8,6 +8,12 @@ namespace Multiplayer.Client;
 
 internal static class HskCeReloadPath
 {
+    internal static void RestoreSpawnCache(object loader, FieldInfo cache, IEnumerable<object> components)
+    {
+        if (cache.GetValue(loader) == null && components.FirstOrDefault(cache.FieldType.IsInstanceOfType) is { } ammo)
+            cache.SetValue(loader, ammo);
+    }
+
     internal static bool Rewrite(List<CodeInstruction> instructions, MethodInfo interactionCell, MethodInfo gotoCell,
         MethodInfo deferredGoto)
     {

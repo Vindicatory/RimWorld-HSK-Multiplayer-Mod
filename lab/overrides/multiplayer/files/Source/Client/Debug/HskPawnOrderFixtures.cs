@@ -185,6 +185,12 @@ internal static partial class HskCommandFixtures
                     edge, Faction.OfPlayer, created).thingIDNumber);
             var bed = (Building_Bed)SpawnBuilding(map, def, center, Faction.OfPlayer, created);
             bed.ForOwnerType = BedOwnerType.Prisoner;
+            // The owner setter dirties room stats. The shape notification also recomputes IsPrisonCell.
+            var room = bed.GetRoom();
+            bed.GetDistrict()?.Notify_RoomShapeOrContainedBedsChanged();
+            room?.Notify_RoomShapeChanged();
+            if (room?.IsPrisonCell != true)
+                Log.Warning($"HSK prison fixture at {center} has no prison room (proper={room?.ProperRoom}, edge={room?.TouchesMapEdge}).");
             Track("prison-bed", bed);
         }
 

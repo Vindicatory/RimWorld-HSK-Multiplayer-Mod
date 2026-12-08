@@ -74,6 +74,8 @@ internal sealed class HskFullGameplay
     internal Pawn RoyalCaravanPawn { get; set; }
     internal HskCommandScenarios.LaunchPadFixture LaunchPadTest { get; set; }
     internal Precept_Ritual FestivalTest { get; set; }
+    internal string FestivalHostIdentity { get; set; }
+    internal bool FestivalPeersAgree { get; set; }
     internal HskCommandScenarios.AgeReversalFixture AgeReversalTest { get; set; }
     internal Ideo ReformTest { get; set; }
     internal Ideo ReformDraft { get; set; }

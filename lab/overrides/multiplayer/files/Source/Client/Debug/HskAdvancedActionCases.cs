@@ -181,13 +181,7 @@ internal static partial class HskCommandScenarios
             if (AdvancedFixture("worker") is not Pawn { Spawned: true, Downed: false } worker ||
                 AdvancedFixture("jump-pack")?.TryGetComp<CompApparelVerbOwner>()?.AllVerbs.OfType<Verb_Jump>().FirstOrDefault() is not { } verb)
                 return Prepared.Skip("no-equipped-jump-pack");
-            var cell = GenRadial.RadialCellsAround(worker.Position, 9f, false).FirstOrFallback(candidate =>
-                candidate.InBounds(map) && candidate.DistanceToSquared(worker.Position) >= 9 &&
-                verb.ValidateTarget(new LocalTargetInfo(candidate), false), IntVec3.Invalid);
-            if (!cell.IsValid) return Prepared.Skip("no-valid-jump-landing-cell");
-            var command = Command(typeof(Verb_Jump), nameof(ITargetingSource.OrderForceTarget));
-            return WithAdvancedJobCleanup(worker, InvokeStep(1, verb, command, () => new object[] { new LocalTargetInfo(cell) },
-                () => worker.jobs.AllJobs().Any(job => job.verbToUse == verb && job.targetA.Cell == cell).ToString(), "True"));
+            return OrderJumpVerb(worker, verb, typeof(Verb_Jump), 9f);
         }
 
         private Prepared WithAdvancedJobCleanup(Thing owner, Step action) => new(new Queue<Step>(new[]

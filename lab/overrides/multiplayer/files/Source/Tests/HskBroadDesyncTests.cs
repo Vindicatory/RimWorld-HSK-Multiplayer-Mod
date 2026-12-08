@@ -56,6 +56,15 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void JumpTargetMustRemainTheDestinationOfTheNativeOrder()
+        {
+            int Find(int[] candidates) => HskFixtureFootprint<int>.FindJumpTarget(candidates, cell => cell > 0,
+                cell => cell == 4 ? 3 : cell, -1);
+            Assert.That(Find(new[] { 0, 4, 8 }), Is.EqualTo(8));
+            Assert.That(Find(new[] { 0, 4 }), Is.EqualTo(-1));
+        }
+
+        [Test]
         public void BuildingPriorityIncludesTheRoomAndWorkerSpace()
         {
             Assert.That(HskFixtureFootprint<int>.BuildingArea(4, 2, needsRoom: false), Is.EqualTo(9));

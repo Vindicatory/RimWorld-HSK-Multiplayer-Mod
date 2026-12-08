@@ -155,7 +155,8 @@ internal static partial class HskCommandScenarios
                 return Prepared.Skip("no-carried-pawn-and-destination");
             var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddDraftedOrders", ordinal);
             return CarryMenuCase(actor, patient, MenuJob(peer, actor, destination.Position, method,
-                job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == destination));
+                job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == destination),
+                () => def != JobDefOf.CarryToPrisonerBedDrafted || destination.Position.IsInPrisonCell(map));
         }
 
         private Prepared UseMedicalBed()
@@ -215,7 +216,7 @@ internal static partial class HskCommandScenarios
                 worker.thingIDNumber);
         }
 
-        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order)
+        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order, Func<bool> destinationReady = null)
         {
             var returnCell = passenger.PositionHeld;
             colonyCleanup.Add((() => carrier.Spawned && carrier.carryTracker.CarriedThing == passenger,
@@ -223,7 +224,8 @@ internal static partial class HskCommandScenarios
                     ThingPlaceMode.Near, out _)));
             return MenuJobCase(carrier, InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(StagePawnOrderCarry)),
                 () => new object[] { carrier, passenger.thingIDNumber },
-                () => (carrier.carryTracker.CarriedThing == passenger && !passenger.Spawned).ToString(), "True"), order);
+                () => destinationReady?.Invoke() == false ? "destination-is-not-a-prison-cell" :
+                    (carrier.carryTracker.CarriedThing == passenger && !passenger.Spawned).ToString(), "True"), order);
         }
 
         private Step MenuJob(int peer, Pawn actor, IntVec3 cell, MethodInfo method, Func<Job, bool> expected, Func<Action> control = null)
@@ -257,7 +259,12 @@ internal static partial class HskCommandScenarios
             }), () => (Match() != null).ToString(), "True", Details: () =>
             {
                 var job = Match();
-                if (job == null) return $"pawn={actor.thingIDNumber}:no-matching-job:cell={cell}";
+                if (job == null)
+                {
+                    var orders = actor.jobs.AllJobs().Take(4).Select(j =>
+                        $"{j.def.defName}#{j.loadID}(a={j.targetA},b={j.targetB})");
+                    return $"pawn={actor.thingIDNumber}:no-matching-job:cell={cell}:jobs=[{string.Join(",", orders)}]";
+                }
                 return $"pawn={actor.thingIDNumber}:job={job.loadID}:{job.def.defName}:a={job.targetA}:b={job.targetB}";
             }, TargetMatches: target => target?.GetType() == method.DeclaringType);
         }

@@ -11,6 +11,24 @@ namespace Multiplayer.Client.Patches;
 [HarmonyPatch]
 internal static class HskCeReloadToil
 {
+    [HarmonyPatch]
+    private static class AutoloaderAmmo
+    {
+        private static readonly Type Loader = AccessTools.TypeByName("CombatExtended.Building_AutoloaderCE");
+        private static readonly FieldInfo Cache = Loader == null ? null : AccessTools.Field(Loader, "CompAmmoUser");
+        static MethodBase TargetMethod() => Loader?.Assembly.GetType("CombatExtended.JobDriver_ReloadAutoLoader") is { } driver
+            ? AccessTools.PropertyGetter(driver, "AmmoUser") : null;
+        static bool Prepare() => Cache != null && TargetMethod() != null;
+
+        // A saved job rebuilds its toils before SpawnSetup fills the autoloader's component cache.
+        static void Prefix(JobDriver __instance)
+        {
+            if ((Multiplayer.Client != null || Multiplayer.reloading) && Scribe.mode != LoadSaveMode.Inactive &&
+                __instance.job?.targetA.Thing is ThingWithComps loader && Loader.IsInstanceOfType(loader) && loader.AllComps != null)
+                HskCeReloadPath.RestoreSpawnCache(loader, Cache, loader.AllComps);
+        }
+    }
+
     private static readonly Type Driver = AccessTools.TypeByName("CombatExtended.JobDriver_ReloadTurret");
     private static readonly MethodInfo MoveNext = Driver == null ? null :
         AccessTools.EnumeratorMoveNext(AccessTools.DeclaredMethod(Driver, "MakeNewToils"));

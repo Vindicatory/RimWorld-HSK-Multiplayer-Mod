@@ -82,6 +82,14 @@ internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> cl
         return fallback;
     }
 
+    internal static T FindJumpTarget(IEnumerable<T> cells, Predicate<T> valid, Func<T, T> orderedDestination, T fallback)
+    {
+        foreach (var cell in cells)
+            if (valid(cell) && EqualityComparer<T>.Default.Equals(orderedDestination(cell), cell))
+                return cell;
+        return fallback;
+    }
+
     internal static int FindCampTile(int home, int maxDistance, Func<int, IEnumerable<int>> neighbors, Predicate<int> canCamp)
     {
         var visited = new HashSet<int> { home };

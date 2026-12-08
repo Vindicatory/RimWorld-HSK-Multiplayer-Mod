@@ -171,21 +171,24 @@ internal static partial class HskCommandScenarios
             if (SpecialTargetFixture("jumper") is not Pawn { Spawned: true } pawn ||
                 pawn.abilities?.abilities.FirstOrDefault(ability => ability.def.defName == "Longjump")?.verb is not Verb_CastAbilityJump verb)
                 return Prepared.Skip("no-longjump-ability");
-            return OrderCellVerb(pawn, verb, typeof(Verb_CastAbilityJump), verb.ability.def.jobDef, 8f);
+            return OrderJumpVerb(pawn, verb, typeof(Verb_CastAbilityJump), 8f);
         }
 
-        private Prepared OrderCellVerb(Pawn pawn, Verb verb, Type type, JobDef jobDef, float radius)
+        private Prepared OrderJumpVerb(Pawn pawn, Verb verb, Type type, float radius)
         {
-            var cell = GenRadial.RadialCellsAround(pawn.Position, radius, false).FirstOrFallback(candidate =>
+            var cell = HskFixtureFootprint<IntVec3>.FindJumpTarget(GenRadial.RadialCellsAround(pawn.Position, radius, false), candidate =>
                 candidate.InBounds(map) && candidate.Standable(map) && !candidate.Fogged(map) &&
                 candidate.DistanceToSquared(pawn.Position) >= 16 && verb.CanHitTarget(new LocalTargetInfo(candidate)) &&
-                verb.ValidateTarget(new LocalTargetInfo(candidate), false), IntVec3.Invalid);
+                verb.ValidateTarget(new LocalTargetInfo(candidate), false), candidate =>
+                    RCellFinder.BestOrderedGotoDestNear(candidate, pawn, landing => JumpUtility.ValidJumpTarget(map, landing) &&
+                        JumpUtility.CanHitTargetFrom(pawn, pawn.Position, landing, verb.EffectiveRange)), IntVec3.Invalid);
             if (!cell.IsValid) return Prepared.Skip("no-valid-ability-cell");
             var target = new LocalTargetInfo(cell);
             colonyCleanup.Add((() => pawn.Spawned && pawn.jobs.AllJobs().Any(job => job.verbToUse == verb), () => HskFullGameplay.StopFixtureJob(pawn)));
-            return SingleDeviceStep(pawn, InvokeStep(1, verb, Command(type, nameof(ITargetingSource.OrderForceTarget)),
+            var order = InvokeStep(1, verb, Command(type, nameof(ITargetingSource.OrderForceTarget)),
                 () => new object[] { target }, () => pawn.jobs.AllJobs().Any(job =>
-                    job.def == jobDef && job.verbToUse == verb && job.targetA == target).ToString(), "True"));
+                    job.def == JobDefOf.CastJump && job.verbToUse == verb && job.targetA == target).ToString(), "True");
+            return type == typeof(Verb_Jump) ? WithAdvancedJobCleanup(pawn, order) : SingleDeviceStep(pawn, order);
         }
 
         private Prepared OrderSkipDestination()

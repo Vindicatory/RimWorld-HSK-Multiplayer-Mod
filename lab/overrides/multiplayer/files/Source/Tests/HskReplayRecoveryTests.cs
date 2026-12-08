@@ -70,6 +70,21 @@ public class HskReplayRecoveryTests
     }
 
     private sealed record Assignment(int Id);
+
+    private sealed class Loader { public Assignment? Ammo; }
+
+    [Test]
+    public void AutoloaderRestoresOnlyItsOwnAmmoComponentBeforeSpawn()
+    {
+        var cache = typeof(Loader).GetField(nameof(Loader.Ammo))!;
+        var component = new Assignment(4);
+        var loader = new Loader { Ammo = null };
+        HskCeReloadPath.RestoreSpawnCache(loader, cache, new object[] { new object() });
+        Assert.That(loader.Ammo, Is.Null);
+        HskCeReloadPath.RestoreSpawnCache(loader, cache, new object[] { new object(), component });
+        HskCeReloadPath.RestoreSpawnCache(loader, cache, new object[] { new Assignment(5) });
+        Assert.That(loader.Ammo, Is.SameAs(component));
+    }
     private static readonly MethodInfo Interaction = AccessTools.DeclaredMethod(typeof(HskReplayRecoveryTests), nameof(ReadCell));
     private static readonly MethodInfo Goto = AccessTools.DeclaredMethod(typeof(HskReplayRecoveryTests), nameof(GotoCell));
     private static readonly MethodInfo Deferred = AccessTools.DeclaredMethod(typeof(HskReplayRecoveryTests), nameof(DeferredGoto));
