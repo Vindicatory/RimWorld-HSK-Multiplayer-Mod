@@ -268,7 +268,8 @@ internal static partial class HskCommandScenarios
         {
             if (!Multiplayer.GameComp.multifaction) return Prepared.Skip("requires-multifaction-quicktest");
             int actor = players[1];
-            var initialFaction = Multiplayer.RealPlayerFaction;
+            int homeFaction = Multiplayer.session.players.Single(player => player.id == players[0]).factionId;
+            var returning = new HskFactionReturn(homeFaction);
             var initialData = Current.Game.InitData;
             string label = $"HSK secondary faction {Find.FactionManager.AllFactions.Count()}";
             var info = new FactionCreationData
@@ -280,27 +281,23 @@ internal static partial class HskCommandScenarios
                 generateMap = false,
             };
             Faction NewFaction() => Find.FactionManager.AllFactions.SingleOrDefault(faction => faction.Name == label);
-            bool Ready() => NewFaction() is { } faction && Multiplayer.WorldComp.factionData.ContainsKey(faction.loadID) &&
-                Multiplayer.session.players.Any(player => player.id == actor && player.factionId == faction.loadID) &&
-                (Multiplayer.session.playerId != actor || Multiplayer.RealPlayerFaction == faction);
-            string Restore()
+            bool Created() => NewFaction() is { } faction && Multiplayer.WorldComp.factionData.ContainsKey(faction.loadID);
+            bool BackInColony()
             {
-                int id = NewFaction().loadID;
-                Current.Game.InitData = initialData;
-                if (Multiplayer.session.playerId == actor)
-                {
-                    Current.Game.CurrentMap = map;
-                    Multiplayer.game.ChangeRealPlayerFaction(initialFaction);
-                    Multiplayer.Client.Send(Packets.Client_SetFaction, actor, initialFaction.loadID);
-                }
-                return $"created-faction={id}";
+                if (!returning.Ready(Multiplayer.session.myFactionId, Multiplayer.RealPlayerFaction.loadID, NewFaction().loadID,
+                    () => Multiplayer.Client.Send(Packets.Client_SetFaction, actor, homeFaction))) return false;
+                Current.Game.CurrentMap = map;
+                return true;
             }
             return new Prepared(new Queue<Step>(new[]
             {
                 SessionFixtureStep(SessionFixtureAction.PrepareFactionCreation, () => (Current.Game.InitData != null).ToString(), "True"),
                 InvokeStep(1, null, Command(typeof(FactionCreator), nameof(FactionCreator.CreateFaction)),
-                    () => new object[] { actor, info }, () => Ready().ToString(), "True")
-                    with { Ready = Ready, Details = Restore },
+                    () => new object[] { actor, info }, () => Created().ToString(), "True")
+                    with { Ready = Created, Details = () => { Current.Game.InitData = initialData; return $"created-faction={NewFaction()?.loadID}"; } },
+                (SessionFixtureStep(SessionFixtureAction.ConfirmFactionReturn,
+                    () => (Multiplayer.session.players.Single(player => player.id == actor).factionId == homeFaction).ToString(), "True"))
+                    with { Player = actor, DispatchWhen = BackInColony },
             }), -1);
         }
     }

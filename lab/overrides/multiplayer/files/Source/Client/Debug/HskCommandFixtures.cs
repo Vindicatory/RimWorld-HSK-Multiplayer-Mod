@@ -271,8 +271,12 @@ internal static partial class HskCommandFixtures
             PrepareDlcSettingFixtures(gameplay, map, footprint, created);
             if (HskFullQuicktest.Scheduled("mp-ideo-role-assign-without-confirmation") &&
                 gameplay.ExtraFixtures.GetValueOrDefault("mp-dlc-partner") is Pawn { Ideo: { } ideo } &&
-                DefDatabase<PreceptDef>.GetNamedSilentFail("HSKLabNative_Role") is { } roleDef && ideo.GetPrecept(roleDef) == null)
-                ideo.AddPrecept(PreceptMaker.MakePrecept(roleDef), init: true);
+                DefDatabase<PreceptDef>.GetNamedSilentFail("HSKLabNative_Role") is { } roleDef)
+            {
+                if (ideo.GetPrecept(roleDef) == null)
+                    ideo.AddPrecept(PreceptMaker.MakePrecept(roleDef), init: true);
+                ((Precept_Role)ideo.GetPrecept(roleDef)).RecacheActivity();
+            }
             stage = "map action fixtures";
             PrepareMapActionFixtures(gameplay, map, footprint, created);
             stage = "cargo action fixtures";

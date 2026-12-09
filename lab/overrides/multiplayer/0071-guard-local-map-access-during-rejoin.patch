@@ -1,0 +1,30 @@
+diff --git a/Source/Client/AsyncTime/AsyncTimePatches.cs b/Source/Client/AsyncTime/AsyncTimePatches.cs
+index 16c8588..6d0648e 100644
+--- a/Source/Client/AsyncTime/AsyncTimePatches.cs
++++ b/Source/Client/AsyncTime/AsyncTimePatches.cs
+@@ -150,10 +150,8 @@ namespace Multiplayer.Client.AsyncTime
+             if (WorldRendererUtility.WorldRenderedNow) return;
+             if (FactionCreator.generatingMap) return;
+ 
+-            var asyncTime = Find.CurrentMap.AsyncTime();
+-            var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : asyncTime.DesiredTimeSpeed;
+-
+-            __result = asyncTime.ActualRateMultiplier(timeSpeed) == 0;
++            Patches.HskLocalMapAccess.ApplyPause(Find.CurrentMap?.AsyncTime(),
++                Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : null, ref __result);
+         }
+     }
+ 
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 910d483..5656dec 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -22,6 +22,8 @@
+ 
+     <ItemGroup>
+       <ProjectReference Include="..\Common\Common.csproj" />
++      <Compile Include="../Client/Patches/HskLocalMapAccess.cs" Link="HskLocalMapAccess.cs" />
++      <Compile Include="../Client/Debug/HskFactionReturn.cs" Link="HskFactionReturn.cs" />
+       <Compile Include="../Client/Patches/PawnCallRandomPatch.cs" Link="PawnCallRandomPatch.cs" />
+       <Compile Include="../Client/Desyncs/LoadTickReport.cs" Link="LoadTickReport.cs" />
+       <Compile Include="../Client/Desyncs/HangSampleGate.cs" Link="HangSampleGate.cs" />

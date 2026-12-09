@@ -67,6 +67,7 @@ internal static partial class HskCommandScenarios
         OpenRoleTestRitual,
         CreateSettlementToAttack,
         PrepareFactionCreation,
+        ConfirmFactionReturn,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -78,6 +79,9 @@ internal static partial class HskCommandScenarios
 
         switch (action)
         {
+            case SessionFixtureAction.ConfirmFactionReturn:
+                // The guest issues this barrier after the server acknowledges the return to the colony.
+                break;
             case SessionFixtureAction.PrepareFactionCreation:
                 // The normal faction creation wizard supplies this on the issuing peer.
                 Current.Game.InitData = new GameInitData

@@ -36,7 +36,10 @@ internal static class QuicktestNativeControls
             new XElement("defName", Prefix + "Role"), new XElement("label", "test coordinator"),
             new XElement("description", "Temporary role for the two-player assignment check."),
             new XElement("iconPath", "UI/Roles/Moralist"), new XElement("nameMaker", "NamerRoleMoralist"),
-            new XElement("activationBelieverCount", 1), new XElement("deactivationBelieverCount", 0),
+            new XElement("roleRequirements", new XAttribute("Inherit", "False"),
+                new XElement("li", new XAttribute("Class", "RoleRequirement_SameIdeo"),
+                    new XElement("labelKey", "RoleRequirementLabelSameIdeo"))),
+            new XElement("activationBelieverCount", 0), new XElement("deactivationBelieverCount", -1),
             new XElement("canGenerateAsSpecialPrecept", false)));
         return new XElement("Patch", new XElement("Operation", new XAttribute("Class", "PatchOperationAdd"),
             new XElement("xpath", "Defs"), value));

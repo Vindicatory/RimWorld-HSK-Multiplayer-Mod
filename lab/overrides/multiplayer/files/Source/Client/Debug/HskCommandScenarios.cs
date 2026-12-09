@@ -49,7 +49,7 @@ internal static partial class HskCommandScenarios
     private sealed record Step(int Player, object Target, MemberInfo Entry, Func<Action> ResolveControl,
         Func<string> Read, string Expected, Func<string> Details = null, Func<object, bool> TargetMatches = null,
         Func<bool> Ready = null, SyncField FieldHandler = null, MethodBase ObservedSimulation = null,
-        SyncHandler ActionHandler = null, string FixtureAction = null);
+        SyncHandler ActionHandler = null, string FixtureAction = null, Func<bool> DispatchWhen = null);
 
     private sealed record Prepared(Queue<Step> Steps, int ThingId, string Reason = null)
     {
@@ -235,6 +235,8 @@ internal static partial class HskCommandScenarios
         {
             if (active != null)
             {
+                if (awaitingDispatch && active.DispatchWhen())
+                    QueueDispatch(active);
                 string result = probe.Result(TickPatch.Timer);
                 if (result == null)
                     return false;
@@ -309,13 +311,22 @@ internal static partial class HskCommandScenarios
             return false;
         }
 
+        private bool awaitingDispatch;
+
         private void StartStep(Step step)
         {
             active = step;
             replayId = -1;
             probe = new HskScenarioReplay(TickPatch.Timer, step.Player);
-            if (Multiplayer.session.playerId == step.Player)
-                OnMainThread.Enqueue(() => Dispatch(step));
+            awaitingDispatch = Multiplayer.session.playerId == step.Player && step.DispatchWhen != null;
+            if (Multiplayer.session.playerId == step.Player && !awaitingDispatch)
+                QueueDispatch(step);
+        }
+
+        private void QueueDispatch(Step step)
+        {
+            awaitingDispatch = false;
+            OnMainThread.Enqueue(() => Dispatch(step));
         }
 
         private void Dispatch(Step step)

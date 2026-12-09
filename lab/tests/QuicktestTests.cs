@@ -685,6 +685,11 @@ public class QuicktestTests
         Assert.That((string?)Def("Gun_RocketswarmLauncher").Descendants("defaultProjectile").Single(), Is.EqualTo(prefix + "Proj_Rocket"));
         Assert.That((string?)Def("Shell_HighExplosive").Element("projectileWhenLoaded"), Is.EqualTo(prefix + "Bullet_Shell_HighExplosive"));
         Assert.That((string?)Def("SunLamp").Element("thingClass"), Is.EqualTo("Building_SunLamp"));
+        var roleDef = Def("Role");
+        Assert.That((int?)roleDef.Element("activationBelieverCount"), Is.Zero);
+        Assert.That((int?)roleDef.Element("deactivationBelieverCount"), Is.EqualTo(-1));
+        Assert.That((string?)roleDef.Element("roleRequirements")?.Attribute("Inherit"), Is.EqualTo("False"));
+        Assert.That((string?)roleDef.Descendants("li").Single().Attribute("Class"), Is.EqualTo("RoleRequirement_SameIdeo"));
         Assert.That(value.Elements().All(d => d.Element("designationCategory") == null), Is.True);
         var keys = value.Elements().Select(def => (string?)def.Element("defName") ?? (string?)def.Attribute("Name")).ToHashSet();
         Assert.That(value.Descendants().Where(node => !node.HasElements && node.Value.StartsWith(prefix, StringComparison.Ordinal))

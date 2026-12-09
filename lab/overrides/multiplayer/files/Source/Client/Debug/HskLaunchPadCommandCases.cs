@@ -36,9 +36,19 @@ internal static partial class HskCommandScenarios
         {
             if (fixtures.LaunchPadTest != null) return;
             var def = DefDatabase<ThingDef>.GetNamed("PodLauncher");
+            var center = fixtures.RoyalAidCell;
+            var cells = GenRadial.RadialCellsAround(center, 2f, true);
+            var cell = cells.FirstOrFallback(candidate =>
+            {
+                var port = FuelingPortUtility.GetFuelingPortCell(candidate, Rot4.North);
+                return !port.Roofed(map) && port.GetZone(map) == null && !port.GetThingList(map).Any() &&
+                    port.GetTerrain(map).affordances.Contains(ThingDefOf.TransportPod.terrainAffordanceNeeded) &&
+                    GenConstruct.CanPlaceBlueprintAt(def, candidate, Rot4.North, map).Accepted;
+            }, IntVec3.Invalid);
+            if (!cell.IsValid) return;
             var launcher = (Building_PodLauncher)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
             launcher.SetFaction(Faction.OfPlayer);
-            GenSpawn.Spawn(launcher, fixtures.RoyalAidCell, map, Rot4.North);
+            GenSpawn.Spawn(launcher, cell, map, Rot4.North);
             fixtures.LaunchPadTest = new LaunchPadFixture(launcher, FuelingPortUtility.GetFuelingPortCell(launcher));
             var fuel = launcher.GetComp<CompRefuelable>();
             fuel.Refuel(fuel.Props.fuelCapacity);
@@ -46,7 +56,7 @@ internal static partial class HskCommandScenarios
         }
         if (fixtures.LaunchPadTest is not { Pod: null } state || PodBlueprint(map, state.Port) is not { } pending) return;
         pending.Destroy(DestroyMode.Cancel);
-        var pod = state.Pod = ThingMaker.MakeThing(ThingDefOf.TransportPod);
+        var pod = state.Pod = ThingMaker.MakeThing(ThingDefOf.TransportPod, GenStuff.DefaultStuffFor(ThingDefOf.TransportPod));
         pod.SetFaction(Faction.OfPlayer);
         GenSpawn.Spawn(pod, state.Port, map, ThingDefOf.TransportPod.defaultPlacingRot);
         var transporter = pod.TryGetComp<CompTransporter>();
@@ -90,8 +100,8 @@ internal static partial class HskCommandScenarios
             {
                 InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.BuildLauncher },
                     () => (State()?.Launcher.Spawned == true && PodBlueprint(map, State().Port) == null).ToString(), "True"),
-                new Step(players[1], null, build, () => () => State().Launcher.GetGizmos().OfType<Command_Action>()
-                    .Single(command => !command.Disabled && command.action?.Method == build).action(),
+                new Step(players[1], null, build, () => State().Launcher.GetGizmos().OfType<Command_Action>()
+                    .FirstOrDefault(command => !command.Disabled && command.action?.Method == build)?.action,
                     () => (PodBlueprint(map, State().Port)?.Faction == Faction.OfPlayer).ToString(), "True",
                     TargetMatches: target => ReferenceEquals(target, State().Launcher)),
                 InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.LoadPod }, () =>

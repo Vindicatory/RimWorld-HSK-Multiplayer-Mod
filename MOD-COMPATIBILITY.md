@@ -22,6 +22,7 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | --- | --- | --- | --- | --- |
 | RocketMan - Performance Mod | `krkr.rocketman` | 🔴 Unstable | Excluded | Soyuz bases pawn tick frequency on the local camera. Cosmodrome also caches mutable stats and reachability. The catalog audit includes its plugin DLLs. [Profile notes](README.md#diagnose-and-verify-a-run) |
 | Core SK | `skyarkhangel.hsk` | 🟡 Partially verified | Enabled | Stargate transfer and wreck salvage passed before and after rejoin. Fishing and environmental events still need longer sessions. |
+| Map Preview | `m00nl1ght.mappreview` | 🟠 Fix awaiting retest | Enabled | Desync 71 captured a client-only terrain preview during a simulation tick. Multiplayer now disables the world preview and its toolbar while connected. |
 | Common Sense | `avilmask.commonsense` | 🟠 Fix awaiting retest | Enabled | Wander jobs use shared RNG for their delay. Verify pawn wandering on both peers after reconnect. |
 | Defensive Positions | `unlimitedhugs.defensivepositions` | 🟡 Partially verified | Enabled | Formation placement, squad edits, and advanced controls passed before and after rejoin. |
 | AssortedTweaks | `thelonetec.assortedtweaks` | 🟡 Partially verified | Enabled | Food-loot scenarios passed before and after rejoin with the spawn-time ingredient rewrite disabled in multiplayer. |
@@ -126,7 +127,6 @@ Record the tested profile, action, and result in [PROGRESS.md](PROGRESS.md) when
 | HugsLib | `unlimitedhugs.hugslib` | ⚪ Unknown |
 | Humanoid Alien Races | `erdelf.humanoidalienraces` | ⚪ Unknown |
 | Killfeed | `kahdeg.killfeed` | ⚪ Unknown |
-| Map Preview | `m00nl1ght.mappreview` | ⚪ Unknown |
 | Minerals | `zacharyfoster.minerals` | ⚪ Unknown |
 | Misc. Training (no Task) | `haplo.miscellaneous.trainingnotask` | ⚪ Unknown |
 | Mod Medicine Patch | `antaioz.modmedicinepatch` | ⚪ Unknown |
