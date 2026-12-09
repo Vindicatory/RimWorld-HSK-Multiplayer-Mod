@@ -635,6 +635,79 @@ public class QuicktestTests
         Assert.That(File.ReadAllText(path), Is.EqualTo(updated));
     }
 
+    [TestCase(0, 6, 2)]
+    [TestCase(2, 6, 1)]
+    [TestCase(6, 4, 0)]
+    public void FixturePsycastsReachTheRequiredLevelWithNativeImplantSemantics(int level, int required, int calls)
+    {
+        int initial = level;
+        int changes = 0;
+        Multiplayer.Client.HskPsycastFixture.EnsureLevel(required, () => level, delta =>
+        {
+            level = level == 0 ? 1 : level + delta;
+            changes++;
+        });
+        Assert.That(level, Is.EqualTo(Math.Max(initial, required)));
+        Assert.That(changes, Is.EqualTo(calls));
+    }
+
+    [Test]
+    public void NativeControlsAreLastInTheFullProfileAndRemovableWithoutChangingOtherPackages()
+    {
+        PrepareProfile();
+        var data = Path.Combine(run, "Host");
+        var file = Path.Combine(data, "Config", "ModsConfig.xml");
+        File.WriteAllText(file, "<ModsConfigData><activeMods><li>ludeon.rimworld</li><li>rwmt.multiplayer</li></activeMods></ModsConfigData>");
+        QuicktestNativeControls.SetActive(data, true);
+        QuicktestNativeControls.SetActive(data, true);
+        string[] Packages() => XElement.Load(file).Element("activeMods")!.Elements("li").Select(x => x.Value).ToArray();
+        Assert.That(Packages(), Is.EqualTo(new[] { "ludeon.rimworld", "rwmt.multiplayer", QuicktestNativeControls.Package }));
+        QuicktestNativeControls.SetActive(data, false);
+        Assert.That(Packages(), Is.EqualTo(new[] { "ludeon.rimworld", "rwmt.multiplayer" }));
+    }
+
+    [Test]
+    public void InstalledCoreControlsKeepTheirNativeReceiversAndResolveTheirFixtureReferences()
+    {
+        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "lab", "tools", "HskLab", "HskLab.Cli.csproj")))
+            directory = directory.Parent;
+        string defs = Path.Combine(directory?.FullName ?? TestContext.CurrentContext.TestDirectory, ".lab", "r", "HSK-quicktest", "game", "Data", "Core", "Defs");
+        if (!Directory.Exists(defs)) Assert.Ignore("Requires the pinned RimWorld Core XML installed in Quicktest.");
+        var value = QuicktestNativeControls.Definitions(
+            XElement.Load(Path.Combine(defs, "ThingDefs_Buildings", "Buildings_Security_Turrets.xml")),
+            XElement.Load(Path.Combine(defs, "ThingDefs_Items", "Items_Resource_Shell.xml")),
+            XElement.Load(Path.Combine(defs, "ThingDefs_Buildings", "Buildings_Furniture.xml"))).Descendants("value").Single();
+        const string prefix = QuicktestNativeControls.Prefix;
+        XElement Def(string name) => value.Elements().Single(d => (string?)d.Element("defName") == prefix + name);
+        Assert.That((string?)Def("Turret_Mortar").Element("building")?.Element("turretGunDef"), Is.EqualTo(prefix + "Artillery_Mortar"));
+        Assert.That((string?)Def("Turret_RocketswarmLauncher").Element("thingClass"), Is.EqualTo("Building_TurretRocket"));
+        Assert.That((string?)Def("Gun_RocketswarmLauncher").Descendants("defaultProjectile").Single(), Is.EqualTo(prefix + "Proj_Rocket"));
+        Assert.That((string?)Def("Shell_HighExplosive").Element("projectileWhenLoaded"), Is.EqualTo(prefix + "Bullet_Shell_HighExplosive"));
+        Assert.That((string?)Def("SunLamp").Element("thingClass"), Is.EqualTo("Building_SunLamp"));
+        Assert.That(value.Elements().All(d => d.Element("designationCategory") == null), Is.True);
+        var keys = value.Elements().Select(def => (string?)def.Element("defName") ?? (string?)def.Attribute("Name")).ToHashSet();
+        Assert.That(value.Descendants().Where(node => !node.HasElements && node.Value.StartsWith(prefix, StringComparison.Ordinal))
+            .All(node => keys.Contains(node.Value)), Is.True);
+        Assert.That(value.Elements().Attributes("ParentName").Where(parent => parent.Value.StartsWith(prefix, StringComparison.Ordinal))
+            .All(parent => keys.Contains(parent.Value)), Is.True);
+        PrepareProfile();
+        foreach (var role in new[] { "Host", "Client" })
+            File.WriteAllText(Path.Combine(run, role, "Config", "ModsConfig.xml"), "<ModsConfigData><activeMods><li>ludeon.rimworld</li></activeMods></ModsConfigData>");
+        foreach (string relative in new[] { "ThingDefs_Buildings/Buildings_Security_Turrets.xml", "ThingDefs_Items/Items_Resource_Shell.xml",
+                     "ThingDefs_Buildings/Buildings_Furniture.xml" })
+        {
+            string dest = Path.Combine(run, "game", "Data", "Core", "Defs", relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(Path.Combine(defs, relative), dest);
+        }
+        QuicktestNativeControls.Install(run);
+        foreach (var role in new[] { "Host", "Client" })
+            Assert.That(File.ReadAllText(Path.Combine(run, role, "Config", "ModsConfig.xml")), Does.Contain(QuicktestNativeControls.Package));
+        Assert.That(XElement.Load(Path.Combine(run, "game", "Mods", "HSKLabNativeControls", "Patches", "NativeControls.xml"))
+            .Descendants("ThingDef").Count(), Is.EqualTo(14));
+    }
+
     [Test]
     public void ExtractorDonorsUseAnEligibleStandaloneGeneOnlyWhenNeeded()
     {

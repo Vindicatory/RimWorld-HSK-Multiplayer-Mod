@@ -281,6 +281,7 @@ internal static partial class HskCommandScenarios
             };
             Faction NewFaction() => Find.FactionManager.AllFactions.SingleOrDefault(faction => faction.Name == label);
             bool Ready() => NewFaction() is { } faction && Multiplayer.WorldComp.factionData.ContainsKey(faction.loadID) &&
+                Multiplayer.session.players.Any(player => player.id == actor && player.factionId == faction.loadID) &&
                 (Multiplayer.session.playerId != actor || Multiplayer.RealPlayerFaction == faction);
             string Restore()
             {
@@ -296,6 +297,7 @@ internal static partial class HskCommandScenarios
             }
             return new Prepared(new Queue<Step>(new[]
             {
+                SessionFixtureStep(SessionFixtureAction.PrepareFactionCreation, () => (Current.Game.InitData != null).ToString(), "True"),
                 InvokeStep(1, null, Command(typeof(FactionCreator), nameof(FactionCreator.CreateFaction)),
                     () => new object[] { actor, info }, () => Ready().ToString(), "True")
                     with { Ready = Ready, Details = Restore },

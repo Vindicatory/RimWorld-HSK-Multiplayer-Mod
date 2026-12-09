@@ -54,6 +54,7 @@ internal static partial class HskFullQuicktest
     private static int landingRecoveries;
     private static HskFixtureLanding.State landingState;
     private static bool resultsCreated;
+    private static float nextFactionRequest;
 
     private static string PhaseName => phase <= 0 ? "initial" : "rejoin";
     internal static bool Active => token != null && !finished;
@@ -123,6 +124,21 @@ internal static partial class HskFullQuicktest
             sendReview = false;
             ReviewAttempt(token, attempt, Multiplayer.session.playerId, passed.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
                 skipped.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        }
+        // Guests enter a multifaction server as spectators. Use the ordinary Join action before starting the suite.
+        if (attempt < 0 && Multiplayer.GameComp.multifaction && TwoPlayersReady)
+        {
+            var host = Multiplayer.session.players.FirstOrDefault(player => player.id == 0);
+            if (host == null) return;
+            if (Multiplayer.session.players.Any(player => !player.IsArbiter && player.factionId != host.factionId))
+            {
+                if (Multiplayer.LocalServer == null && Time.realtimeSinceStartup >= nextFactionRequest)
+                {
+                    nextFactionRequest = Time.realtimeSinceStartup + 2f;
+                    Multiplayer.Client.Send(Packets.Client_SetFaction, Multiplayer.session.playerId, host.factionId);
+                }
+                return;
+            }
         }
         if (Multiplayer.LocalServer == null && !recovering && !rejoinInFlight && phaseDone && phase == 0 && interrupted == null)
             RequestRejoin();

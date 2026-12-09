@@ -103,6 +103,20 @@ internal static partial class HskCommandFixtures
 
     internal static HskFullGameplay PrepareFull(Map map, HskFullGameplay previous, bool reloadedGate, Action<string> report)
     {
+        // Native gizmos use IsResearchFinished on the active pack's definitions.
+        var requiredBuildings = new List<ThingDef>();
+        if (HskFullQuicktest.Scheduled("mp-facility-firefoam-rebuild"))
+            requiredBuildings.Add(DefDatabase<ThingDef>.GetNamedSilentFail("FirefoamPopper"));
+        if (HskFullQuicktest.Scheduled("mp-transport-pod-build-and-launch"))
+        {
+            requiredBuildings.Add(ThingDefOf.TransportPod);
+            requiredBuildings.Add(DefDatabase<ThingDef>.GetNamedSilentFail("PodLauncher"));
+        }
+        foreach (var project in requiredBuildings.Where(def => def?.researchPrerequisites != null)
+                     .SelectMany(def => def.researchPrerequisites).Distinct().OrderBy(project => project.defName, StringComparer.Ordinal))
+            if (!project.IsFinished)
+                Find.ResearchManager.FinishProject(project, doCompletionDialog: false, doCompletionLetter: false);
+
         var turretDef = DefDatabase<ThingDef>.GetNamed("Turret_KPV");
         var wreckDef = DefDatabase<ThingDef>.GetNamed("ShipWreckLanded");
         var crateDef = DefDatabase<ThingDef>.GetNamed("AncientHermeticCrate");
@@ -255,6 +269,10 @@ internal static partial class HskCommandFixtures
             PrepareColonyManagementFixtures(gameplay, map, footprint, created, zone => colonyStockpile = zone);
             stage = "DLC settings fixtures";
             PrepareDlcSettingFixtures(gameplay, map, footprint, created);
+            if (HskFullQuicktest.Scheduled("mp-ideo-role-assign-without-confirmation") &&
+                gameplay.ExtraFixtures.GetValueOrDefault("mp-dlc-partner") is Pawn { Ideo: { } ideo } &&
+                DefDatabase<PreceptDef>.GetNamedSilentFail("HSKLabNative_Role") is { } roleDef && ideo.GetPrecept(roleDef) == null)
+                ideo.AddPrecept(PreceptMaker.MakePrecept(roleDef), init: true);
             stage = "map action fixtures";
             PrepareMapActionFixtures(gameplay, map, footprint, created);
             stage = "cargo action fixtures";

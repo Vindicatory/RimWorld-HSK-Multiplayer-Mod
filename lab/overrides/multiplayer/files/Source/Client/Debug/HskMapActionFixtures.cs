@@ -66,6 +66,8 @@ internal static partial class HskCommandFixtures
         AddBuilding("pen", "PenMarker");
         AddBuilding("trade-beacon", "OrbitalTradeBeacon", zoneRadius: 7.9f);
         AddBuilding("sun-lamp", "SunLamp", needsGrowingCells: true);
+        if (DefDatabase<ThingDef>.GetNamedSilentFail("SunLamp")?.thingClass?.FullName == "SK.Building_SunLamp")
+            AddBuilding("stock-sun-lamp", "HSKLabNative_SunLamp", needsGrowingCells: true);
         if (PrepareQuarryAssignmentFixture(map, footprint, created) is { } quarry)
             Keep("quarry", quarry);
         PrepareStaticCastFixtures(game, map, footprint, created);

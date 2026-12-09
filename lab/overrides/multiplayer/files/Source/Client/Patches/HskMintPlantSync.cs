@@ -13,10 +13,13 @@ internal static class HskMintPlantSync
     internal static void Register()
     {
         var dialog = AccessTools.TypeByName("DubsMintMenus.Dialog_FancyDanPlantSetterBob");
-        if (dialog == null) return;
-        Command = AccessTools.DeclaredMethod(dialog, "SetPlant", new[] { typeof(IPlantToGrowSettable), typeof(ThingDef) });
+        Command = dialog == null ? null : AccessTools.DeclaredMethod(dialog, "SetPlant", new[] { typeof(IPlantToGrowSettable), typeof(ThingDef) });
         if (Command != null && !Sync.methodBaseToInternalId.ContainsKey(Command))
             Sync.RegisterSyncMethod(Command).CancelIfAnyArgNull();
+        if (AccessTools.TypeByName("SK.Building_SunLamp") is { } lamp &&
+            AccessTools.DeclaredMethod(lamp, "MakeMatchingGrowZone", Type.EmptyTypes) is { } grow &&
+            !Sync.methodBaseToInternalId.ContainsKey(grow))
+            Sync.RegisterSyncMethod(grow);
     }
 
     internal static void OpenVanillaMenu(Action open)

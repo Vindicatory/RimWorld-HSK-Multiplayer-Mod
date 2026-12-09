@@ -46,6 +46,7 @@ internal static class Quicktest
         if (connect && role != "Client")
             throw new ArgumentException("-Connect requires -Role Client.");
         var launch = CreateLaunch(run, role, connect);
+        QuicktestNativeControls.SetActive(launch.Data, false);
         HskProfileCompatibility.Apply(launch.Game, Path.Combine(launch.Data, "Config"), role);
         RotateLog(launch);
         var process = StartGame(launch);
@@ -106,7 +107,10 @@ internal static class Quicktest
             RecoverCompletedFull(run, output);
         }
         foreach (var game in games)
+        {
+            if (!full) QuicktestNativeControls.SetActive(game.Data, false);
             HskProfileCompatibility.Apply(game.Game, Path.Combine(game.Data, "Config"), game.Role);
+        }
         if (full && (prepareFull ?? PrepareFull)(root, run, token) != 0)
             return 1;
         if (full) QuicktestPassedCases.Prepare(run, token, skipPassed, output);
@@ -402,6 +406,8 @@ internal static class Quicktest
             throw new InvalidOperationException("Update the prepared profile to the full Quicktest build.");
         var report = ReportPath(run, token);
         File.WriteAllText(report, $"Quicktest {token}\n");
+        QuicktestNativeControls.Install(run);
+        File.AppendAllText(report, "Native control fixtures: isolated copies of installed Core definitions for stock turret, mortar and rocketswarm checks.\n");
         var audit = Path.Combine(root, "lab", "tools", "RngAudit");
         var auditDll = Path.Combine(audit, "bin", "Release", "net6.0", "RngAudit.dll");
         if (RunLogged(root, report, "audit build", "build", Path.Combine(audit, "RngAudit.csproj"), "-c", "Release",

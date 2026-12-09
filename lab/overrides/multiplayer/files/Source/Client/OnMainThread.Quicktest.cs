@@ -60,7 +60,8 @@ namespace Multiplayer.Client
                 return;
             }
 
-            var settings = QuicktestHandshake.CreateServerSettings();
+            var settings = QuicktestHandshake.CreateServerSettings(
+                GenCommandLine.TryGetCommandLineArg("hsk-lab-test-all", out string fullToken) && fullToken == quickTestHostToken);
             if (HostWindow.TryStartLocalServer(settings))
             {
                 quickTestHostStarted = true;

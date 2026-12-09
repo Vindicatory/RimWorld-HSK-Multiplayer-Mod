@@ -44,7 +44,14 @@ internal static partial class HskCommandFixtures
                 Keep("studied-unnatural-corpse", corpse);
             }
         }
-        Building("rocketswarm", "Turret_RocketswarmLauncher", Faction.OfPlayer);
+        var rocketswarm = DefDatabase<ThingDef>.AllDefsListForReading.Where(def =>
+            typeof(Building_TurretGun).IsAssignableFrom(def.thingClass) && def.HasComp(typeof(CompInteractableRocketswarmLauncher)))
+            .OrderBy(def => def.defName.StartsWith("HSKLabNative_", StringComparison.Ordinal)).ThenBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
+        if (rocketswarm != null && Building("rocketswarm", rocketswarm.defName, Faction.OfPlayer) is { } launcher)
+        {
+            if (launcher.TryGetComp<CompRefuelable>() is { } fuel) fuel.Refuel(fuel.Props.fuelCapacity);
+            if (launcher.TryGetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+        }
 
         Building Building(string key, string name, Faction faction)
         {

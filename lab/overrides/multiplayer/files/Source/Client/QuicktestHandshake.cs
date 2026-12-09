@@ -8,13 +8,14 @@ internal static class QuicktestHandshake
 {
     internal const string FileName = "Quicktest-Ready.txt";
 
-    internal static ServerSettings CreateServerSettings() => new()
+    internal static ServerSettings CreateServerSettings(bool fullSuite = false) => new()
     {
         gameName = "HSK Lab Quicktest",
         direct = true,
         directAddress = $"127.0.0.1:{MultiplayerServer.DefaultPort}",
         lan = false,
         debugMode = true,
+        multifaction = fullSuite,
         devModeScope = DevModeScope.Everyone,
         autoJoinPoint = AutoJoinPointFlags.Join,
     };

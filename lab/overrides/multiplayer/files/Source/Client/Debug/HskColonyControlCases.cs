@@ -358,7 +358,8 @@ internal static partial class HskCommandScenarios
             if (ControlFixture("turret") is not Building_TurretGun { Spawned: true } turret || turret.HideForceTargetGizmo)
                 return Prepared.Skip("no-stock-turret-with-target-controls");
             var verb = turret.AttackVerb;
-            var cell = GenRadial.RadialCellsAround(turret.Position, 24f, false).FirstOrFallback(candidate =>
+            float searchRadius = Math.Min(48f, verb.verbProps.range);
+            var cell = GenRadial.RadialCellsAround(turret.Position, searchRadius, false).FirstOrFallback(candidate =>
                 candidate.InBounds(map) && candidate.Standable(map) && !candidate.Fogged(map) && candidate != turret.Position &&
                 candidate.DistanceTo(turret.Position) >= verb.verbProps.EffectiveMinRange(candidate, turret) &&
                 candidate.DistanceTo(turret.Position) <= verb.verbProps.range, IntVec3.Invalid);

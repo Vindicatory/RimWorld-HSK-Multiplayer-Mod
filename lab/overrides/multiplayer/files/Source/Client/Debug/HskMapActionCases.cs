@@ -18,7 +18,10 @@ internal static partial class HskCommandScenarios
             yield return ("mp-grave-ownership", run => run.MapAssignment<CompAssignableToPawn_Grave>("grave"));
             yield return ("mp-quarry-worker-assignment", run => run.MapAssignment<CompAssignableToPawn>("quarry"));
             yield return ("mp-trade-beacon-stockpile", run => run.TradeBeaconStockpile());
-            yield return ("mp-sun-lamp-growing-zone", run => run.SunLampGrowingZone());
+            bool skLamp = DefDatabase<ThingDef>.GetNamedSilentFail("SunLamp")?.thingClass?.FullName == "SK.Building_SunLamp";
+            yield return ("mp-sun-lamp-growing-zone", run => run.SunLampGrowingZone(skLamp ? "stock-sun-lamp" : "sun-lamp"));
+            if (skLamp)
+                yield return ("hsk-sun-lamp-growing-zone", run => run.SunLampGrowingZone("sun-lamp"));
             yield return ("mp-gear-drop", run => run.GearDrop());
             yield return ("mp-gear-ingest", run => run.GearIngest());
             yield return ("mp-apparel-forced-reset", run => run.ForcedApparelReset());
@@ -38,11 +41,14 @@ internal static partial class HskCommandScenarios
 
         private Prepared MapAssignment<T>(string key) where T : CompAssignableToPawn
         {
-            if (ActionColonist is not { } pawn || ActionFixture(key) is not Building { Spawned: true } building ||
-                building.GetComp<T>() is not { } assignment || assignment.AssignedAnything(pawn) ||
-                !assignment.HasFreeSlot || !assignment.CanAssignTo(pawn).Accepted ||
-                !assignment.AssigningCandidates.Contains(pawn))
-                return Prepared.Skip("no-eligible-owner-fixture:" + key);
+            if (ActionFixture(key) is not Building { Spawned: true } building ||
+                building.GetComp<T>() is not { HasFreeSlot: true } assignment)
+                return Prepared.Skip("no-free-assignment-fixture:" + key);
+            var pawn = assignment.AssigningCandidates.Where(candidate => (candidate == ActionColonist ||
+                    fixtures.ExtraIds.Contains(candidate.thingIDNumber)) && candidate.Map == map && candidate.Spawned &&
+                    !assignment.AssignedAnything(candidate) && assignment.CanAssignTo(candidate).Accepted)
+                .OrderByDescending(candidate => candidate == ActionColonist).ThenBy(candidate => candidate.thingIDNumber).FirstOrDefault();
+            if (pawn == null) return Prepared.Skip("no-eligible-owner-fixture:" + key);
             var assign = Command(typeof(T), nameof(CompAssignableToPawn.TryAssignPawn));
             var remove = Command(typeof(T), nameof(CompAssignableToPawn.TryUnassignPawn));
             bool Listed() => assignment.AssignedPawnsForReading.Contains(pawn);
@@ -72,10 +78,15 @@ internal static partial class HskCommandScenarios
                 DesignatorUtility.FindAllowedDesignator<Designator_ZoneAddStockpile_Resources>())
             : Prepared.Skip("no-trade-beacon-fixture");
 
-        private Prepared SunLampGrowingZone() => ActionFixture("sun-lamp") is Building_SunLamp lamp
-            ? MatchingZone<Zone_Growing>(lamp, "MakeMatchingGrowZone", lamp.GrowableCells,
-                DesignatorUtility.FindAllowedDesignator<Designator_ZoneAdd_Growing>())
-            : Prepared.Skip("no-sun-lamp-fixture");
+        private Prepared SunLampGrowingZone(string key)
+        {
+            if (ActionFixture(key) is not Building lamp) return Prepared.Skip("no-sun-lamp-site:" + key);
+            var cells = lamp is Building_SunLamp vanilla ? vanilla.GrowableCells :
+                HarmonyLib.AccessTools.Property(lamp.GetType(), "GrowableCells")?.GetValue(lamp) as IEnumerable<IntVec3>;
+            return cells == null ? Prepared.Skip("no-sun-lamp-growing-area:" + lamp.GetType().FullName) :
+                MatchingZone<Zone_Growing>(lamp, "MakeMatchingGrowZone", cells,
+                    DesignatorUtility.FindAllowedDesignator<Designator_ZoneAdd_Growing>());
+        }
 
         private Prepared MatchingZone<T>(Building building, string method, IEnumerable<IntVec3> area, Designator designator) where T : Zone
         {

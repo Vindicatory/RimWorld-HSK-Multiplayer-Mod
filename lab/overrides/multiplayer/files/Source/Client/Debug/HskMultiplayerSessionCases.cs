@@ -66,6 +66,7 @@ internal static partial class HskCommandScenarios
         ClearAdvancedActionJobs,
         OpenRoleTestRitual,
         CreateSettlementToAttack,
+        PrepareFactionCreation,
     }
 
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
@@ -77,6 +78,14 @@ internal static partial class HskCommandScenarios
 
         switch (action)
         {
+            case SessionFixtureAction.PrepareFactionCreation:
+                // The normal faction creation wizard supplies this on the issuing peer.
+                Current.Game.InitData = new GameInitData
+                {
+                    startingPawnCount = 0, startingAndOptionalPawns = new List<Pawn>(),
+                    gameToLoad = global::Multiplayer.Client.Factions.FactionCreator.preventSpecialCalculationPathInGenTicksTicksAbs,
+                };
+                break;
             case SessionFixtureAction.OpenTrade:
                 var stock = fixtures.ExtraFixtures["mp-trade-stock"];
                 if (fixtures.ExtraFixtures["mp-trade"].TryGetComp<CompPowerTrader>() is { } beaconPower)

@@ -11,7 +11,7 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
 | 🟡 Latest paired run | **80 / 652** commands confirmed in this run, **0 desyncs** | Stargate dispatch and recall and all four CE reloads passed. After rejoin, 16 scenarios still had unavailable prerequisites. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **519 offline tests passed**, **0** profile preflight errors | 135 lab tests and 384 Multiplayer tests. The live scenario retry and gene donor changes await a paired run. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **525 offline tests passed** | 140 lab tests and 385 Multiplayer tests. Paired verification of the revised fixtures is pending. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 
@@ -83,6 +83,8 @@ After a desync, Quicktest waits for the diagnostic archive and reconnects automa
 For a shorter run, use `Start-HSK-Host+Client.cmd --test-all --skip-passed`. In run `8445-3279-17360`, both peers reused **459 of 559 scenarios** and ran **100 per phase**. The count in the in-game progress bar reflects the active profile. A full sweep uses `Start-HSK-Host+Client.cmd --test-all`.
 
 Both peers must have passed a scenario before and after rejoin to reuse it. The launcher keeps cases that previously exercised a command still awaiting paired coverage, including known cases that invoke a concrete override of an unconfirmed base method. Quicktest keeps incomplete groups together and runs live checks, their prerequisites, the gate checkpoint and cleanup. Historical passes carry across builds. Only freshly exercised commands can add to paired coverage.
+
+Full Quicktest enables multifaction support and joins the guest to the host's colony before testing. This lets the guest exercise the faction creation command. The launcher also generates a lab-only mod from the installed Core XML. It supplies native turret, mortar and rocketswarm controls replaced by HSK, plus a role with direct assignment. Passing those cases verifies the native Multiplayer callbacks on test objects. The CE turret cases and the Core SK sun lamp use the pack's own controls. Ordinary lab launches disable the fixture mod.
 
 If either peer reports a missing prerequisite, both peers rebuild the fixtures and retry once in that phase. The final report lists each scenario still blocked and its reason. A blocked scenario earns no pass and remains eligible for the next run. After a desync, Quicktest resumes unfinished cases and records the interrupted case as a failure.
 

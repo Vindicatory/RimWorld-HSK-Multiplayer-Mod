@@ -105,11 +105,12 @@ internal static partial class HskCommandFixtures
         }
 
         var turret = DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.thingClass == typeof(Building_TurretGun) &&
-            def.CanHaveFaction && def.building?.turretGunDef != null)
-            .OrderBy(def => def.defName == "Turret_MiniTurret" ? 0 : 1).ThenBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
+            def.CanHaveFaction && def.building?.turretGunDef != null && def.HasComp(typeof(CompMannable)))
+            .OrderBy(def => def.defName.StartsWith("HSKLabNative_", StringComparison.Ordinal)).ThenBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
         AddBuilding("turret", turret);
-        var shellDef = DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.projectileWhenLoaded != null)
-            .OrderBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
+        var shellDef = DefDatabase<ThingDef>.GetNamedSilentFail("HSKLabNative_Shell_HighExplosive") ??
+            DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.projectileWhenLoaded != null)
+                .OrderBy(def => def.defName, StringComparer.Ordinal).FirstOrDefault();
         if (shellDef != null)
         {
             var mortar = DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.thingClass == typeof(Building_TurretGun) &&

@@ -17,20 +17,24 @@ internal static partial class HskCommandFixtures
             if (!hub.IsValid) return;
             var worker = SpawnPawn(map, hub, pawn => pawn.DevelopmentalStage.Adult() &&
                 (!ModsConfig.RoyaltyActive || pawn.GetStatValue(StatDefOf.PsychicSensitivity) > 0f) &&
-                !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Research) && pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation), created);
+                !pawn.WorkTagIsDisabled(WorkTags.Violent) && !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Research) &&
+                pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation), created);
             Track("worker", worker);
 
+            if (CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(CellRect.CenteredOn(cell, 3).Cells), IntVec3.Invalid) is { IsValid: true } aidCell)
+                game.RoyalAidCell = aidCell;
             if (ModsConfig.RoyaltyActive)
             {
-                if (DefDatabase<AbilityDef>.GetNamedSilentFail("Invisibility") is { } invisibility)
+                var psycasts = new[] { "Invisibility", "Beckon", "Skip", "Farskip" }
+                    .Select(name => DefDatabase<AbilityDef>.GetNamedSilentFail(name)).Where(def => def != null).ToArray();
+                if (psycasts.Length != 0)
                 {
-                    worker.ChangePsylinkLevel(5, sendLetter: false);
+                    // The first native call installs a level-one link regardless of the requested offset.
+                    HskPsycastFixture.EnsureLevel(psycasts.Max(def => def.level), () => worker.GetPsylinkLevel(),
+                        offset => worker.ChangePsylinkLevel(offset, sendLetter: false));
                     worker.psychicEntropy.OffsetPsyfocusDirectly(1f);
-                    worker.abilities.GainAbility(invisibility);
+                    foreach (var cast in psycasts) worker.abilities.GainAbility(cast);
                 }
-                foreach (string name in new[] { "Beckon", "Skip", "Farskip" })
-                    if (DefDatabase<AbilityDef>.GetNamedSilentFail(name) is { } ability)
-                        worker.abilities.GainAbility(ability);
                 var jumpPack = DefDatabase<ThingDef>.AllDefsListForReading.FirstOrDefault(def =>
                     def.IsApparel && def.Verbs?.Any(verb => verb.verbClass == typeof(Verb_Jump)) == true);
                 if (jumpPack != null && ApparelUtility.HasPartsToWear(worker, jumpPack))
@@ -51,8 +55,6 @@ internal static partial class HskCommandFixtures
                     foreach (var name in RoyalAidPermits)
                         if (DefDatabase<RoyalTitlePermitDef>.GetNamedSilentFail(name) is { } permit)
                             caller.royalty.AddPermit(permit, empire);
-                    if (CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(CellRect.CenteredOn(cell, 3).Cells), IntVec3.Invalid) is { IsValid: true } aidCell)
-                        game.RoyalAidCell = aidCell;
                 }
                 AddMonument("monument-build");
                 AddMonument("monument-cancel");

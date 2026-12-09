@@ -6,6 +6,13 @@ namespace Multiplayer.Tests;
 public class QuicktestHandshakeTests
 {
     [Test]
+    public void OnlyFullQuicktestEnablesTheSecondaryFactionScenario()
+    {
+        Assert.That(QuicktestHandshake.CreateServerSettings(true).multifaction, Is.True);
+        Assert.That(QuicktestHandshake.CreateServerSettings().multifaction, Is.False);
+    }
+
+    [Test]
     public void QuicktestMakesAJoinPointWhenJoiningAndKeepsTheHostRunningOnDesync()
     {
         var settings = QuicktestHandshake.CreateServerSettings();

@@ -218,8 +218,10 @@ internal static partial class HskCommandScenarios
 
         private Prepared RoleChangeMenus()
         {
-            if (!TryRoleChangeFixture(out var pawn, out var spot, out var ritual, out var roles) || roles.Length < 2)
+            if (!TryRoleChangeFixture(out var pawn, out var spot, out var ritual, out var roles))
                 return Prepared.Skip("no-pawn-with-two-available-ideology-roles");
+            roles = roles.Where(role => role.def.defName != "HSKLabNative_Role").ToArray();
+            if (roles.Length < 2) return Prepared.Skip("no-pawn-with-two-available-ideology-roles");
             var current = roles[0];
             var other = roles[1];
             var configure = Command(typeof(HskCommandScenarios), nameof(SetFixtureIdeologyRole));
