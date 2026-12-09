@@ -24,6 +24,7 @@
         <ProjectReference Include="fixtures/RngDependency/RngDependency.csproj" />
         <Compile Remove="fixtures/**/*.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestResumePlan.cs" Link="HskQuicktestResumePlan.cs" />
+        <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskGeneDonor.cs" Link="HskGeneDonor.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskFixtureCleanup.cs" Link="HskFixtureCleanup.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/MultiplayerLoader/HskRitualRoleIl.cs" Link="HskRitualRoleIl.cs" />
         <Compile Include="../overrides/multiplayer/files/Source/Client/Debug/HskQuicktestRejoinRequest.cs" Link="HskQuicktestRejoinRequest.cs" />

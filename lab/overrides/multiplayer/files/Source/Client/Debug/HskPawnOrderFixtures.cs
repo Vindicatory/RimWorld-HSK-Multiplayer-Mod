@@ -110,14 +110,21 @@ internal static partial class HskCommandFixtures
                 xenogerm.xenotypeName = "Quicktest genotype";
                 xenogerm.iconDef = XenotypeIconDefOf.Basic;
             }
-            AddBuilding("extractor", "GeneExtractor");
-            AddBuilding("confirm-extractor", "GeneExtractor");
-            if (AddPawn("donor") is { } donor)
-                donor.health.AddHediff(HediffDefOf.XenogermReplicating);
+            PrepareExtractor("extractor", "direct-donor", regrowing: false);
+            PrepareExtractor("confirm-extractor", "donor", regrowing: true);
         }
 
         if (ModsConfig.RoyaltyActive)
             StartCarrying(AddPawn("shuttle-carrier", drafted: true), AddPawn("shuttle-passenger", downed: true));
+
+        void PrepareExtractor(string buildingKey, string donorKey, bool regrowing)
+        {
+            if (AddBuilding(buildingKey, "GeneExtractor") is not Building_GeneExtractor extractor ||
+                AddPawn(donorKey) is not { } donor) return;
+            PrepareGeneDonor(extractor, donor);
+            if (regrowing && !donor.health.hediffSet.HasHediff(HediffDefOf.XenogermReplicating))
+                donor.health.AddHediff(HediffDefOf.XenogermReplicating);
+        }
 
         IntVec3 ReserveCell() => CandidateCells(map).FirstOrFallback(cell => footprint.TryReserve(new[] { cell }), IntVec3.Invalid);
 

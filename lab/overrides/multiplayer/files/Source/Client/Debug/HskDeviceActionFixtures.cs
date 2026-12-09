@@ -7,6 +7,18 @@ namespace Multiplayer.Client;
 
 internal static partial class HskCommandFixtures
 {
+    private static bool PrepareGeneDonor(Building_GeneExtractor extractor, Pawn pawn)
+    {
+        if (pawn.genes is not { } genes) return false;
+        var supplement = HskGeneDonor.Supplement(genes.GenesListForReading.Select(gene => gene.def),
+            DefDatabase<GeneDef>.AllDefsListForReading.Where(gene => gene.prerequisite == null)
+                .OrderBy(gene => gene.defName, System.StringComparer.Ordinal),
+            gene => gene.passOnDirectly, gene => gene.biostatArc == 0);
+        if (supplement != null) genes.AddGene(supplement, xenogene: false);
+        if (extractor.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
+        return extractor.CanAcceptPawn(pawn).Accepted;
+    }
+
     private static void PrepareDeviceActionFixtures(HskFullGameplay game, Map map, HskFixtureFootprint<IntVec3> footprint,
         List<Thing> created)
     {
@@ -82,17 +94,6 @@ internal static partial class HskCommandFixtures
                 sleeper.genes.AddGene(deathrest, xenogene: true);
                 sleeper.health.AddHediff(HediffDefOf.Deathrest);
             }
-        }
-
-        static bool PrepareGeneDonor(Building_GeneExtractor extractor, Pawn pawn)
-        {
-            if (pawn.genes is not { } genes) return false;
-            if (!genes.GenesListForReading.Any(gene => gene.def.passOnDirectly && gene.def.biostatArc == 0) &&
-                DefDatabase<GeneDef>.AllDefsListForReading.FirstOrDefault(gene => gene.passOnDirectly && gene.biostatArc == 0 &&
-                    gene.prerequisite == null) is { } inherited)
-                genes.AddGene(inherited, xenogene: false);
-            if (extractor.GetComp<CompPowerTrader>() is { } power) power.PowerOn = true;
-            return extractor.CanAcceptPawn(pawn).Accepted;
         }
 
         if (ModsConfig.IdeologyActive && Find.FactionManager.AllFactionsVisible.FirstOrDefault(faction =>

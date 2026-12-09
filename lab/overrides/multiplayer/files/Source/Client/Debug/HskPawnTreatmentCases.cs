@@ -129,10 +129,14 @@ internal static partial class HskCommandScenarios
         private Prepared ExtractorOrder(bool confirm)
         {
             if (PawnOrderFixture(confirm ? "confirm-extractor" : "extractor") is not Building_GeneExtractor
-                { Spawned: true, Working: false, SelectedPawn: null } extractor ||
-                PawnOrderFixture(confirm ? "donor" : "worker") is not Pawn { Spawned: true, Downed: false } donor ||
-                !extractor.CanAcceptPawn(donor).Accepted || donor.health.hediffSet.HasHediff(HediffDefOf.XenogermReplicating) != confirm)
-                return Prepared.Skip("no-extractor-and-matching-donor");
+                { Spawned: true, Working: false, SelectedPawn: null } extractor)
+                return Prepared.Skip("extractor-missing-or-occupied");
+            if (PawnOrderFixture(confirm ? "donor" : "direct-donor") is not Pawn { Spawned: true, Downed: false } donor)
+                return Prepared.Skip("extractor-donor-unavailable");
+            var acceptance = extractor.CanAcceptPawn(donor);
+            if (!acceptance.Accepted) return Prepared.Skip("extractor-donor-rejected:" + acceptance.Reason);
+            if (donor.health.hediffSet.HasHediff(HediffDefOf.XenogermReplicating) != confirm)
+                return Prepared.Skip("extractor-donor-regrowth-mismatch");
             bool Selected() => extractor.SelectedPawn == donor && !extractor.Working &&
                 donor.jobs.AllJobs().Any(job => job.def == JobDefOf.EnterBuilding && job.targetA.Thing == extractor);
             bool HasEnterJob() => donor.jobs.AllJobs().Any(job => job.def == JobDefOf.EnterBuilding && job.targetA.Thing == extractor);

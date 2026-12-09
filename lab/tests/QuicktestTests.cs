@@ -636,6 +636,33 @@ public class QuicktestTests
     }
 
     [Test]
+    public void ExtractorDonorsUseAnEligibleStandaloneGeneOnlyWhenNeeded()
+    {
+        string[] candidates = { "ordinary", "inherited", "both" };
+        string? Supplement(params string[] existing) => Multiplayer.Client.HskGeneDonor.Supplement(existing, candidates,
+            gene => gene is "inherited" or "both", gene => gene is "ordinary" or "both");
+        Assert.That(Supplement(), Is.EqualTo("both"));
+        Assert.That(Supplement("inherited"), Is.EqualTo("both"));
+        Assert.That(Supplement("ordinary"), Is.EqualTo("both"));
+        Assert.That(Supplement("ordinary", "inherited"), Is.Null);
+        Assert.That(Supplement("both"), Is.Null);
+    }
+
+    [Test]
+    public void APhaseRetryKeepsPairedLiveEvidenceAndRebuildsEveryLinkOfAnIncompleteChain()
+    {
+        string[] wreck = { "wreck-salvage-designation", "wreck-salvage-command", "wreck-food-loot" };
+        string[] turret = { "ce-assign-command", "ce-turret-burst", "ce-turret-reload" };
+        var commands = new[] { wreck[0], wreck[1], turret[0] };
+        string[] Keep(IEnumerable<string> history, bool retry) => Multiplayer.Client.HskQuicktestResumePlan.ReusableCommands(
+            history, commands, Array.Empty<string>(), samePhase: retry);
+        Assert.That(Keep(wreck.Concat(turret.Take(2)), true), Is.EquivalentTo(wreck));
+        foreach (var missing in wreck)
+            Assert.That(Keep(wreck.Except(new[] { missing }).Concat(turret), true), Is.EquivalentTo(turret));
+        Assert.That(Keep(wreck.Concat(turret), false), Is.Empty);
+    }
+
+    [Test]
     public void PairedCheckpointActionsRunOncePerPhaseEvenWhenUnrelatedCasesNeedRetries()
     {
         const string gate = "stargate-checkpoint-transfer";

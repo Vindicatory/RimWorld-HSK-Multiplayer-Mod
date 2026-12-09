@@ -1,6 +1,6 @@
 # HSK Multiplayer status
 
-Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery as the current milestone. The closed alpha checks longer sessions and recovery on separate PCs. [Release milestones](README.md#project-progress)
+Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery as the current milestone. The closed alpha checks longer sessions and recovery on separate PCs. [Release milestones](README.md#project-progress)
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
@@ -33,10 +33,10 @@ Updated 2026-12-08. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `18125-26014-24289` recorded zero desyncs and passed the host UI check. Initial results were 83 passed, one failed and 16 blocked. After rejoin, 84 passed, one failed and 15 remained blocked. The run confirmed 83/652 registrations in both phases. Retained evidence covers 627/652. Research selection, pen species and all nine static-cast scenarios now have paired passes.
-- Stargate dispatched passenger 19005 and recalled them after rejoin. Each phase's retry repeated the completed action against consumed cargo. Quicktest now retains a paired checkpoint action for retries in the same phase and still requires fresh evidence after rejoin.
-- The CE operator was carrying the selected ammo back to the turret at the initial deadline. The other three reloads completed. The test now grants time while the operator advances on the path to the ammo or back to the interaction cell. Stalled paths and the overall session remain bounded.
-- Quicktest has the updated build. All 133 lab and 384 Multiplayer offline tests passed. Preflight found zero errors across 148 packages and 209 DLLs. Verify the checkpoint and reload changes in the next paired run. The earlier tribal chief generation failure remains open.
+- Run `25236-28425-31202` finished INCOMPLETE with zero failures or desyncs. Initial results were 74 passes and 15 blocked. After rejoin, 73 passed and 16 were blocked. The run confirmed 80/652 registrations in both phases. Retained coverage is 627/652. The host UI check, both Stargate checkpoint actions and all four CE turret reloads passed.
+- Both peers confirmed wreck salvage on the first attempt after rejoin. During an unrelated retry, replacement worker 22051 became incapacitated. The cause of the injuries is unknown. Retries now retain a complete chain of paired setup and live results within its phase. A missing link schedules the chain again.
+- Both gene extractor order cases lacked an eligible extractor and donor pair. They now share the existing device tests' donor preparation, use separate donors for direct and confirmed entry, and report the native rejection reason if the extractor still refuses entry.
+- The updated build is deployed to Quicktest. All 135 lab and 384 Multiplayer offline tests passed. Recheck the two extractor orders and same-phase retry behavior in the next paired run. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

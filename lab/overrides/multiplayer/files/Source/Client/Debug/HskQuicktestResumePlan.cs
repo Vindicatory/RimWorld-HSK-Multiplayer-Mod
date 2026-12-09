@@ -90,6 +90,20 @@ internal static class HskQuicktestResumePlan
             foreach (var family in groups)
                 if (!family.All(eligible.Contains)) eligible.ExceptWith(family);
         } while (previousCount != eligible.Count);
+        if (samePhase)
+        {
+            // A live assertion and its setup share one fixture. Keep overlapping chains together.
+            var chains = dependencies.Select(entry => entry.Tests.Prepend(entry.Setup).ToArray()).ToArray();
+            var complete = chains.SelectMany(chain => chain).Where(history.Contains).ToHashSet();
+            int before;
+            do
+            {
+                before = complete.Count;
+                foreach (var chain in chains)
+                    if (!chain.All(complete.Contains)) complete.ExceptWith(chain);
+            } while (before != complete.Count);
+            eligible.UnionWith(complete);
+        }
         return eligible.OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 
