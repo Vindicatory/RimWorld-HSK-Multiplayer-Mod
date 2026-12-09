@@ -22,7 +22,7 @@ public static partial class AssemblyAudit
         foreach (var method in roots)
         {
             FindLocalCaches(method, findings);
-            FindLordToilValueSaves(method, findings);
+            FindCheckpointDictionaryRisks(method, findings);
             FindUnusedAllocations(method, findings);
         }
 
@@ -101,22 +101,26 @@ public static partial class AssemblyAudit
         }
     }
 
-    private static void FindLordToilValueSaves(Method method, List<DeterminismFinding> findings)
+    private static void FindCheckpointDictionaryRisks(Method method, List<DeterminismFinding> findings)
     {
         if (method.Key.Name != "ExposeData") return;
         var body = method.Details!.Instructions;
         for (int i = 0; i + 3 < body.Count; i++)
         {
-            if (body[i].Code != OpCodes.Ldflda || body[i].Symbol is not FieldUse field ||
+            if ((body[i].Code != OpCodes.Ldflda && body[i].Code != OpCodes.Ldsflda) || body[i].Symbol is not FieldUse field ||
                 !field.FieldType.Contains("Dictionary", StringComparison.Ordinal) ||
-                !field.FieldType.EndsWith(",Verse.AI.Group.LordToil>", StringComparison.Ordinal) ||
-                body[i + 1].Code != OpCodes.Ldstr || body[i + 3].Code != OpCodes.Ldc_I4_1)
+                body[i + 1].Code != OpCodes.Ldstr)
                 continue;
             // The first call after the dictionary, label, modes and working lists consumes the arguments.
             var call = body.Skip(i + 4).Take(12).FirstOrDefault(op => op.IsCall);
-            if (call.Symbol is Call { Type: "Verse.Scribe_Collections", Name: "Look" })
+            if (call.Symbol is not Call { Type: "Verse.Scribe_Collections", Name: "Look" }) continue;
+            if (field.FieldType.EndsWith(",Verse.AI.Group.LordToil>", StringComparison.Ordinal) && body[i + 3].Code == OpCodes.Ldc_I4_1)
                 findings.Add(Finding("Checkpoint serialization", method, body[i].Offset,
                     $"{field.FullName} saves a LordToil graph node with LookMode.Value"));
+            if (body[i].Code == OpCodes.Ldsflda && field.FieldType.Contains("<Verse.Pawn,", StringComparison.Ordinal) &&
+                body[i + 2].Code == OpCodes.Ldc_I4_3 && body[i + 3].Code == OpCodes.Ldc_I4_2)
+                findings.Add(Finding("Checkpoint serialization", method, body[i].Offset,
+                    $"{field.FullName} saves a static index with pawn reference keys and deep values; verify ownership in the snapshot"));
         }
     }
 

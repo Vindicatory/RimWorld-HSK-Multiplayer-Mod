@@ -8,9 +8,18 @@ namespace Multiplayer.Client;
 internal sealed class HskRelatedPawnReferences<T>
 {
     private readonly SortedDictionary<int, T> referenced = new();
-    private readonly HashSet<int> saved = new();
+    private readonly HashSet<int> handledIds = new();
+    private readonly HashSet<T> savedOwners = new();
     internal void Reference(int id, T pawn) => referenced[id] = pawn;
-    internal void DeepSaved(int id) => saved.Add(id);
+    internal void DeepSaved(int id, T pawn)
+    {
+        handledIds.Add(id);
+        savedOwners.Add(pawn);
+    }
+
+    internal Dictionary<T, TValue> OwnedEntries<TValue>(Dictionary<T, TValue> entries) =>
+        entries?.Where(pair => savedOwners.Contains(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, entries.Comparer);
 
     internal void Finish(Action<T> write)
     {
@@ -19,7 +28,7 @@ internal sealed class HskRelatedPawnReferences<T>
             var batch = referenced.ToArray();
             referenced.Clear();
             foreach (var (id, pawn) in batch)
-                if (saved.Add(id)) write(pawn);
+                if (handledIds.Add(id)) write(pawn);
         }
     }
 }

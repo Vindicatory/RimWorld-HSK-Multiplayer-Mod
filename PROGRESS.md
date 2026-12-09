@@ -6,7 +6,7 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with matching assertions before and after rejoin | 640 / 653 verified across retained reports | 13 awaiting their first paired pass |
+| Player registrations with matching assertions before and after rejoin | 646 / 653 verified across retained reports | 7 awaiting their first paired pass |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
@@ -33,11 +33,10 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `29449-23146-12324` completed both phases with zero desyncs. The initial phase had 85 passes, 1 failure and 4 blocked cases. After rejoin, 87 passed, 1 failed and 2 were blocked. Both peers verified 94/653 registrations in this run, including 13 first confirmations. Historical coverage is 640/653.
-- The faction round trip, drug policies, allowed areas and live CE turret reload passed in both phases. The stock sun lamp and invisibility passed after rejoin. The earlier tribal chief generation failure remains open.
-- Pod construction failed on both peers because Core SK replaces the launcher's stock action with a build designator. The revised scenario replays the stock registration, cancels its blueprint, then uses the visible HSK tool and verifies its material before loading and launching.
-- The test coordinator now uses a multi-holder role because an empty single-holder role always opens confirmation. Building placement now supports walkable seats with an internal interaction cell. The zone test ignores cells rejected by the designator, and the ability test can use a nearby eligible recipient.
-- The deployed Quicktest build passed 143 lab and 398 Multiplayer tests offline. The revised scenarios await a paired run.
+- Run `6048-27083-27906` completed both phases with zero desyncs. Each phase had 77 passes, zero command failures and one blocked case after retry. Pod construction and launch, throne assignment and the direct ideology role passed on both peers. This run verified 87/653 registrations. Six were first confirmations, bringing cumulative coverage to 646/653.
+- The overall result was FAIL. Before test setup, the host serialized Work Tab priorities for pawn `Alien_Nova306` without a saved owner. Both peers reported an unresolved key and tracker on load. Multiplayer snapshots now write the priority index after maps, world objects and recovered relations, keeping entries for deep-saved pawns. The static audit flags the same reference-key pattern in the pinned Work Tab DLL.
+- Invisibility was blocked by the caster in both phases. The test worker can now use the native heat-limit toggle when a cast exceeds capacity. Further rejections report psylink level, heat, focus and cooldown. The original rejection did not identify the specific gate.
+- The deployed build passed 148 lab and 399 Multiplayer tests offline. The next paired run should verify the Work Tab save and the invisibility order. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

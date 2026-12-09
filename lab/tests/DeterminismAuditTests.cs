@@ -6,6 +6,14 @@ namespace HskLab.Tests;
 [TestFixture]
 public class DeterminismAuditTests
 {
+    [Test]
+    public void FlagsStaticPawnReferenceIndexesWhoseValuesAreDeepSaved()
+    {
+        var finding = findings.Single(row => row.Method.EndsWith("PawnWorkCheckpoint.ExposeData") &&
+            row.Category == "Checkpoint serialization");
+        Assert.That(finding.Evidence, Does.Contain("trackers").And.Contain("pawn reference keys"));
+    }
+
     private IReadOnlyList<DeterminismFinding> findings = null!;
 
     [OneTimeSetUp]

@@ -43,6 +43,14 @@ internal static partial class HskCommandFixtures
                     Track("jump-pack", apparel);
                     worker.apparel.Wear(apparel);
                 }
+                if (HskFullQuicktest.Scheduled("mp-target-psycast-invisibility") &&
+                    worker.abilities.abilities.FirstOrDefault(a => a.def.defName == "Invisibility") is { } invisibility)
+                {
+                    // This fixture queues the order on a paused map and clears it before the live phase.
+                    var entropy = worker.psychicEntropy;
+                    entropy.limitEntropyAmount = HskPsycastFixture.HeatLimitForOrder(entropy.limitEntropyAmount,
+                        invisibility.CanCast, entropy.WouldOverflowEntropy(invisibility.def.EntropyGain));
+                }
                 if (Faction.OfEmpire is { } empire && DefDatabase<RoyalTitleDef>.GetNamedSilentFail("Acolyte") is { } title)
                 {
                     var noble = SpawnPawn(map, hub + IntVec3.East, pawn => pawn.DevelopmentalStage.Adult() && pawn.royalty != null, created);

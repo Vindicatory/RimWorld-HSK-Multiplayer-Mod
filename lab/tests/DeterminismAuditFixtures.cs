@@ -2,6 +2,17 @@ using System.Runtime.CompilerServices;
 
 namespace AuditFixtures
 {
+    internal sealed class PawnWorkCheckpoint
+    {
+        private static Dictionary<Verse.Pawn, string> trackers = new();
+        private Dictionary<Verse.Pawn, string> perInstance = new();
+        public void ExposeData()
+        {
+            Verse.Scribe_Collections.Look(ref trackers, "Priorities", 3, 2);
+            Verse.Scribe_Collections.Look(ref perInstance, "Local", 3, 2);
+        }
+    }
+
     internal sealed class RitualRoleWidgetFixture
     {
         private static readonly List<int> rolesGroupedTmp = new();

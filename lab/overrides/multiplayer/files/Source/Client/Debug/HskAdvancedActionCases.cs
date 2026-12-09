@@ -168,7 +168,14 @@ internal static partial class HskCommandScenarios
                 AccessTools.Method(verb.GetType(), nameof(ITargetingSource.OrderForceTarget)).DeclaringType != type ||
                 (self ? worker : AdvancedFixture("recipient") as Pawn) is not { Spawned: true } recipient)
                 return Prepared.Skip("no-ability-and-target-" + defName);
-            if (!ability.CanQueueCast) return Prepared.Skip($"ability-cannot-queue-{defName}:can-cast={ability.CanCast}");
+            if (!ability.CanQueueCast)
+            {
+                var reason = $"ability-cannot-queue-{defName}:can-cast={ability.CanCast}";
+                if (ability is Psycast && worker.psychicEntropy is { } heat)
+                    reason += FormattableString.Invariant(
+                        $":link={worker.GetPsylinkLevel()}/{ability.def.level},heat={heat.EntropyValue}/{heat.MaxEntropy},gain={ability.def.EntropyGain},overflow={heat.WouldOverflowEntropy(ability.def.EntropyGain)},focus={heat.CurrentPsyfocus}/{ability.def.PsyfocusCost},cooldown={ability.CooldownTicksRemaining}");
+                return Prepared.Skip(reason);
+            }
             bool Valid(Pawn candidate) => candidate is { Spawned: true } && candidate.Map == map &&
                 verb.IsApplicableTo(candidate) && verb.ValidateTarget(candidate, false);
             var eligible = HskPsycastFixture.SelectTarget(recipient, self ? AdvancedFixture("recipient") as Pawn : null, Valid);

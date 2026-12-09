@@ -675,6 +675,13 @@ public class QuicktestTests
             pawn => pawn == "caster" ? self : nearby), Is.EqualTo(expected));
     }
 
+    [TestCase(true, false, true, false)]
+    [TestCase(true, false, false, true)]
+    [TestCase(true, true, true, true)]
+    [TestCase(false, false, true, false)]
+    public void OrderFixtureOnlyRelaxesAnActiveHeatLimitForABlockedCast(bool current, bool canCast, bool overflow, bool expected) =>
+        Assert.That(Multiplayer.Client.HskPsycastFixture.HeatLimitForOrder(current, canCast, overflow), Is.EqualTo(expected));
+
     [Test]
     public void InstalledCoreControlsKeepTheirNativeReceiversAndResolveTheirFixtureReferences()
     {

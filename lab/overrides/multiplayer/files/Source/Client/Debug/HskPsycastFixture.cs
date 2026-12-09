@@ -4,6 +4,9 @@ namespace Multiplayer.Client;
 
 internal static class HskPsycastFixture
 {
+    internal static bool HeatLimitForOrder(bool current, bool canCast, bool exceedsLimit) =>
+        current && (canCast || !exceedsLimit);
+
     internal static T SelectTarget<T>(T preferred, T alternate, Predicate<T> valid) where T : class
     {
         if (preferred != null && valid(preferred)) return preferred;
