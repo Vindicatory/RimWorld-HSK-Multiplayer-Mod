@@ -43,4 +43,25 @@ public class HskRelatedPawnReferencesTests
         Assert.That(work.Count, Is.EqualTo(4));
         Assert.That(refs.OwnedEntries<string>(null), Is.Null);
     }
+
+    [Test]
+    public void RitualParticipantsKeepTheirOrderAndUnrestrictedRitualsKeepTheirNullList()
+    {
+        var refs = new HskRelatedPawnReferences<int>();
+        refs.DeepSaved(4, 4);
+        refs.DeepSaved(7, 7);
+        Assert.That(refs.OwnedReferences(new List<int> { 7, 2, 4 }), Is.EqualTo(new[] { 7, 4 }));
+        Assert.That(refs.OwnedReferences(new List<int> { 2 }), Is.Empty);
+        Assert.That(refs.OwnedReferences(null), Is.Null);
+    }
+
+    [Test]
+    public void AFragmentAcceptsOnlyTheObjectItsReaderWouldResolve()
+    {
+        var pawn = new object();
+        var directory = new Dictionary<string, object> { ["pawn"] = pawn };
+        Assert.That(HskSnapshotReference.IsExternal(directory, "pawn", pawn), Is.True);
+        Assert.That(HskSnapshotReference.IsExternal(directory, "pawn", new object()), Is.False);
+        Assert.That(HskSnapshotReference.IsExternal(directory, "missing", pawn), Is.False);
+    }
 }

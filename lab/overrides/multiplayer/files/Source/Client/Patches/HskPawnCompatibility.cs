@@ -113,6 +113,13 @@ internal static class HskPawnCompatibility
 
         static bool Prefix(ref Map ___OriginMap)
         {
+            if (Scribe.mode == LoadSaveMode.Saving && Multiplayer.Client != null &&
+                ___OriginMap != null && !Find.Maps.Contains(___OriginMap))
+            {
+                Map missing = null;
+                Scribe_References.Look(ref missing, "OriginMap");
+                return false;
+            }
             if (Scribe.mode is not (LoadSaveMode.LoadingVars or LoadSaveMode.ResolvingCrossRefs))
                 return true;
 

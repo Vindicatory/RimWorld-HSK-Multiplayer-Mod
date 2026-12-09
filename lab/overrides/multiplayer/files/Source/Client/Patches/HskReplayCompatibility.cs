@@ -7,6 +7,9 @@ namespace Multiplayer.Client;
 
 internal static class HskReplayCompatibility
 {
+    internal static T OpenFixtureOrCurrent<T>(IEnumerable<T> windows, T fixture, Func<T> current) where T : class =>
+        fixture != null && windows.Contains(fixture) ? fixture : current();
+
     internal static Action NativeOrReplacedControl(Action native, bool disabled, bool replacementAllowsAction, Action registered) =>
         disabled ? null : native ?? (replacementAllowsAction ? registered : null);
 

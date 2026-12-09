@@ -21,6 +21,10 @@ internal sealed class HskRelatedPawnReferences<T>
         entries?.Where(pair => savedOwners.Contains(pair.Key))
             .ToDictionary(pair => pair.Key, pair => pair.Value, entries.Comparer);
 
+    internal List<T> OwnedReferences(List<T> entries) => entries?.Where(IsOwned).ToList();
+    internal bool IsOwned(T obj) => savedOwners.Contains(obj);
+    internal bool HasPending => referenced.Count != 0;
+
     internal void Finish(Action<T> write)
     {
         while (referenced.Count != 0)
@@ -31,4 +35,10 @@ internal sealed class HskRelatedPawnReferences<T>
                 if (handledIds.Add(id)) write(pawn);
         }
     }
+}
+
+internal static class HskSnapshotReference
+{
+    internal static bool IsExternal<T>(IReadOnlyDictionary<string, T> directory, string id, T target) where T : class =>
+        directory.TryGetValue(id, out var live) && ReferenceEquals(live, target);
 }

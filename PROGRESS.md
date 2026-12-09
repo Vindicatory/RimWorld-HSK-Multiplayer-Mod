@@ -33,10 +33,9 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `6048-27083-27906` completed both phases with zero desyncs. Each phase had 77 passes, zero command failures and one blocked case after retry. Pod construction and launch, throne assignment and the direct ideology role passed on both peers. This run verified 87/653 registrations. Six were first confirmations, bringing cumulative coverage to 646/653.
-- The overall result was FAIL. Before test setup, the host serialized Work Tab priorities for pawn `Alien_Nova306` without a saved owner. Both peers reported an unresolved key and tracker on load. Multiplayer snapshots now write the priority index after maps, world objects and recovered relations, keeping entries for deep-saved pawns. The static audit flags the same reference-key pattern in the pinned Work Tab DLL.
-- Invisibility was blocked by the caster in both phases. The test worker can now use the native heat-limit toggle when a cast exceeds capacity. Further rejections report psylink level, heat, focus and cooldown. The original rejection did not identify the specific gate.
-- The deployed build passed 148 lab and 399 Multiplayer tests offline. The next paired run should verify the Work Tab save and the invisibility order. The earlier tribal chief generation failure remains open.
+- Full run `15351-6829-420` completed both phases with zero desyncs. The initial phase passed 557 scenarios with three dialogue cases blocked. All 560 passed after rejoin, including Invisibility, which also passed initially. The run verified 645/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass. The previous Work Tab priority warning did not recur.
+- Save reference errors failed the overall run. The earliest warnings appeared during camp entry. Later warnings involved ritual participant and target references, ideologies and Improved Workbenches references to removed maps. Snapshots now check ritual pawn references after saving their owners and preserve referenced ideologies. Improved Workbenches drops the origin-map reference when the map is no longer loaded. Sync fragments recognise external references only when the multiplayer object directory contains the exact object.
+- The Quicktest dialogue now has its own window type and replay selects the open fixture when another dialogue is present. The deployed build passed 404 Multiplayer tests offline, and the same run had passed 148 lab tests. The snapshot changes and initial dialogue pass await paired verification. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 

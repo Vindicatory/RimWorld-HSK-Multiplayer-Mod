@@ -8,6 +8,15 @@ namespace Tests;
 
 public class HskReplayRecoveryTests
 {
+    [Test]
+    public void OpenQuicktestDialogCanReplayWithAnUnrelatedDialogAlreadyOpen()
+    {
+        var story = new object();
+        var fixture = new object();
+        Assert.That(HskReplayCompatibility.OpenFixtureOrCurrent(new[] { story, fixture }, fixture, () => story), Is.SameAs(fixture));
+        Assert.That(HskReplayCompatibility.OpenFixtureOrCurrent(new[] { story }, fixture, () => story), Is.SameAs(story));
+    }
+
     [TestCase(1, true)]
     [TestCase(2, false)]
     public void MatchingZoneGuardsOnlyCellsTheDesignatorWouldTouch(int occupied, bool safe)

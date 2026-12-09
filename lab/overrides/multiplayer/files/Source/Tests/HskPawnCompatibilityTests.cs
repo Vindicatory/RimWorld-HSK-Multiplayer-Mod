@@ -102,6 +102,24 @@ namespace Multiplayer.Tests
             comp.PostExposeData();
             Assert.That(comp.OriginalSaveCalls, Is.EqualTo(1));
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OriginMapSaveKeepsOnlyLoadedMapsInMultiplayer(bool loaded)
+        {
+            var map = new Map();
+            var comp = new ImprovedWorkbenches.CompPawnOriginalMap { OriginMap = map, IsPlayer = true };
+            if (loaded) Find.Maps.Add(map);
+            try
+            {
+                Client.Multiplayer.Client = new object();
+                Scribe.mode = LoadSaveMode.Saving;
+                comp.PostExposeData();
+                Assert.That(Scribe_References.SavedMap, Is.SameAs(loaded ? map : null));
+                Assert.That(comp.OriginMap, Is.SameAs(map));
+            }
+            finally { Find.Maps.Remove(map); }
+        }
     }
 }
 
@@ -178,6 +196,7 @@ namespace Verse
         public static void Look(ref Map? map, string label)
         {
             if (label != "OriginMap") throw new ArgumentException(nameof(label));
+            if (Scribe.mode == LoadSaveMode.Saving) SavedMap = map;
             if (Scribe.mode == LoadSaveMode.LoadingVars) registered = true;
             if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)
             {

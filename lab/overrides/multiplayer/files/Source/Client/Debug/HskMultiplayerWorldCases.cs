@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Multiplayer.Client.Factions;
 using Multiplayer.Client.Patches;
@@ -14,6 +15,31 @@ namespace Multiplayer.Client;
 
 internal static partial class HskCommandScenarios
 {
+    private sealed class QuicktestNodeTree(DiaNode node) : Dialog_NodeTree(node, false, false, "HSK dialogue fixture");
+
+    [HarmonyPatch(typeof(NodeTreeDialogSync), nameof(NodeTreeDialogSync.SyncDialogOptionByIndex))]
+    private static class QuicktestNodeTreeLookup
+    {
+        private static Dialog_NodeTree FindDialog(WindowStack stack) =>
+            HskReplayCompatibility.OpenFixtureOrCurrent(stack.Windows.OfType<Dialog_NodeTree>(),
+                HskFullQuicktest.Active ? ActiveFixtures?.ScenarioDialog : null, stack.WindowOfType<Dialog_NodeTree>);
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var lookup = AccessTools.Method(typeof(WindowStack), nameof(WindowStack.WindowOfType),
+                generics: new[] { typeof(Dialog_NodeTree) });
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(lookup))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = AccessTools.DeclaredMethod(typeof(QuicktestNodeTreeLookup), nameof(FindDialog));
+                }
+                yield return instruction;
+            }
+        }
+    }
+
     private static void SetWorldFixture(HskFullGameplay fixtures, Map map, SessionFixtureAction action)
     {
         switch (action)
@@ -39,7 +65,8 @@ internal static partial class HskCommandScenarios
                 var alternate = new DiaNode("Alternate branch");
                 alternate.options.Add(new DiaOption("Close") { resolveTree = true });
                 node.options.Add(new DiaOption("Open alternate branch") { link = alternate });
-                fixtures.ScenarioDialog = new Dialog_NodeTree(node, false, false, "HSK dialogue fixture");
+                fixtures.ScenarioDialog = action == SessionFixtureAction.OpenNodeTree ? new QuicktestNodeTree(node) :
+                    new Dialog_NodeTree(node, false, false, "HSK dialogue fixture");
                 if (action == SessionFixtureAction.OpenPersistentDialog)
                 {
                     fixtures.ScenarioPersistentDialog = new PersistentDialog_NodeTree(map, fixtures.ScenarioDialog);
@@ -167,7 +194,6 @@ internal static partial class HskCommandScenarios
 
         private Prepared DialogOption(bool persistent, int actor = 1, int branch = 0)
         {
-            if (!persistent && Find.WindowStack.WindowOfType<Dialog_NodeTree>() != null) return Prepared.Skip("dialog-already-open");
             var steps = new Queue<Step>();
             DiaNode original = null;
             DiaNode expected = null;
@@ -176,10 +202,10 @@ internal static partial class HskCommandScenarios
                 original = fixtures.ScenarioDialog.curNode;
                 expected = original.options[branch].link;
                 return (persistent ? fixtures.ScenarioPersistentDialog != null :
-                    Find.WindowStack.WindowOfType<Dialog_NodeTree>() == fixtures.ScenarioDialog).ToString();
+                    Find.WindowStack.Windows.Contains(fixtures.ScenarioDialog)).ToString();
             }
             steps.Enqueue(SessionFixtureStep(persistent ? SessionFixtureAction.OpenPersistentDialog : SessionFixtureAction.OpenNodeTree,
-                Created, "True") with { Ready = () => persistent || Find.WindowStack.WindowOfType<Dialog_NodeTree>() == fixtures.ScenarioDialog });
+                Created, "True") with { Ready = () => persistent || Find.WindowStack.Windows.Contains(fixtures.ScenarioDialog) });
             if (persistent)
             {
                 var click = Command(typeof(PersistentDialog), nameof(PersistentDialog.Click));
