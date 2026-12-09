@@ -8,6 +8,33 @@ namespace Tests;
 
 public class HskReplayRecoveryTests
 {
+    [TestCase(1, true)]
+    [TestCase(2, false)]
+    public void MatchingZoneGuardsOnlyCellsTheDesignatorWouldTouch(int occupied, bool safe)
+    {
+        Assert.That(HskReplayCompatibility.TryGetNewZoneCells(new[] { 1, 2, 3 }, cell => cell > 1,
+            cell => cell == occupied, out var expected), Is.EqualTo(safe));
+        Assert.That(expected, Is.EquivalentTo(new[] { 2, 3 }));
+    }
+
+    [Test]
+    public void ReplacedLauncherButtonExercisesItsRegisteredCallbackOnlyAtAnAllowedPort()
+    {
+        Action native = () => { };
+        Action replay = () => { };
+        Assert.That(HskReplayCompatibility.NativeOrReplacedControl(native, false, true, replay), Is.SameAs(native));
+        Assert.That(HskReplayCompatibility.NativeOrReplacedControl(native, true, true, replay), Is.Null);
+        Assert.That(HskReplayCompatibility.NativeOrReplacedControl(null, false, false, replay), Is.Null);
+        Assert.That(HskReplayCompatibility.NativeOrReplacedControl(null, false, true, replay), Is.SameAs(replay));
+    }
+
+    [TestCase(true, true, true, true)]
+    [TestCase(true, true, false, false)]
+    [TestCase(true, false, true, false)]
+    [TestCase(false, false, false, true)]
+    public void FixtureAccessAcceptsWalkableSeatsInsideTheOccupiedRectangle(bool inside, bool native, bool passable, bool expected) =>
+        Assert.That(HskFixtureFootprint<int>.UsableAccessCell(inside, native, passable), Is.EqualTo(expected));
+
     private class BaseEffect
     {
         public virtual void ConfirmationDialog(int target, Action confirm) { }

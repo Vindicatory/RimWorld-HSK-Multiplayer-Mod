@@ -92,9 +92,10 @@ internal static partial class HskCommandScenarios
         {
             if (designator == null) return Prepared.Skip("matching-zone-designator-unavailable");
             var cells = area.Where(cell => cell.InBounds(map)).ToArray();
-            if (cells.Any(cell => map.zoneManager.ZoneAt(cell) != null))
-                return Prepared.Skip("matching-zone-overlaps-another-zone");
-            var expected = cells.Where(cell => designator.CanDesignateCell(cell).Accepted).ToHashSet();
+            // The designator filters incompatible zones itself. A compatible one could be expanded.
+            if (!HskReplayCompatibility.TryGetNewZoneCells(cells, cell => designator.CanDesignateCell(cell).Accepted,
+                cell => map.zoneManager.ZoneAt(cell) != null, out var expected))
+                return Prepared.Skip("matching-zone-would-edit-an-existing-zone");
             if (expected.Count == 0) return Prepared.Skip("no-matching-zone-cells");
             var original = map.zoneManager.AllZones.ToHashSet();
             IEnumerable<Zone> Added() => map.zoneManager.AllZones.Where(zone => !original.Contains(zone));

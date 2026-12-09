@@ -34,6 +34,8 @@ internal static class QuicktestNativeControls
         }
         value.Add(new XElement("PreceptDef", new XAttribute("ParentName", "PreceptRoleSingleBase"),
             new XElement("defName", Prefix + "Role"), new XElement("label", "test coordinator"),
+            // Empty single-holder roles always add ChooseRoleHint to the native confirmation dialog.
+            new XElement("preceptClass", "Precept_RoleMulti"),
             new XElement("description", "Temporary role for the two-player assignment check."),
             new XElement("iconPath", "UI/Roles/Moralist"), new XElement("nameMaker", "NamerRoleMoralist"),
             new XElement("roleRequirements", new XAttribute("Inherit", "False"),

@@ -666,6 +666,15 @@ public class QuicktestTests
         Assert.That(Packages(), Is.EqualTo(new[] { "ludeon.rimworld", "rwmt.multiplayer" }));
     }
 
+    [TestCase(true, true, "caster")]
+    [TestCase(false, true, "recipient")]
+    [TestCase(false, false, null)]
+    public void PsycastTargetsRequireNativeAcceptance(bool self, bool nearby, string? expected)
+    {
+        Assert.That(Multiplayer.Client.HskPsycastFixture.SelectTarget("caster", "recipient",
+            pawn => pawn == "caster" ? self : nearby), Is.EqualTo(expected));
+    }
+
     [Test]
     public void InstalledCoreControlsKeepTheirNativeReceiversAndResolveTheirFixtureReferences()
     {
@@ -686,6 +695,7 @@ public class QuicktestTests
         Assert.That((string?)Def("Shell_HighExplosive").Element("projectileWhenLoaded"), Is.EqualTo(prefix + "Bullet_Shell_HighExplosive"));
         Assert.That((string?)Def("SunLamp").Element("thingClass"), Is.EqualTo("Building_SunLamp"));
         var roleDef = Def("Role");
+        Assert.That((string?)roleDef.Element("preceptClass"), Is.EqualTo("Precept_RoleMulti"));
         Assert.That((int?)roleDef.Element("activationBelieverCount"), Is.Zero);
         Assert.That((int?)roleDef.Element("deactivationBelieverCount"), Is.EqualTo(-1));
         Assert.That((string?)roleDef.Element("roleRequirements")?.Attribute("Inherit"), Is.EqualTo("False"));

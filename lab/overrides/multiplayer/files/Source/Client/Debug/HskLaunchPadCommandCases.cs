@@ -55,8 +55,9 @@ internal static partial class HskCommandScenarios
             return;
         }
         if (fixtures.LaunchPadTest is not { Pod: null } state || PodBlueprint(map, state.Port) is not { } pending) return;
+        var material = pending.stuffToUse ?? GenStuff.DefaultStuffFor(ThingDefOf.TransportPod);
         pending.Destroy(DestroyMode.Cancel);
-        var pod = state.Pod = ThingMaker.MakeThing(ThingDefOf.TransportPod, GenStuff.DefaultStuffFor(ThingDefOf.TransportPod));
+        var pod = state.Pod = ThingMaker.MakeThing(ThingDefOf.TransportPod, material);
         pod.SetFaction(Faction.OfPlayer);
         GenSpawn.Spawn(pod, state.Port, map, ThingDefOf.TransportPod.defaultPlacingRot);
         var transporter = pod.TryGetComp<CompTransporter>();
@@ -96,32 +97,61 @@ internal static partial class HskCommandScenarios
             var build = RegisteredLambda(typeof(Building_PodLauncher), nameof(Building_PodLauncher.GetGizmos), 0);
             var launch = Command(typeof(CompLaunchable), nameof(CompLaunchable.TryLaunch));
             colonyCleanup.Add((() => State() != null, () => ClearLaunchPadFixture(fixtures, map)));
-            return new Prepared(new Queue<Step>(new[]
+            var steps = new Queue<Step>();
+            steps.Enqueue(InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.BuildLauncher },
+                () => (State()?.Launcher.Spawned == true && PodBlueprint(map, State().Port) == null).ToString(), "True"));
+            var material = GenStuff.DefaultStuffFor(ThingDefOf.TransportPod);
+            Designator_Build BuildTool() => State().Launcher.GetGizmos().OfType<Designator_Build>()
+                .FirstOrDefault(tool => tool.PlacingDef == ThingDefOf.TransportPod && !tool.Disabled);
+            bool IsPort(object target) => target is IntVec3 cell && cell == State().Port;
+            Action NativeControl()
             {
-                InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.BuildLauncher },
-                    () => (State()?.Launcher.Spawned == true && PodBlueprint(map, State().Port) == null).ToString(), "True"),
-                new Step(players[1], null, build, () => State().Launcher.GetGizmos().OfType<Command_Action>()
-                    .FirstOrDefault(command => !command.Disabled && command.action?.Method == build)?.action,
+                var button = State().Launcher.GetGizmos().OfType<Command_Action>()
+                    .FirstOrDefault(command => command.action?.Method == build);
+                // Core SK replaces this button. Exercise the registered stock callback separately from the real HSK tool.
+                return HskReplayCompatibility.NativeOrReplacedControl(button?.action, button?.Disabled == true,
+                    BuildTool() != null && GenConstruct.CanPlaceBlueprintAt(ThingDefOf.TransportPod, State().Port,
+                        ThingDefOf.TransportPod.defaultPlacingRot, map).Accepted, () => build.Invoke(State().Launcher, null));
+            }
+            steps.Enqueue(new Step(players[1], null, build, NativeControl,
                     () => (PodBlueprint(map, State().Port)?.Faction == Faction.OfPlayer).ToString(), "True",
-                    TargetMatches: target => ReferenceEquals(target, State().Launcher)),
-                InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.LoadPod }, () =>
+                    TargetMatches: target => ReferenceEquals(target, State().Launcher)));
+            if (HarmonyLib.AccessTools.TypeByName("SK.VanillaPatches") != null)
+            {
+                steps.Enqueue(new Step(players[0], null, typeof(Designator_Cancel),
+                    () => () => new Designator_Cancel().DesignateSingleCell(State().Port),
+                    () => (PodBlueprint(map, State().Port) == null).ToString(), "True", TargetMatches: IsPort));
+                steps.Enqueue(new Step(players[1], null, typeof(Designator_Build), () => BuildTool() is { } tool ? () =>
                 {
-                    launchable = State().Pod?.TryGetComp<CompLaunchable>();
-                    fuel = State().Launcher.GetComp<CompRefuelable>().Fuel;
-                    return (launchable is { LoadingInProgressOrReadyToLaunch: true, AllInGroupConnectedToFuelingPort: true,
-                        AllFuelingPortSourcesInGroupHaveAnyFuel: true } && launchable.MaxLaunchDistance >=
-                        Find.WorldGrid.TraversalDistanceBetween(map.Tile, destination) && State().Cargo != null).ToString();
-                }, "True"),
-                new Step(players[1], null, launch,
-                    () => () => launch.Invoke(launchable, new object[] { destination, new TransportPodsArrivalAction_FormCaravan() }),
-                    () => (State().Pod.Destroyed && State().Launcher.GetComp<CompRefuelable>().Fuel < fuel &&
-                        map.thingGrid.ThingsAt(State().Port).OfType<FlyShipLeaving>().Any(departure => departure.destinationTile == destination &&
-                            departure.arrivalAction is TransportPodsArrivalAction_FormCaravan &&
-                            departure.Contents.innerContainer.Contains(State().Cargo) &&
-                            departure.Contents.innerContainer.Contains(State().Passenger))).ToString(),
-                    "True", TargetMatches: target => ReferenceEquals(target, launchable)),
-                InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.Remove }, () => (State() == null).ToString(), "True"),
-            }), -1);
+                    var previous = tool.stuffDef;
+                    try
+                    {
+                        tool.stuffDef = material;
+                        if (tool.CanDesignateCell(State().Port).Accepted) tool.DesignateSingleCell(State().Port);
+                    }
+                    finally { tool.stuffDef = previous; }
+                } : null, () => (PodBlueprint(map, State().Port) is { } plan && plan.stuffToUse == material &&
+                    plan.Faction == Faction.OfPlayer).ToString(), "True", TargetMatches: IsPort));
+            }
+            steps.Enqueue(InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.LoadPod }, () =>
+            {
+                launchable = State().Pod?.TryGetComp<CompLaunchable>();
+                fuel = State().Launcher.GetComp<CompRefuelable>().Fuel;
+                return (launchable is { LoadingInProgressOrReadyToLaunch: true, AllInGroupConnectedToFuelingPort: true,
+                    AllFuelingPortSourcesInGroupHaveAnyFuel: true } && launchable.MaxLaunchDistance >=
+                    Find.WorldGrid.TraversalDistanceBetween(map.Tile, destination) && State().Cargo != null).ToString();
+            }, "True"));
+            steps.Enqueue(new Step(players[1], null, launch,
+                () => () => launch.Invoke(launchable, new object[] { destination, new TransportPodsArrivalAction_FormCaravan() }),
+                () => (State().Pod.Destroyed && State().Launcher.GetComp<CompRefuelable>().Fuel < fuel &&
+                    map.thingGrid.ThingsAt(State().Port).OfType<FlyShipLeaving>().Any(departure => departure.destinationTile == destination &&
+                        departure.arrivalAction is TransportPodsArrivalAction_FormCaravan &&
+                        departure.Contents.innerContainer.Contains(State().Cargo) &&
+                        departure.Contents.innerContainer.Contains(State().Passenger))).ToString(),
+                "True", TargetMatches: target => ReferenceEquals(target, launchable)));
+            steps.Enqueue(InvokeStep(0, null, fixture, () => new object[] { LaunchPadAction.Remove },
+                () => (State() == null).ToString(), "True"));
+            return new Prepared(steps, -1);
         }
     }
 }

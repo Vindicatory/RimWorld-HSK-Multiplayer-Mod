@@ -168,9 +168,12 @@ internal static partial class HskCommandScenarios
                 AccessTools.Method(verb.GetType(), nameof(ITargetingSource.OrderForceTarget)).DeclaringType != type ||
                 (self ? worker : AdvancedFixture("recipient") as Pawn) is not { Spawned: true } recipient)
                 return Prepared.Skip("no-ability-and-target-" + defName);
-            var target = new LocalTargetInfo(recipient);
-            if (!verb.IsApplicableTo(target) || !verb.ValidateTarget(target, false) || !ability.CanQueueCast)
-                return Prepared.Skip("ability-target-invalid-" + defName);
+            if (!ability.CanQueueCast) return Prepared.Skip($"ability-cannot-queue-{defName}:can-cast={ability.CanCast}");
+            bool Valid(Pawn candidate) => candidate is { Spawned: true } && candidate.Map == map &&
+                verb.IsApplicableTo(candidate) && verb.ValidateTarget(candidate, false);
+            var eligible = HskPsycastFixture.SelectTarget(recipient, self ? AdvancedFixture("recipient") as Pawn : null, Valid);
+            if (eligible == null) return Prepared.Skip("ability-target-invalid-" + defName);
+            var target = new LocalTargetInfo(eligible);
             var command = Command(type, nameof(ITargetingSource.OrderForceTarget));
             return WithAdvancedJobCleanup(worker, InvokeStep(0, verb, command, () => new object[] { target },
                 () => worker.jobs.AllJobs().Any(job => job.verbToUse == verb && job.targetA == target).ToString(), "True"));

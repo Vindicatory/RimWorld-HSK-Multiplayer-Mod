@@ -7,6 +7,9 @@ namespace Multiplayer.Client;
 
 internal static class HskReplayCompatibility
 {
+    internal static Action NativeOrReplacedControl(Action native, bool disabled, bool replacementAllowsAction, Action registered) =>
+        disabled ? null : native ?? (replacementAllowsAction ? registered : null);
+
     internal static bool SameImplementation(MethodInfo actual, MethodInfo registered) =>
         actual != null && actual.Module == registered.Module && actual.MetadataToken == registered.MetadataToken;
 
@@ -16,6 +19,13 @@ internal static class HskReplayCompatibility
 
     internal static T ResolveAssignment<T>(IEnumerable<T> assigned, int id, Func<T, int> getId) where T : class =>
         assigned.FirstOrDefault(item => item != null && getId(item) == id);
+
+    internal static bool TryGetNewZoneCells<T>(IEnumerable<T> area, Func<T, bool> canDesignate,
+        Func<T, bool> occupied, out HashSet<T> cells)
+    {
+        cells = area.Where(canDesignate).ToHashSet();
+        return !cells.Any(occupied);
+    }
 
     internal static bool ZonesMatchCells<T>(ISet<T> expected, IEnumerable<IEnumerable<T>> zones)
     {

@@ -596,7 +596,8 @@ internal static partial class HskCommandFixtures
             foreach (var worker in access)
             {
                 var dropCells = dropMargin == 0 ? new[] { worker } : CellRect.CenteredOn(worker, dropMargin).Cells;
-                if (occupied.Contains(worker)) continue;
+                if (!HskFixtureFootprint<IntVec3>.UsableAccessCell(occupied.Contains(worker), def.hasInteractionCell,
+                    def.passability != Traversability.Impassable)) continue;
                 if (reserveSite != null)
                 {
                     if (reserveSite(occupied.Cells.Concat(dropCells), cell)) return (cell, worker);

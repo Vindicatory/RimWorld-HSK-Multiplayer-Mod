@@ -6,7 +6,7 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 | --- | ---: | ---: |
 | Named HSK commands in the test plan | 197 / 197 have scenarios | 0 against the current plan |
 | Work Tab and Extended Loadout regressions | 7 / 7 verified on both peers | 0 |
-| Player registrations with matching assertions before and after rejoin | 627 / 652 verified across retained reports | 25 against the last recorded registry |
+| Player registrations with matching assertions before and after rejoin | 640 / 653 verified across retained reports | 13 awaiting their first paired pass |
 | Targeted Combat Extended, Dubs Bad Hygiene, Snap Out and shared filter gaps | 20 / 20 have scenarios | Paired rejoin verification pending |
 | Multiplayer registrations in the backlog | 71 / 71 have scenarios | 0 without a scenario |
 | Additional Multiplayer colony-management batch | 45 / 45 implemented, 35 / 45 verified | 10 awaiting matching assertions |
@@ -33,12 +33,11 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Run `14585-9840-30370` stopped during the initial phase after three desyncs. Each peer passed secondary faction creation, all four permit aid orders, both gene extractor orders and the stock turret and mortar controls before the first desync. The last completed paired inventory remains 627/652 with 25 to confirm.
-- Both peers confirmed wreck salvage on the first attempt after rejoin. During an unrelated retry, replacement worker 22051 became incapacitated. The cause of the injuries is unknown. Retries now retain a complete chain of paired setup and live results within its phase. A missing link schedules the chain again.
-- Both gene extractor order cases lacked an eligible extractor and donor pair. They now share the existing device tests' donor preparation, use separate donors for direct and confirmed entry, and report the native rejection reason if the extractor still refuses entry.
-- For the remaining blocks, full Quicktest now provisions the required psylink levels and building research, selects an eligible fixture pawn for the throne, and exercises Core SK's registered sun lamp callback. Both peers start in the host faction on a multifaction server. The native control fixture mod supplies stock turret, mortar and rocketswarm definitions from the installed game and a role without a confirmation dialog.
-- The next paired run must verify the guest's server-acknowledged return to its colony before policy, area, zone and grave commands. The pod scenario now checks the launcher site and port and uses the HSK pod material. The test-only ideology role refreshes its activity immediately. The throne, invisibility and live turret reload still need a paired pass.
-- The deployed Quicktest build passed 140 lab tests and 391 Multiplayer tests offline. Paired verification of this build is pending.
+- Run `29449-23146-12324` completed both phases with zero desyncs. The initial phase had 85 passes, 1 failure and 4 blocked cases. After rejoin, 87 passed, 1 failed and 2 were blocked. Both peers verified 94/653 registrations in this run, including 13 first confirmations. Historical coverage is 640/653.
+- The faction round trip, drug policies, allowed areas and live CE turret reload passed in both phases. The stock sun lamp and invisibility passed after rejoin. The earlier tribal chief generation failure remains open.
+- Pod construction failed on both peers because Core SK replaces the launcher's stock action with a build designator. The revised scenario replays the stock registration, cancels its blueprint, then uses the visible HSK tool and verifies its material before loading and launching.
+- The test coordinator now uses a multi-holder role because an empty single-holder role always opens confirmation. Building placement now supports walkable seats with an internal interaction cell. The zone test ignores cells rejected by the designator, and the ability test can use a nearby eligible recipient.
+- The deployed Quicktest build passed 143 lab and 398 Multiplayer tests offline. The revised scenarios await a paired run.
 
 ## Latest desync and open evidence
 
