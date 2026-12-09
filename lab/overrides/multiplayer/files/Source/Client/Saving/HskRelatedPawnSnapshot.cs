@@ -18,6 +18,7 @@ internal sealed class HskRelatedPawnSnapshot : IDisposable
     private readonly List<Action> deferredTables = new();
     private bool writingDeferred;
     [ThreadStatic] private static int fragmentDepth;
+    [ThreadStatic] private static int ideologyFragmentDepth;
 
     internal HskRelatedPawnSnapshot(CustomXmlWriter writer)
     {
@@ -50,8 +51,18 @@ internal sealed class HskRelatedPawnSnapshot : IDisposable
     [HarmonyPatch(typeof(ScribeUtil), nameof(ScribeUtil.WriteExposable))]
     private static class Fragment
     {
-        private static void Prefix() => fragmentDepth++;
-        private static void Finalizer() => fragmentDepth--;
+        private static void Prefix(IExposable element, out bool __state)
+        {
+            fragmentDepth++;
+            __state = element is Ideo;
+            if (__state) ideologyFragmentDepth++;
+        }
+
+        private static void Finalizer(bool __state)
+        {
+            if (__state) ideologyFragmentDepth--;
+            fragmentDepth--;
+        }
     }
 
     [HarmonyPatch(typeof(DebugLoadIDsSavingErrorsChecker), nameof(DebugLoadIDsSavingErrorsChecker.RegisterDeepSaved))]
@@ -88,26 +99,60 @@ internal sealed class HskRelatedPawnSnapshot : IDisposable
     {
         private static bool Prefix(RitualObligation __instance)
         {
+            if (Scribe.mode != LoadSaveMode.Saving) return true;
             var snapshot = current;
-            if (Scribe.mode != LoadSaveMode.Saving || snapshot == null || snapshot.writer != Scribe.saver.writer ||
-                snapshot.writingDeferred) return true;
+            if (snapshot == null || snapshot.writer != Scribe.saver.writer) return true;
+            if (snapshot.writingDeferred) return true;
             var parent = snapshot.writer.current;
             snapshot.deferredTables.Add(() =>
             {
                 snapshot.writer.current = parent;
-                var saved = new RitualObligation();
-                __instance.CopyTo(saved);
-                saved.onlyForPawns = snapshot.references.OwnedReferences(saved.onlyForPawns);
-                saved.targetA = KeepTarget(saved.targetA);
-                saved.targetB = KeepTarget(saved.targetB);
-                saved.targetC = KeepTarget(saved.targetC);
-                saved.ExposeData();
+                Project(__instance, snapshot.references.IsOwned).ExposeData();
             });
             return false;
-
-            TargetInfo KeepTarget(TargetInfo target) => target.Thing is Pawn pawn && !snapshot.references.IsOwned(pawn)
-                ? TargetInfo.Invalid : target;
         }
+    }
+
+    [HarmonyPatch(typeof(RitualObligation), nameof(RitualObligation.ExposeData))]
+    private static class DraftRitualReferences
+    {
+        private static void Prefix(RitualObligation __instance, out RitualObligation __state)
+        {
+            __state = null;
+            if (ideologyFragmentDepth == 0 || Scribe.mode != LoadSaveMode.Saving || Multiplayer.game == null ||
+                current?.writer == Scribe.saver.writer) return;
+            var projected = Project(__instance, pawn => HskSnapshotReference.IsExternal(
+                ScribeUtil.sharedCrossRefs.allObjectsByLoadID, pawn.GetUniqueLoadID(), (ILoadReferenceable)pawn));
+            __state = new RitualObligation();
+            __instance.CopyTo(__state);
+            ReplaceTargets(__instance, projected);
+        }
+
+        private static void Finalizer(RitualObligation __instance, RitualObligation __state)
+        {
+            if (__state != null) ReplaceTargets(__instance, __state);
+        }
+    }
+
+    private static RitualObligation Project(RitualObligation source, Predicate<Pawn> canResolve)
+    {
+        var copy = new RitualObligation();
+        source.CopyTo(copy);
+        copy.onlyForPawns = HskSnapshotReference.AvailableParticipants(copy.onlyForPawns, canResolve);
+        copy.targetA = KeepTarget(copy.targetA);
+        copy.targetB = KeepTarget(copy.targetB);
+        copy.targetC = KeepTarget(copy.targetC);
+        return copy;
+
+        TargetInfo KeepTarget(TargetInfo target) => target.Thing is Pawn pawn && !canResolve(pawn) ? TargetInfo.Invalid : target;
+    }
+
+    private static void ReplaceTargets(RitualObligation destination, RitualObligation source)
+    {
+        destination.onlyForPawns = source.onlyForPawns;
+        destination.targetA = source.targetA;
+        destination.targetB = source.targetB;
+        destination.targetC = source.targetC;
     }
 
     [HarmonyPatch]

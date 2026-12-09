@@ -9,6 +9,37 @@ namespace Tests;
 public class HskReplayRecoveryTests
 {
     [Test]
+    public void AnimaSetupReservesTheFullGrassCountAndKeepsTheLinkingCellClear()
+    {
+        var plan = new HskFixtureFootprint<int>((cell, _) => cell != 7);
+        var access = new[] { 0, 1 };
+        Assert.That(plan.ReserveCluster(access, new[] { 2, 7 }, 2), Is.Null);
+        Assert.That(plan.ReserveCluster(access, new[] { 0, 1, 2, 7, 3 }, 2), Is.EqualTo(new[] { 2, 3 }));
+        Assert.That(plan.TryReserve(new[] { 1 }), Is.False);
+    }
+
+    [Test]
+    public void CarrySetupReleasesOnlyReservationsOnItsOwnMapAndFixture()
+    {
+        var map = new object();
+        Assert.That(HskReplayCompatibility.CanResetFixtureReservation(true, map, map), Is.True);
+        Assert.That(HskReplayCompatibility.CanResetFixtureReservation(false, map, map), Is.False);
+        Assert.That(HskReplayCompatibility.CanResetFixtureReservation(true, map, new object()), Is.False);
+        Assert.That(HskReplayCompatibility.CanResetFixtureReservation<object>(true, null, null), Is.False);
+    }
+
+    [Test]
+    public void TargetingFixturesRetryAnAdjacentPairWithoutReusingOccupiedCells()
+    {
+        var plan = new HskFixtureFootprint<int>((cell, _) => cell is >= 0 and <= 6 && cell != 1);
+        var candidates = Enumerable.Range(0, 6);
+        int[] Neighbors(int cell) => new[] { cell + 1, cell - 1 };
+        Assert.That(plan.ReserveAdjacentPair(candidates, Neighbors), Is.EqualTo(new[] { 2, 3 }));
+        Assert.That(plan.ReserveAdjacentPair(candidates, Neighbors), Is.EqualTo(new[] { 4, 5 }));
+        Assert.That(plan.ReserveAdjacentPair(candidates, Neighbors), Is.Empty);
+    }
+
+    [Test]
     public void OpenQuicktestDialogCanReplayWithAnUnrelatedDialogAlreadyOpen()
     {
         var story = new object();

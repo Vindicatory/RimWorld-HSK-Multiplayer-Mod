@@ -14,10 +14,13 @@ namespace Multiplayer.Client;
 internal static partial class HskCommandScenarios
 {
     [SyncMethod(SyncContext.CurrentMap, debugOnly = true)]
-    private static void StagePawnOrderCarry(Pawn carrier, int passengerId)
+    private static void StagePawnOrderCarry(Pawn carrier, int passengerId, Building_Bed destination)
     {
         if (!Multiplayer.ExecutingCmds || !HskFullQuicktest.Active || ActiveFixtures is not { } setup ||
             carrier == null || !setup.ExtraIds.Contains(carrier.thingIDNumber)) return;
+        if (destination != null && HskReplayCompatibility.CanResetFixtureReservation(
+            setup.ExtraIds.Contains(destination.thingIDNumber), destination.Map, carrier.Map))
+            destination.Map.reservationManager.ReleaseAllForTarget(destination);
         if (setup.ExtraFixtures.Values.FirstOrDefault(thing => thing.thingIDNumber == passengerId) is Pawn passenger)
             PrepareFixtureCarry(carrier, passenger);
     }
@@ -47,7 +50,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-pawn-menu-carry-to-casket", run => run.CasketOrder());
             yield return ("mp-pawn-menu-capture-entity", run => run.EntityOrder(drafted: false));
             yield return ("mp-pawn-menu-reload-apparel", run => run.ReloadApparel());
-            yield return ("mp-pawn-menu-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "hospital", 3, JobDefOf.TakeDownedPawnToBedDrafted));
+            yield return ("mp-pawn-menu-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "carry-bed", 3, JobDefOf.TakeDownedPawnToBedDrafted));
             yield return ("mp-pawn-menu-carried-to-prison-bed", run => run.CarryOrder("prison-carrier", "carried-detainee", "prison-bed", 4, JobDefOf.CarryToPrisonerBedDrafted));
             yield return ("mp-pawn-menu-carried-to-platform", run => run.EntityOrder(drafted: true));
             yield return ("mp-pawn-menu-carried-to-casket", run => run.CarryOrder("carrier", "passenger", "casket", 7, JobDefOf.CarryToCryptosleepCasketDrafted));
@@ -61,7 +64,7 @@ internal static partial class HskCommandScenarios
             yield return ("mp-pawn-host-capture", run => run.BedOrder("worker", "detainee", "prison-bed", 8, JobDefOf.Capture, GuestStatus.Prisoner, peer: 0));
             yield return ("mp-pawn-host-carry-to-casket", run => run.CasketOrder(peer: 0));
             yield return ("mp-pawn-host-capture-entity", run => run.EntityOrder(drafted: false, peer: 0));
-            yield return ("mp-pawn-client-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "hospital", 3, JobDefOf.TakeDownedPawnToBedDrafted, peer: 1));
+            yield return ("mp-pawn-client-carried-to-bed", run => run.CarryOrder("carrier", "passenger", "carry-bed", 3, JobDefOf.TakeDownedPawnToBedDrafted, peer: 1));
             yield return ("mp-pawn-client-carried-to-prison-bed", run => run.CarryOrder("prison-carrier", "carried-detainee", "prison-bed", 4, JobDefOf.CarryToPrisonerBedDrafted, peer: 1));
             yield return ("mp-pawn-client-carried-to-platform", run => run.EntityOrder(drafted: true, peer: 1));
             yield return ("mp-pawn-client-carried-to-casket", run => run.CarryOrder("carrier", "passenger", "casket", 7, JobDefOf.CarryToCryptosleepCasketDrafted, peer: 1));
@@ -162,7 +165,8 @@ internal static partial class HskCommandScenarios
             var method = RegisteredLambda(typeof(FloatMenuMakerMap), "AddDraftedOrders", ordinal);
             return CarryMenuCase(actor, patient, MenuJob(peer, actor, destination.Position, method,
                 job => job.def == def && job.targetA.Thing == patient && job.targetB.Thing == destination),
-                () => def != JobDefOf.CarryToPrisonerBedDrafted || destination.Position.IsInPrisonCell(map));
+                () => def != JobDefOf.CarryToPrisonerBedDrafted || destination.Position.IsInPrisonCell(map),
+                destination as Building_Bed);
         }
 
         private Prepared UseMedicalBed()
@@ -225,14 +229,15 @@ internal static partial class HskCommandScenarios
                 worker.thingIDNumber);
         }
 
-        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order, Func<bool> destinationReady = null)
+        private Prepared CarryMenuCase(Pawn carrier, Pawn passenger, Step order, Func<bool> destinationReady = null,
+            Building_Bed destination = null)
         {
             var returnCell = passenger.PositionHeld;
             colonyCleanup.Add((() => carrier.Spawned && carrier.carryTracker.CarriedThing == passenger,
                 () => carrier.carryTracker.TryDropCarriedThing(returnCell.InBounds(map) ? returnCell : carrier.Position,
                     ThingPlaceMode.Near, out _)));
             return MenuJobCase(carrier, InvokeStep(0, null, Command(typeof(HskCommandScenarios), nameof(StagePawnOrderCarry)),
-                () => new object[] { carrier, passenger.thingIDNumber },
+                () => new object[] { carrier, passenger.thingIDNumber, destination },
                 () => destinationReady?.Invoke() == false ? "destination-is-not-a-prison-cell" :
                     (carrier.carryTracker.CarriedThing == passenger && !passenger.Spawned).ToString(), "True"), order);
         }

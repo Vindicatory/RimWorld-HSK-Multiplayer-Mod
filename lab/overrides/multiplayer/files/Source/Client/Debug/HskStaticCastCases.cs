@@ -30,15 +30,20 @@ internal static partial class HskCommandFixtures
                 Definition: DefDatabase<ThingDef>.GetNamedSilentFail(item.Definition)))
             .Where(item => item.Definition?.Verbs?.Any(verb => typeof(Verb_CastBase).IsAssignableFrom(verb.verbClass)) == true)
             .ToArray();
-        var targetCell = items.Any(item => item.PawnTarget) ? Reserve(CandidateCells(map)) : IntVec3.Invalid;
-        if (targetCell.IsValid)
-            Keep("target", SpawnPawn(map, targetCell, pawn => pawn.RaceProps.Humanlike && pawn.RaceProps.IsFlesh &&
-                !pawn.Downed && pawn.GetStatValue(StatDefOf.PsychicSensitivity) > 0f, created));
-
         foreach (var item in items)
         {
-            if (item.PawnTarget && !targetCell.IsValid) continue;
-            var origin = item.PawnTarget ? Reserve(GenRadial.RadialCellsAround(targetCell, 9f, false)) : Reserve(CandidateCells(map));
+            IntVec3 origin;
+            if (item.PawnTarget)
+            {
+                var pair = footprint.ReserveAdjacentPair(CandidateCells(map),
+                    cell => GenAdj.CardinalDirections.Select(offset => cell + offset));
+                if (pair.Length == 0) continue;
+                origin = pair[0];
+                Keep(item.Name + "-target", SpawnPawn(map, pair[1], pawn => pawn.RaceProps.Humanlike &&
+                    pawn.RaceProps.IsFlesh && !pawn.Downed && !pawn.kindDef.isBoss && pawn.BodySize <= 2.5f &&
+                    pawn.GetStatValue(StatDefOf.PsychicSensitivity) > 0f, created));
+            }
+            else origin = Reserve(CandidateCells(map));
             if (!origin.IsValid) continue;
             var def = item.Definition;
             var caster = SpawnPawn(map, origin, pawn => !pawn.Downed && !pawn.WorkTagIsDisabled(WorkTags.Violent) &&
@@ -93,9 +98,11 @@ internal static partial class HskCommandScenarios
             var cell = pawnTarget ? IntVec3.Invalid : GenRadial.RadialCellsAround(caster.Position, 12f, false).FirstOrFallback(
                 candidate => candidate.InBounds(map) && !candidate.Fogged(map) && candidate.Standable(map) &&
                     CanAim(new LocalTargetInfo(candidate)), IntVec3.Invalid);
-            var target = pawnTarget && ActionFixture("static-cast-target") is Pawn { Spawned: true, Downed: false } pawn
+            var target = pawnTarget && ActionFixture("static-cast-" + key + "-target") is Pawn { Spawned: true, Downed: false } pawn
                 ? new LocalTargetInfo(pawn) : new LocalTargetInfo(cell);
-            if (!target.IsValid || !CanAim(target)) return Prepared.Skip("invalid-static-cast-target:" + definition);
+            if (!target.IsValid) return Prepared.Skip("no-static-cast-target:" + definition);
+            if (!CanAim(target))
+                return Prepared.Skip($"invalid-static-cast-target:{definition}:can-hit={verb.CanHitTarget(target)},valid={verb.ValidateTarget(target, false)}");
 
             colonyCleanup.Add((() => caster.jobs.AllJobs().Any(), () => HskFullGameplay.StopFixtureJob(caster)));
             var order = InvokeStep(pawnTarget ? 1 : 0, verb, command, () => new object[] { target },

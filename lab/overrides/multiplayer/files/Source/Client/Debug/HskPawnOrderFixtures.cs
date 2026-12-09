@@ -38,6 +38,7 @@ internal static partial class HskCommandFixtures
         }
 
         AddBed("hospital", BedOwnerType.Colonist, medical: true);
+        AddBed("carry-bed", BedOwnerType.Colonist, medical: true);
         if (ModsConfig.IdeologyActive)
             AddBed("slave-bed", BedOwnerType.Slave);
         AddBuilding("casket", "CryptosleepCasket");

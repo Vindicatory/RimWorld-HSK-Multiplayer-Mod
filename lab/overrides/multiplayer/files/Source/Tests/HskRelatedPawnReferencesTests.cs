@@ -50,9 +50,9 @@ public class HskRelatedPawnReferencesTests
         var refs = new HskRelatedPawnReferences<int>();
         refs.DeepSaved(4, 4);
         refs.DeepSaved(7, 7);
-        Assert.That(refs.OwnedReferences(new List<int> { 7, 2, 4 }), Is.EqualTo(new[] { 7, 4 }));
-        Assert.That(refs.OwnedReferences(new List<int> { 2 }), Is.Empty);
-        Assert.That(refs.OwnedReferences(null), Is.Null);
+        Assert.That(HskSnapshotReference.AvailableParticipants(new List<int> { 7, 2, 4 }, refs.IsOwned), Is.EqualTo(new[] { 7, 4 }));
+        Assert.That(HskSnapshotReference.AvailableParticipants(new List<int> { 2 }, refs.IsOwned), Is.Empty);
+        Assert.That(HskSnapshotReference.AvailableParticipants<int>(null, refs.IsOwned), Is.Null);
     }
 
     [Test]
@@ -63,5 +63,10 @@ public class HskRelatedPawnReferencesTests
         Assert.That(HskSnapshotReference.IsExternal(directory, "pawn", pawn), Is.True);
         Assert.That(HskSnapshotReference.IsExternal(directory, "pawn", new object()), Is.False);
         Assert.That(HskSnapshotReference.IsExternal(directory, "missing", pawn), Is.False);
+        var stale = new object();
+        var draft = new List<object> { stale, null, pawn };
+        Assert.That(HskSnapshotReference.AvailableParticipants(draft,
+            target => HskSnapshotReference.IsExternal(directory, "pawn", target)), Is.EqualTo(new[] { pawn }));
+        Assert.That(draft[0], Is.SameAs(stale));
     }
 }

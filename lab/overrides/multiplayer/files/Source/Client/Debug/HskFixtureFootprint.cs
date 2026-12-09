@@ -61,6 +61,23 @@ internal sealed class HskFixtureFootprint<T>(Func<T, HskFixtureSurface, bool> cl
 
     private bool CanReserve(T cell, HskFixtureSurface surface) => !reserved.Contains(cell) && clear(cell, surface);
 
+    internal T[] ReserveAdjacentPair(IEnumerable<T> sites, Func<T, IEnumerable<T>> neighbors)
+    {
+        foreach (var site in sites.Where(cell => CanReserve(cell, HskFixtureSurface.Concrete)))
+            foreach (var neighbor in neighbors(site))
+                if (TryReserve(new[] { site, neighbor }))
+                    return new[] { site, neighbor };
+        return Array.Empty<T>();
+    }
+
+    internal T[] ReserveCluster(IEnumerable<T> site, IEnumerable<T> surroundings, int count)
+    {
+        var fixedCells = site.ToArray();
+        var cells = surroundings.Except(fixedCells).Where(cell => CanReserve(cell, HskFixtureSurface.Soil))
+            .Take(count).ToArray();
+        return cells.Length == count && TryReserve(fixedCells.Concat(cells), HskFixtureSurface.Soil) ? cells : null;
+    }
+
     // A throne's interaction cell is its seat, inside the building footprint.
     internal static bool UsableAccessCell(bool inside, bool interactionCell, bool passable) =>
         !inside || interactionCell && passable;

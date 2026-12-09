@@ -10,8 +10,8 @@ This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore S
 | --- | --- | --- |
 | 🟢 Named HSK commands | **197 / 197 have in-game scenarios** | Includes Combat Extended fire modes and ammo, Rimatomics reactor controls and targets, Dubs Bad Hygiene temperature and irrigation, and Work Tab priorities. [Command test plan](COMMAND-TEST-PLAN.md) |
 | 🟢 Confirmed gameplay examples | **7 / 7** Work Tab and Extended Loadout commands, **63 / 63** synchronized base-game and DLC settings | Both peers agreed before and after rejoin. Other paired passes include live CE turret bursts, Core SK wreck salvage, and festival start and cancellation. [Package evidence](MOD-COMPATIBILITY.md#packages-with-compatibility-evidence) |
-| 🟡 Latest paired run | **645 / 653** commands confirmed in this run, **0 desyncs** | Invisibility passed in both phases. All 560 scenarios passed after rejoin. Three dialogues were blocked initially, and save reference errors failed the overall run. [Run details](PROGRESS.md#latest-verification) |
-| 🟢 Latest build checks | **404 Multiplayer tests passed offline** | The last full run passed 148 lab tests. The snapshot and dialogue changes await paired confirmation. [Latest verification](PROGRESS.md#latest-verification) |
+| 🟡 Latest paired run | **644 / 653** commands confirmed in this run, **0 desyncs** | All three node-tree cases passed in both phases. Ritual references in ideology drafts and intermittent fixture failures remain under follow-up. [Run details](PROGRESS.md#latest-verification) |
+| 🟢 Latest build checks | **407 Multiplayer tests passed offline** | The reformation and test fixture changes await paired confirmation. [Latest verification](PROGRESS.md#latest-verification) |
 
 **What still needs gameplay time?** A manual session with fires and workstations lasted one in-game day without a reported desync. The next checks are longer and involve two separate PCs. [Co-op playtest instructions](#closed-co-op-playtest)
 

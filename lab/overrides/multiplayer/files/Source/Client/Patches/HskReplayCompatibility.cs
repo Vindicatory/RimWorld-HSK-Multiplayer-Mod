@@ -7,6 +7,9 @@ namespace Multiplayer.Client;
 
 internal static class HskReplayCompatibility
 {
+    internal static bool CanResetFixtureReservation<T>(bool testOwned, T targetMap, T currentMap) where T : class =>
+        testOwned && targetMap != null && ReferenceEquals(targetMap, currentMap);
+
     internal static T OpenFixtureOrCurrent<T>(IEnumerable<T> windows, T fixture, Func<T> current) where T : class =>
         fixture != null && windows.Contains(fixture) ? fixture : current();
 

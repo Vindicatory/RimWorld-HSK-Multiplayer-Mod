@@ -64,19 +64,36 @@ internal static partial class HskCommandFixtures
         void PrepareAnimaTree()
         {
             if (!ModsConfig.RoyaltyActive || DefDatabase<ThingDef>.GetNamedSilentFail("Plant_TreeAnima") is not { } def ||
-                def.GetCompProperties<CompProperties_Psylinkable>()?.requiredFocus is not { } focus) return;
-            var cell = CandidateCells(map).FirstOrFallback(candidate => !candidate.Roofed(map) &&
-                footprint.TryReserve(new[] { candidate }, HskFixtureSurface.Soil), IntVec3.Invalid);
+                def.GetCompProperties<CompProperties_Psylinkable>() is not { requiredFocus: { } focus } link ||
+                link.requiredSubplantCountPerPsylinkLevel is not { Count: > 0 } required || required[0] < 0) return;
+            IntVec3 pawnCell = IntVec3.Invalid;
+            IntVec3[] cells = null;
+            var cell = CandidateCells(map).FirstOrFallback(candidate =>
+            {
+                if (candidate.Roofed(map)) return false;
+                foreach (var offset in GenAdj.CardinalDirections)
+                {
+                    var spot = candidate + offset * 3;
+                    if (!spot.InBounds(map) || spot.Roofed(map)) continue;
+                    var grassCells = GenRadial.RadialCellsAround(candidate, 7f, false)
+                        .Where(tile => tile.InBounds(map) && !tile.Roofed(map));
+                    var access = Enumerable.Range(0, 4).Select(distance => candidate + offset * distance);
+                    cells = footprint.ReserveCluster(access, grassCells, required[0]);
+                    if (cells == null) continue;
+                    pawnCell = spot;
+                    return true;
+                }
+                return false;
+            }, IntVec3.Invalid);
             if (!cell.IsValid) return;
             var tree = (Plant)ThingMaker.MakeThing(def);
             tree.Growth = 1f;
             GenSpawn.Spawn(tree, cell, map);
             Keep("anima-tree", tree);
-            if (tree.TryGetComp<CompPsylinkable>() is not { } link || tree.TryGetComp<CompSpawnSubplant>() is not { } grass ||
-                ReserveCell() is not { IsValid: true } pawnCell) return;
+            if (tree.TryGetComp<CompSpawnSubplant>() is not { } grass) return;
 
             var pawn = SpawnPawn(map, pawnCell, actor => actor.DevelopmentalStage.Adult() && actor.story != null &&
-                actor.GetStatValue(StatDefOf.PsychicSensitivity) > 0f, created);
+                actor.GetPsylinkLevel() == 0 && actor.GetStatValue(StatDefOf.PsychicSensitivity) > 0f, created);
             if (!focus.CanPawnUse(pawn))
             {
                 var history = DefDatabase<BackstoryDef>.AllDefsListForReading.FirstOrDefault(story =>
@@ -86,10 +103,6 @@ internal static partial class HskCommandFixtures
                 MeditationFocusTypeAvailabilityCache.ClearFor(pawn);
             }
             Keep("anima-linker", pawn, addCreated: false);
-            int required = link.GetRequiredPlantCount(pawn);
-            if (required <= 0) return;
-            var cells = GenRadial.RadialCellsAround(cell, 7f, false).Where(candidate => candidate.InBounds(map) &&
-                !candidate.Roofed(map) && footprint.TryReserve(new[] { candidate }, HskFixtureSurface.Soil)).Take(required).ToArray();
             foreach (var tile in cells)
             {
                 var plant = (Plant)ThingMaker.MakeThing(grass.Props.subplant);
@@ -147,8 +160,11 @@ internal static partial class HskCommandScenarios
             if (SpecialTargetFixture("anima-tree") is not Plant { Spawned: true } tree || tree.TryGetComp<CompPsylinkable>() is not { } link ||
                 SpecialTargetFixture("anima-linker") is not Pawn { Spawned: true, Drafted: false } pawn ||
                 pawn.Ideo?.GetPrecept(PreceptDefOf.AnimaTreeLinking) is not Precept_Ritual ritual ||
-                manager.GetFirstOfType<RitualSession>() != null || !link.CanPsylink(pawn).Accepted)
-                return Prepared.Skip("no-eligible-linker-with-mature-anima-grass");
+                manager.GetFirstOfType<RitualSession>() != null)
+                return Prepared.Skip("no-anima-link-setup-or-ritual");
+            var acceptance = link.CanPsylink(pawn);
+            if (!acceptance.Accepted)
+                return Prepared.Skip($"anima-link-rejected:{acceptance.Reason}");
             var entry = RegisteredLambda(typeof(CompPsylinkable), nameof(CompPsylinkable.CompFloatMenuOptions), 0);
             RitualSession opened = null;
             int originalLink = pawn.GetPsylinkLevel();

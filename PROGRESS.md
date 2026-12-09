@@ -33,9 +33,10 @@ Updated 2026-12-09. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Full run `15351-6829-420` completed both phases with zero desyncs. The initial phase passed 557 scenarios with three dialogue cases blocked. All 560 passed after rejoin, including Invisibility, which also passed initially. The run verified 645/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass. The previous Work Tab priority warning did not recur.
-- Save reference errors failed the overall run. The earliest warnings appeared during camp entry. Later warnings involved ritual participant and target references, ideologies and Improved Workbenches references to removed maps. Snapshots now check ritual pawn references after saving their owners and preserve referenced ideologies. Improved Workbenches drops the origin-map reference when the map is no longer loaded. Sync fragments recognise external references only when the multiplayer object directory contains the exact object.
-- The Quicktest dialogue now has its own window type and replay selects the open fixture when another dialogue is present. The deployed build passed 404 Multiplayer tests offline, and the same run had passed 148 lab tests. The snapshot changes and initial dialogue pass await paired verification. The earlier tribal chief generation failure remains open.
+- Full run `16720-5415-4279` completed both phases with zero desyncs. The initial phase reported 557 passes, two failures and one block. After rejoin it reported 557 passes and three blocks. All three node-tree cases passed in both phases. The run verified 644/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass.
+- Work Tab, ideology ownership and removed-map save warnings did not recur. The remaining ritual pawn references appeared while applying the reformation draft. Ideology fragments now retain only ritual participants and targets that the receiving multiplayer object directory can resolve. Full snapshots still validate references against the objects they save.
+- Both carry-to-bed cases failed on the original setup and passed on the replacement setup. They now use a dedicated bed and clear its reservations during synchronized preparation. Lance fixtures now use separate adjacent targets. Anima linking reserves the full grass count and a clear route before creating the fixture. The exact reason for the original carry-job rejection remains open.
+- The deployed build passed 407 Multiplayer tests offline. The reformation and fixture changes await paired verification. The earlier tribal chief generation failure remains open.
 
 ## Latest desync and open evidence
 
