@@ -165,6 +165,9 @@ namespace Verse.AI
 {
     internal sealed record Job(int Id, LocalTargetInfo Target)
     {
+        public JobDef? def;
+        public Verb? verbToUse;
+        public LocalTargetInfo targetA => Target;
         public int interactableIndex = -1;
         public LocalTargetInfo targetB;
         public LocalTargetInfo targetC;
@@ -175,12 +178,23 @@ namespace Verse.AI
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void Clear() => targetB = default;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref verbToUse, "verbToUse");
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+                def = new JobDef { defName = Scribe.loader.curXmlParent?["def"]?.InnerText };
+        }
     }
 }
 
 namespace Verse
 {
-    internal sealed class JobDef { }
+    internal sealed class JobDef
+    {
+        public string? defName;
+    }
 
     internal static class JobMaker
     {

@@ -503,6 +503,12 @@ namespace Verse
     {
         public static readonly Dictionary<string, object> Values = new();
         public static LoadSaveMode mode;
+        public static readonly ScribeLoader loader = new();
+    }
+
+    internal sealed class ScribeLoader
+    {
+        public System.Xml.XmlNode? curXmlParent;
     }
 
     internal static class Scribe_Values

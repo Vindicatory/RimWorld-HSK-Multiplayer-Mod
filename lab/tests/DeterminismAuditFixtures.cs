@@ -87,6 +87,9 @@ namespace AuditFixtures
 
         public static Verse.Job? JobOnCell() => Verse.Rand.Int > 0 ? Verse.JobMaker.MakeJob() : null;
 
+        public static Verse.Job? JobOnThing(RimWorld.Pawn_MeleeVerbs weapon, Verse.Thing target) =>
+            weapon.TryGetMeleeVerb(target) != null ? Verse.JobMaker.MakeJob() : null;
+
         public static Verse.Job? OpportunisticHaul(Verse.Pawn pawn, int lastFrame) =>
             pawn != null && Verse.RealTime.frameCount != lastFrame ? Verse.JobMaker.MakeJob() : null;
 
@@ -172,6 +175,11 @@ namespace AuditFixtures
 
 namespace RimWorld
 {
+    internal sealed class Pawn_MeleeVerbs
+    {
+        public object? TryGetMeleeVerb(Verse.Thing target) => target;
+    }
+
     internal sealed class WorkGiver
     {
         public Verse.Job NonScanJob() => Verse.JobMaker.MakeJob();

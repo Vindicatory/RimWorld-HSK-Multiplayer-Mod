@@ -126,7 +126,14 @@ namespace RimWorld
     internal sealed class Pawn_MeleeVerbs
     {
         internal int Rolls;
+        internal List<VerbEntry> Entries { get; } = [];
+        public List<VerbEntry> GetUpdatedAvailableVerbsList(bool terrainTools) => Entries;
         [MethodImpl(MethodImplOptions.NoInlining)]
         public Verb TryGetMeleeVerb(Thing? target) { Rolls++; return new Verb(); }
+    }
+
+    internal readonly record struct VerbEntry(Verb verb, float Weight)
+    {
+        public float GetSelectionWeight(Thing target) => Weight;
     }
 }

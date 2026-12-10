@@ -30,7 +30,7 @@ public static partial class AssemblyAudit
             }
 
             if (root.Key.Name is "JobOnCell" or "JobOnThing" &&
-                FindPawnCall(root, byKey, IsRandom) is { } rng)
+                FindPawnCall(root, byKey, IsJobEligibilityRandom) is { } rng)
             {
                 findings.Add(Finding("Work eligibility RNG", root, 0,
                     $"the work scanner may call this method as an eligibility probe; RNG path {rng}"));
@@ -39,6 +39,9 @@ public static partial class AssemblyAudit
 
         FindSharedJobContext(roots, findings);
     }
+
+    private static bool IsJobEligibilityRandom(Call call) =>
+        IsRandom(call) || call is { Type: "RimWorld.Pawn_MeleeVerbs", Name: "TryGetMeleeVerb" };
 
     private static void FindLocalSimulationReads(Method method, List<DeterminismFinding> findings)
     {

@@ -222,6 +222,14 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsWorkEligibilityThatCanPopulateTheMeleeVerbCache()
+    {
+        var finding = findings.Single(row => row.Category == "Work eligibility RNG" &&
+            row.Method.EndsWith("JobInputFixture.JobOnThing", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("RimWorld.Pawn_MeleeVerbs.TryGetMeleeVerb"));
+    }
+
+    [Test]
     public void FindsAJobRuleReadingAProcessLocalWorkerFromADifferentMethod()
     {
         var finding = findings.Single(row => row.Category == "Shared job context" &&

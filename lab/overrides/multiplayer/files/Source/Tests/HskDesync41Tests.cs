@@ -256,9 +256,10 @@ namespace Multiplayer.Tests
 
 namespace Verse.AI
 {
-    internal sealed class JobDriver(Pawn worker, Action action)
+    internal class JobDriver(Pawn worker, Action action)
     {
         public readonly Pawn pawn = worker;
+        public Job job = null!;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void DriverTick()
@@ -277,7 +278,13 @@ namespace Verse.AI
 namespace Verse
 {
     internal sealed class CreepJoinerFormKindDef : PawnKindDef { }
-    internal class Verb { public Thing Caster; }
+    internal class Verb
+    {
+        public Thing Caster;
+        public bool IsMeleeAttack;
+        public string LoadId = "verb";
+        public string GetUniqueLoadID() => LoadId;
+    }
     internal class Stance_Busy { public Verb? verb = new(); public LocalTargetInfo focusTarg; }
     internal sealed class Stance_Warmup : Stance_Busy { }
 }

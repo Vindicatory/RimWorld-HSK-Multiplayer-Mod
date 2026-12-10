@@ -188,6 +188,20 @@ namespace Verse
 {
     internal static class Scribe_References
     {
+        internal static object? SavedVerb;
+        internal static bool RegisteredVerb;
+        public static void Look<T>(ref T? verb, string label, bool saveDestroyedThings = false) where T : class
+        {
+            if (label != "verbToUse") throw new ArgumentException(nameof(label));
+            if (Scribe.mode == LoadSaveMode.Saving) SavedVerb = verb;
+            if (Scribe.mode == LoadSaveMode.LoadingVars) RegisteredVerb = true;
+            if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)
+            {
+                if (!RegisteredVerb) throw new InvalidOperationException("Missing registered verb.");
+                verb = SavedVerb as T;
+            }
+        }
+
         internal static Map? SavedMap;
         private static bool registered;
 
