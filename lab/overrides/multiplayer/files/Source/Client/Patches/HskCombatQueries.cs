@@ -13,6 +13,13 @@ internal static class HskCombatQueries
     [ThreadStatic] internal static Pawn_MeleeVerbs RangedProbe;
     [ThreadStatic] internal static Thing CasingSource;
 
+    [HarmonyPatch(typeof(JobDriver_Wait), nameof(JobDriver_Wait.Notify_StanceChanged))]
+    internal static class WaitStance
+    {
+        // The regular wait toil checks every four ticks. A stance notification can otherwise trigger an extra attack.
+        private static bool Prefix() => Multiplayer.Client == null && !Multiplayer.reloading;
+    }
+
     [HarmonyPatch(typeof(JobDriver_Wait), "CheckForAutoAttack")]
     internal static class WaitAttack
     {

@@ -9,6 +9,31 @@ namespace Multiplayer.Tests
 {
     public class CombatQueryTests
     {
+        [TestCase(false, false, 1)]
+        [TestCase(true, false, 0)]
+        [TestCase(false, true, 0)]
+        public void WaitStanceChangesUseTheScheduledAttackCheckInMultiplayer(bool connected, bool reloading, int immediateChecks)
+        {
+            var harmony = new Harmony("hsk.tests.wait-stance");
+            try
+            {
+                harmony.CreateClassProcessor(typeof(HskCombatQueries.WaitStance)).Patch();
+                Client.Multiplayer.Client = connected ? new object() : null;
+                Client.Multiplayer.reloading = reloading;
+                var job = new JobDriver_Wait();
+                job.Notify_StanceChanged();
+                Assert.That(job.AttackChecks, Is.EqualTo(immediateChecks));
+                job.WaitTick();
+                Assert.That(job.AttackChecks, Is.EqualTo(immediateChecks + 1));
+            }
+            finally
+            {
+                Client.Multiplayer.Client = null;
+                Client.Multiplayer.reloading = false;
+                harmony.UnpatchAll(harmony.Id);
+            }
+        }
+
         [Test]
         public void RangedAutoAttackPreservesGunsAndSkipsOnlyTheDiscardedMeleeRoll()
         {
@@ -84,6 +109,13 @@ namespace Verse.AI
 {
     internal sealed class JobDriver_Wait
     {
+        internal int AttackChecks { get; private set; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Notify_StanceChanged() => WaitTick();
+
+        public void WaitTick() => AttackChecks++;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public Verb? CheckForAutoAttack(Pawn pawn) => pawn.CurrentEffectiveVerb;
     }

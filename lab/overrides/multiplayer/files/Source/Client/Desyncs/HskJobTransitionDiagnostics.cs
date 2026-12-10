@@ -26,18 +26,34 @@ internal static class HskJobTransitionDiagnostics
     {
         static void Prefix(Pawn_StanceTracker __instance, Stance __0)
         {
-            if (Multiplayer.game?.sync?.currentOpinion == null || !HskCandidateDiagnostics.Collecting ||
-                __instance.pawn?.jobs == null) return;
+            if (__instance.pawn?.jobs is not { } jobs || Multiplayer.game?.sync?.currentOpinion == null ||
+                (!HskCandidateDiagnostics.Collecting && !ManualWaitTrace(jobs))) return;
             var busy = __0 as Stance_Busy;
-            Record(__instance.pawn.jobs, $"setStance new={__0?.GetType().Name} duration={busy?.ticksLeft} focus={busy?.focusTarg.Thing?.thingIDNumber} verb={busy?.verb?.verbProps?.verbClass?.Name}");
+            Record(jobs, $"setStance new={__0?.GetType().Name} duration={busy?.ticksLeft} focus={busy?.focusTarg.Thing?.thingIDNumber} verb={busy?.verb?.verbProps?.verbClass?.Name}",
+                manual: true);
         }
     }
 
-    private static void Record(Pawn_JobTracker tracker, string phase, JobCondition? condition = null, bool? startNewJob = null)
+    [HarmonyPatch(typeof(JobDriver_Wait), "CheckForAutoAttack")]
+    private static class WaitScan
+    {
+        static void Prefix(JobDriver_Wait __instance)
+        {
+            if (__instance.pawn?.jobs is { } jobs && ManualWaitTrace(jobs))
+                Record(jobs, "waitScan", manual: true);
+        }
+    }
+
+    private static bool ManualWaitTrace(Pawn_JobTracker tracker) =>
+        Multiplayer.GameComp?.logDesyncTraces == true && (Multiplayer.Ticking || Multiplayer.ExecutingCmds) &&
+        tracker.curDriver is JobDriver_Wait && tracker.pawn?.Faction?.IsPlayer == true;
+
+    private static void Record(Pawn_JobTracker tracker, string phase, JobCondition? condition = null, bool? startNewJob = null,
+        bool manual = false)
     {
         var sync = Multiplayer.game?.sync;
         if (sync?.ShouldCollect != true || sync.currentOpinion is not { } opinion ||
-            Multiplayer.GameComp?.debugMode != true || tracker.pawn is not { Spawned: true } pawn)
+            (!manual && Multiplayer.GameComp?.debugMode != true) || tracker.pawn is not { Spawned: true } pawn)
             return;
 
         try
@@ -51,6 +67,7 @@ internal static class HskJobTransitionDiagnostics
                 $"job={job?.def?.defName}#{job?.loadID} ended={condition} restart={startNewJob} target={job?.targetA.Thing?.thingIDNumber} " +
                 $"driver={driver?.GetType().Name} toil={driver?.CurToilIndex} next={driver?.nextToilIndex} left={driver?.ticksLeftThisToil} " +
                 $"advance={driver?.wantBeginNextToil} stance={stance?.GetType().Name} stanceLeft={(stance as Stance_Busy)?.ticksLeft} " +
+                $"stanceStarted={(stance as Stance_Busy)?.startedTick} stunned={pawn.stances?.stunner?.Stunned} " +
                 $"moving={path?.Moving} pathNext={path?.nextCell} nextJob={Find.UniqueIDsManager.nextJobID} rng={Rand.StateCompressed}" +
                 Patches.HskLoadoutDecisions.Describe(job);
             (opinion.jobTransitions ??= new HskJobTraceBuffer()).Add(tick, pawn.thingIDNumber, line);
