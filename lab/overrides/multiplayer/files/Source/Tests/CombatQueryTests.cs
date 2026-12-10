@@ -55,7 +55,7 @@ namespace Multiplayer.Tests
         {
             const string header = "<SettingsBlock><ModSettings Class='MapPreview.MapPreviewSettings'>";
             const string end = "</ModSettings></SettingsBlock>";
-            const string local = "<PreviewWindowSize>250</PreviewWindowSize><ToolbarWindowPos>(978,50)</ToolbarWindowPos>";
+            const string local = "<PreviewWindowSize>250</PreviewWindowSize><PreviewWindowPos>(978,105)</PreviewWindowPos><ToolbarWindowPos>(978,50)</ToolbarWindowPos>";
             string Compare(string contents) => HskJoinConfigPolicy.NormalizeForComparison("m00nl1ght.mappreview", "MapPreviewMod", header + contents + end);
             Assert.That(Compare(local), Is.Null);
             Assert.That(Compare("\r\n\t" + local + "\r\n"), Is.Null);
@@ -63,6 +63,19 @@ namespace Multiplayer.Tests
                 "<?xml version=\"1.0\"?>\r\n" + (header + local + end).Replace("><", ">\r\n\t<")), Is.Null);
             Assert.That(Compare(local + "<Generator>true</Generator>"), Is.EqualTo(Compare("<Generator>true</Generator>")));
             Assert.That(Compare("<Generator>true</Generator>"), Is.Not.EqualTo(Compare("<Generator>false</Generator>")));
+        }
+
+        [Test]
+        public void AnalyzerLayoutAndEmptyPatchListsDoNotCauseAMismatch()
+        {
+            string Compare(string fields) => HskJoinConfigPolicy.NormalizeForComparison("dubwise.dubsperformanceanalyzer.steam",
+                "Modbase", "<SettingsBlock><ModSettings Class='Analyzer.Settings'>" + fields + "</ModSettings></SettingsBlock>");
+            const string local = "<showMax>True</showMax><columnSettings><li/></columnSettings><updatesPerSecond>2</updatesPerSecond>";
+            Assert.That(Compare(local + "<SavedPatches_Update/><SavedPatches_Tick/><allEnabled><li>False</li></allEnabled>"), Is.Null);
+            Assert.That(Compare(local + "<SavedPatches_Tick><li>custom</li></SavedPatches_Tick>"), Does.Contain("custom"));
+            Assert.That(Compare(local + "<allEnabled><li>True</li></allEnabled>"), Does.Contain("<li>True</li>"));
+            Assert.That(Compare(local + "<disableThreadedPatching>True</disableThreadedPatching>"),
+                Does.Contain("disableThreadedPatching"));
         }
     }
 }

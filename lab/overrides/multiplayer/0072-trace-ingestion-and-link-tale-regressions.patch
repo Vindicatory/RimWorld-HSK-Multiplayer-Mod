@@ -1,0 +1,25 @@
+diff --git a/Source/Client/Desyncs/DeferredStackTracing.cs b/Source/Client/Desyncs/DeferredStackTracing.cs
+index 63b99d6..1ccebb9 100644
+--- a/Source/Client/Desyncs/DeferredStackTracing.cs
++++ b/Source/Client/Desyncs/DeferredStackTracing.cs
+@@ -35,7 +35,7 @@ namespace Multiplayer.Client.Desyncs
+             int hash = 0;
+             int depth = DeferredStackTracingImpl.TraceImpl(trace, ref hash);
+ 
+-            Multiplayer.game.sync.TryAddStackTraceForDesyncLogRaw(logItem, depth, hash);
++            Multiplayer.game.sync.TryAddStackTraceForDesyncLogRaw(logItem, depth, hash, HskIngestionTales.TraceContext());
+ 
+             acc++;
+         }
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 5656dec..1b6666f 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -22,6 +22,7 @@
+ 
+     <ItemGroup>
+       <ProjectReference Include="..\Common\Common.csproj" />
++      <Compile Include="../Client/Patches/HskIngestionTaleRules.cs" Link="HskIngestionTaleRules.cs" />
+       <Compile Include="../Client/Patches/HskLocalMapAccess.cs" Link="HskLocalMapAccess.cs" />
+       <Compile Include="../Client/Debug/HskFactionReturn.cs" Link="HskFactionReturn.cs" />
+       <Compile Include="../Client/Patches/PawnCallRandomPatch.cs" Link="PawnCallRandomPatch.cs" />

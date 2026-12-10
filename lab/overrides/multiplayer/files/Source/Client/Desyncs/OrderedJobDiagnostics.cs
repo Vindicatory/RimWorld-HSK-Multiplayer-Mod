@@ -61,7 +61,8 @@ internal static class OrderedJobDiagnostics
     {
         static void Prefix(Pawn_PathFollower __instance, Pawn ___pawn)
         {
-            if (!HskFullQuicktest.Active || !__instance.Moving || !___pawn.IsColonist ||
+            if (Multiplayer.GameComp?.logDesyncTraces != true || !__instance.Moving ||
+                ___pawn.Faction?.IsPlayer != true || !___pawn.RaceProps.Humanlike ||
                 (__instance.nextCellCostLeft > 1f && TickPatch.Timer % 10 != 0) ||
                 Multiplayer.game?.sync is not { ShouldCollect: true } sync)
                 return;

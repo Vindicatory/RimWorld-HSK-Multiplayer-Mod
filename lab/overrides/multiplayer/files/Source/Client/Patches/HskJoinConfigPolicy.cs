@@ -14,7 +14,8 @@ internal static class HskJoinConfigPolicy
     internal static string NormalizeForComparison(string packageId, string fileName, string contents)
     {
         bool preview = string.Equals(packageId, "m00nl1ght.mappreview", StringComparison.OrdinalIgnoreCase) && fileName == "MapPreviewMod";
-        if ((!preview && (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
+        bool analyzer = string.Equals(packageId, "dubwise.dubsperformanceanalyzer.steam", StringComparison.OrdinalIgnoreCase) && fileName == "Modbase";
+        if ((!preview && !analyzer && (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(fileName, "ModSettings", StringComparison.Ordinal))) ||
             string.IsNullOrWhiteSpace(contents))
             return contents;
@@ -35,7 +36,26 @@ internal static class HskJoinConfigPolicy
                 if (settings.Name != "SettingsBlock" || (string)block?.Attribute("Class") != "MapPreview.MapPreviewSettings")
                     return contents;
                 block.Elements("PreviewWindowSize").Remove();
+                block.Elements("PreviewWindowPos").Remove();
                 block.Elements("ToolbarWindowPos").Remove();
+                if (block.Attributes().Count() == 1 && OnlyIndentation(block)) block.Remove();
+                return IsEmpty(settings) ? null : settings.ToString(SaveOptions.DisableFormatting);
+            }
+            if (analyzer)
+            {
+                var block = settings.Element("ModSettings");
+                if (settings.Name != "SettingsBlock" || (string)block?.Attribute("Class") != "Analyzer.Settings")
+                    return contents;
+                foreach (string field in new[] { "showMax", "showAxis", "showGrid", "columnSettings", "timeColour",
+                    "callsColour", "GraphCol", "dnspyPath", "updatesPerSecond", "showMainTabIcon", "longFormNames" })
+                    block.Elements(field).Remove();
+                foreach (string field in new[] { "SavedPatches_Update", "SavedPatches_Tick" })
+                    block.Elements(field).Where(IsEmpty).Remove();
+                block.Elements("allEnabled").Where(flags => !flags.HasAttributes &&
+                    flags.Nodes().All(node => node is XElement item
+                        ? item.Name == "li" && !item.HasAttributes && !item.HasElements &&
+                            bool.TryParse(item.Value, out var enabled) && !enabled
+                        : node is XText text && string.IsNullOrWhiteSpace(text.Value))).Remove();
                 if (block.Attributes().Count() == 1 && OnlyIndentation(block)) block.Remove();
                 return IsEmpty(settings) ? null : settings.ToString(SaveOptions.DisableFormatting);
             }
