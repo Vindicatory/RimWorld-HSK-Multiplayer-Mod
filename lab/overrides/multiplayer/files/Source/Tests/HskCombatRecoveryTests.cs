@@ -189,19 +189,26 @@ namespace CombatExtended
         }
     }
 
-    internal sealed class Verb_ShootCE(CompAmmoUser ammo)
+    internal sealed class Verb_ShootCE(CompAmmoUser? ammo) : Verb
     {
         internal int ResetCount;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool Available()
         {
-            ammo.TryStartReload();
+            ammo!.TryStartReload();
             resetRetarget();
             return false;
         }
 
         private void resetRetarget() => ResetCount++;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public bool OnCastSuccessful() => CE_Utility.MakeCasingFilth(new IntVec3(1), Caster.Map!);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void ExternalCallDropCasing(int randomSeedOffset = -1) =>
+            CE_Utility.MakeCasingFilth(new IntVec3(1), Caster.Map!);
     }
 
     internal sealed class CompAmmoUser(CompInventory inventory) : ThingComp

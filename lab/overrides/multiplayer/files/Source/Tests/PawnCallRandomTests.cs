@@ -128,6 +128,7 @@ namespace Verse
 
     internal static class Find
     {
+        public static CameraDriver CameraDriver { [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] get; } = new();
         public static RimWorld.FactionManager FactionManager { get; } = new();
         public static TickManager TickManager { get; } = new();
         public static Map? CurrentMap { get; set; }
@@ -138,10 +139,12 @@ namespace Verse
 
     internal sealed class Map
     {
+        public Map() => listerHaulables = new(this);
         public int Tile { get; init; }
+        public readonly DesignationManager designationManager = new();
         public readonly MapPawns mapPawns = new();
         public readonly ListerThings listerThings = new();
-        public readonly RimWorld.ListerHaulables listerHaulables = new();
+        public readonly RimWorld.ListerHaulables listerHaulables;
     }
 
     internal sealed class MapPawns

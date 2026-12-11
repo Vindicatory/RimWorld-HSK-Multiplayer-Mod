@@ -267,6 +267,8 @@ namespace Verse
     internal static class DefDatabase<T>
     {
         public static List<T> AllDefsListForReading { get; } = new();
+        public static T? GetNamedSilentFail(string name) =>
+            Enumerable.FirstOrDefault(AllDefsListForReading, item => item is DesignationDef def && def.defName == name);
     }
 
     internal static class ModLister

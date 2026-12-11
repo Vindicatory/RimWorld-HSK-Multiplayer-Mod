@@ -192,6 +192,13 @@ namespace Verse
         internal static bool RegisteredVerb;
         public static void Look<T>(ref T? verb, string label, bool saveDestroyedThings = false) where T : class
         {
+            if (label == "hskCeLaserLauncher")
+            {
+                if (Scribe.mode == LoadSaveMode.Saving && verb != null) Scribe.Values[label] = verb;
+                if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)
+                    verb = Scribe.Values.GetValueOrDefault(label) as T;
+                return;
+            }
             if (label != "verbToUse") throw new ArgumentException(nameof(label));
             if (Scribe.mode == LoadSaveMode.Saving) SavedVerb = verb;
             if (Scribe.mode == LoadSaveMode.LoadingVars) RegisteredVerb = true;

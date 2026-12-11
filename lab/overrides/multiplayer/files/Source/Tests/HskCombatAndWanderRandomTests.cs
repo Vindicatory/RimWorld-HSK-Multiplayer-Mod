@@ -139,6 +139,15 @@ namespace CombatExtended
 
     internal static class CE_Utility
     {
+        public static int CasingCell;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static bool MakeCasingFilth(IntVec3 cell, Map map)
+        {
+            CasingCell = cell.X;
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static float RandomGaussian() => UnityRandom.value + UnityRandom.value;
     }

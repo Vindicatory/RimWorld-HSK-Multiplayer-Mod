@@ -27,6 +27,7 @@ public static partial class AssemblyAudit
         }
 
         FindReplayContracts(methods, roots, findings, runPath);
+        FindUnsavedDetonationTimers(roots, findings);
         FindDrawingScratchReads(roots, findings);
         FindVisualMutations(roots, findings);
         FindCommands(methods, roots, findings);
@@ -126,6 +127,24 @@ public static partial class AssemblyAudit
 
     private static bool HasCacheName(string name) =>
         name.Contains("cache", StringComparison.OrdinalIgnoreCase) || name.Contains("memoiz", StringComparison.OrdinalIgnoreCase);
+
+    private static void FindUnsavedDetonationTimers(Method[] roots, List<DeterminismFinding> findings)
+    {
+        var byType = roots.ToLookup(method => (method.Input.Path, method.Key.Type));
+        foreach (var tick in roots.Where(method => method.Key.Name is "Tick" or "TickRare" or "TickLong" &&
+            method.Calls.Any(call => call.Name is "Explode" or "Detonate")))
+        {
+            var saved = byType[(tick.Input.Path, tick.Key.Type)]
+                .Where(method => method.Key.Name is "ExposeData" or "PostExposeData")
+                .SelectMany(method => method.Details!.Instructions)
+                .Where(instruction => instruction.Code == OpCodes.Ldflda).Select(instruction => instruction.Symbol).ToHashSet();
+            foreach (var write in tick.Details!.Instructions.Where(instruction => instruction.Code == OpCodes.Stfld))
+                if (write.Symbol is FieldUse field && field.Type == tick.Key.Type &&
+                    field.Name.StartsWith("ticksTo", StringComparison.OrdinalIgnoreCase) && !saved.Contains(field))
+                    findings.Add(Finding("Unsaved detonation timer", tick, write.Offset,
+                        $"{field.FullName} changes on a detonation path and is absent from the type's save method"));
+        }
+    }
 
     private static bool IsFieldRead(OpCode code) =>
         code == OpCodes.Ldfld || code == OpCodes.Ldflda || code == OpCodes.Ldsfld || code == OpCodes.Ldsflda;

@@ -103,6 +103,30 @@ namespace AuditFixtures
         public static int DrawFrameLabel() => Verse.RealTime.frameCount;
     }
 
+    internal sealed class UnsavedDetonationFixture
+    {
+        private int ticksToDetonation = 10;
+        public void Tick()
+        {
+            if (--ticksToDetonation == 0)
+                Explode();
+        }
+        public void ExposeData() { }
+        private static void Explode() { }
+    }
+
+    internal sealed class SavedDetonationFixture
+    {
+        private int ticksToDetonation = 10;
+        public void Tick()
+        {
+            if (--ticksToDetonation == 0)
+                Explode();
+        }
+        public void ExposeData() => Verse.Scribe_Values.Look(ref ticksToDetonation, "ticksToDetonation");
+        private static void Explode() { }
+    }
+
     internal static class ForbidJobContextFixture
     {
         private static Verse.Pawn? currentWorker;

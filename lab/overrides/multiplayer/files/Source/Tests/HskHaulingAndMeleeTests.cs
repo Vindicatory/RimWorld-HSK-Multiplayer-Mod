@@ -93,10 +93,13 @@ namespace RimWorld
         public bool ShouldSkip(Pawn pawn, bool forced = false) => pawn.Map!.listerHaulables.Cached.Count == 0;
     }
 
-    internal sealed class ListerHaulables
+    internal sealed class ListerHaulables(Map owner)
     {
+        public readonly Map map = owner;
         public readonly List<Thing> Cached = [];
         public readonly HashSet<Thing> Forbidden = [];
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public List<Thing> ThingsPotentiallyNeedingHauling() => Cached;
         private bool ShouldBeHaulable(Thing thing) => !Forbidden.Contains(thing);
     }
 }

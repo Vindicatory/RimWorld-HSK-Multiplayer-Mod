@@ -246,6 +246,14 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsDetonationTimersOmittedFromCheckpointSerialization()
+    {
+        var timers = findings.Where(row => row.Category == "Unsaved detonation timer").ToArray();
+        Assert.That(timers.Select(row => row.Method), Has.Some.EndsWith("UnsavedDetonationFixture.Tick"));
+        Assert.That(timers.Select(row => row.Method), Has.None.EndsWith(".SavedDetonationFixture.Tick"));
+    }
+
+    [Test]
     public void FindsAJobRuleReadingAProcessLocalWorkerFromADifferentMethod()
     {
         var finding = findings.Single(row => row.Category == "Shared job context" &&

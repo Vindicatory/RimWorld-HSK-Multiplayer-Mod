@@ -58,9 +58,16 @@ internal static class HskCombatQueries
     [HarmonyPatch]
     internal static class Shot
     {
-        static MethodBase TargetMethod() => AccessTools.TypeByName("CombatExtended.Verb_ShootCE") is Type type
-            ? AccessTools.DeclaredMethod(type, "OnCastSuccessful") : null;
-        static bool Prepare() => TargetMethod() != null;
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            if (AccessTools.TypeByName("CombatExtended.Verb_ShootCE") is not Type type)
+                yield break;
+            foreach (string name in new[] { "OnCastSuccessful", "ExternalCallDropCasing" })
+                if (AccessTools.DeclaredMethod(type, name) is { } method)
+                    yield return method;
+        }
+
+        static bool Prepare() => AccessTools.TypeByName("CombatExtended.Verb_ShootCE") != null;
         static void Prefix(Verb __instance, out Thing __state)
         {
             __state = CasingSource;
@@ -78,7 +85,7 @@ internal static class HskCombatQueries
         internal static bool Prefix(ref IntVec3 __0, Map __1)
         {
             if (Multiplayer.Client == null) return true;
-            if (CasingSource == null || !CasingSource.Spawned || CasingSource.Map != __1) return false;
+            if (Multiplayer.InInterface || CasingSource == null || !CasingSource.Spawned || CasingSource.Map != __1) return false;
             __0 = CasingSource.Position;
             return true;
         }
