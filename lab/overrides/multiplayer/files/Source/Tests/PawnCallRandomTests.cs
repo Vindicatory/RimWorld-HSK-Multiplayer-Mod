@@ -140,6 +140,8 @@ namespace Verse
     {
         public int Tile { get; init; }
         public readonly MapPawns mapPawns = new();
+        public readonly ListerThings listerThings = new();
+        public readonly RimWorld.ListerHaulables listerHaulables = new();
     }
 
     internal sealed class MapPawns
@@ -150,6 +152,7 @@ namespace Verse
 
     internal class Thing : IExposable
     {
+        public RimWorld.Faction? Faction;
         public static bool allowDestroyNonDestroyable;
         public IntVec3 Position;
         public bool Spawned => Map != null && !Destroyed;

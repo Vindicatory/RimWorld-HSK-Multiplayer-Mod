@@ -39,6 +39,12 @@ public static partial class AssemblyAudit
             if (root.Key.Name == "Available" && FindPawnCall(root, byKey, IsJobCreation) is { } job)
                 findings.Add(Finding("Availability job allocation", root, 0,
                     $"an availability query can allocate a job through {job}"));
+
+            if (root.Key.Name is "PotentialWorkThingsGlobal" or "ShouldSkip" &&
+                FindPawnCall(root, byKey, call => call is
+                    { Type: "RimWorld.ListerHaulables", Name: "ThingsPotentiallyNeedingHauling" }) is { } haulables)
+                findings.Add(Finding("Hauling candidate cache", root, 0,
+                    $"work selection reads the incrementally refreshed haulables cache through {haulables}"));
         }
 
         FindSharedJobContext(roots, findings);

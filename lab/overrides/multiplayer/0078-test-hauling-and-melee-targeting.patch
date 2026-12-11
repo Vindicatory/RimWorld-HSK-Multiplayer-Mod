@@ -1,0 +1,13 @@
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 030f69b..e51ee2d 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -83,6 +83,8 @@
+       <Compile Include="../Client/Patches/HskCeExplosionCheckpoint.cs" Link="HskCeExplosionCheckpoint.cs" />
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskPawnActions.cs" Link="HskPawnActions.cs" />
++      <Compile Include="../Client/Patches/HskHaulCandidates.cs" Link="HskHaulCandidates.cs" />
++      <Compile Include="../Client/Patches/HskCeMeleeTargeting.cs" Link="HskCeMeleeTargeting.cs" />
+       <Compile Include="../Client/AsyncTime/HskTimeSpeeds.cs" Link="HskTimeSpeeds.cs" />
+       <Compile Include="../Client/Networking/HskLiteNetDisconnect.cs" Link="HskLiteNetDisconnect.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />

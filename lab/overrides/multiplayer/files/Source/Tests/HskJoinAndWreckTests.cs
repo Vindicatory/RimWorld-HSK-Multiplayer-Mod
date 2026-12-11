@@ -122,7 +122,11 @@ namespace Multiplayer.Tests
 
 namespace RimWorld
 {
-    internal sealed class Faction { public FactionIdeosTracker? ideos; }
+    internal sealed class Faction
+    {
+        public static Faction OfPlayer { get; } = new();
+        public FactionIdeosTracker? ideos;
+    }
     internal sealed class ActiveDropPodInfo
     {
         public readonly CargoContainer innerContainer = new();

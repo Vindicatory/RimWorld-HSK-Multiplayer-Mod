@@ -238,6 +238,14 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsWorkScannersThatDependOnTheIncrementalHaulablesCache()
+    {
+        var finding = findings.Single(row => row.Category == "Hauling candidate cache" &&
+            row.Method.EndsWith("JobInputFixture.PotentialWorkThingsGlobal", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("RimWorld.ListerHaulables.ThingsPotentiallyNeedingHauling"));
+    }
+
+    [Test]
     public void FindsAJobRuleReadingAProcessLocalWorkerFromADifferentMethod()
     {
         var finding = findings.Single(row => row.Category == "Shared job context" &&

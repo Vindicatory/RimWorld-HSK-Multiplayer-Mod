@@ -94,6 +94,9 @@ namespace AuditFixtures
 
         private static Verse.Job CreateFallback() => Verse.JobMaker.MakeJob();
 
+        public static IEnumerable<Verse.Thing> PotentialWorkThingsGlobal(RimWorld.ListerHaulables haulables) =>
+            haulables.ThingsPotentiallyNeedingHauling();
+
         public static Verse.Job? OpportunisticHaul(Verse.Pawn pawn, int lastFrame) =>
             pawn != null && Verse.RealTime.frameCount != lastFrame ? Verse.JobMaker.MakeJob() : null;
 
@@ -179,6 +182,11 @@ namespace AuditFixtures
 
 namespace RimWorld
 {
+    internal sealed class ListerHaulables
+    {
+        public IEnumerable<Verse.Thing> ThingsPotentiallyNeedingHauling() => Array.Empty<Verse.Thing>();
+    }
+
     internal sealed class Pawn_MeleeVerbs
     {
         public object? TryGetMeleeVerb(Verse.Thing target) => target;
