@@ -122,6 +122,23 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void BedEligibilityUsesCurrentRulesAfterRemovingFishCacheHooks()
+        {
+            var target = AccessTools.DeclaredMethod(typeof(CompAssignableToPawn_Bed), nameof(CompAssignableToPawn_Bed.IdeoligionForbids));
+            var cache = typeof(PerformanceFish.ThingCompCaching.CompAssignableToPawn_Bed_Patch);
+            harmony.Patch(target, new HarmonyMethod(cache, "Prefix"), new HarmonyMethod(cache, "Postfix"));
+            harmony.Patch(target, postfix: new HarmonyMethod(typeof(CompAssignableToPawn_Bed), "OtherPostfix"));
+            var bed = new CompAssignableToPawn_Bed();
+            var pawn = new Pawn();
+            Assert.That(bed.IdeoligionForbids(pawn), Is.True);
+
+            Assert.That(HskFishBedCache.Remove(harmony), Is.EqualTo(2));
+            Assert.That(bed.IdeoligionForbids(pawn), Is.False);
+            Assert.That(bed.PostfixCalls, Is.EqualTo(2));
+            Assert.That(HskFishBedCache.Remove(harmony), Is.Zero);
+        }
+
+        [Test]
         public void DegradationCanJamRangedFireButCannotJamAWeaponUsedForAMeleeStrike()
         {
             harmony.CreateClassProcessor(typeof(HskDegradationMeleeJam)).Patch();
@@ -178,6 +195,16 @@ namespace AllowTool
 
 namespace RimWorld
 {
+    internal sealed class CompAssignableToPawn_Bed
+    {
+        internal int PostfixCalls;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public bool IdeoligionForbids(Pawn pawn) => false;
+
+        private static void OtherPostfix(CompAssignableToPawn_Bed __instance) => __instance.PostfixCalls++;
+    }
+
     internal static class BedUtility
     {
         internal static int Roll;
@@ -190,6 +217,23 @@ namespace RimWorld
             Roll = Rand.Next();
             if (pawn1.thingIDNumber == -1) throw new InvalidOperationException();
             return true;
+        }
+    }
+}
+
+namespace PerformanceFish
+{
+    internal static class ThingCompCaching
+    {
+        internal static class CompAssignableToPawn_Bed_Patch
+        {
+            private static bool Prefix(ref bool __result)
+            {
+                __result = true;
+                return false;
+            }
+
+            private static void Postfix() { }
         }
     }
 }

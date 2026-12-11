@@ -1,0 +1,66 @@
+diff --git a/Source/Client/ConstantTicker.cs b/Source/Client/ConstantTicker.cs
+index f7c5fe7..6aae937 100644
+--- a/Source/Client/ConstantTicker.cs
++++ b/Source/Client/ConstantTicker.cs
+@@ -78,6 +78,7 @@ namespace Multiplayer.Client
+             if (sync.ShouldCollect && TickPatch.Timer % 30 == 0 && sync.currentOpinion != null)
+             {
+                 sync.currentOpinion.roundMode = RoundMode.GetCurrentRoundMode();
++                OrderedJobDiagnostics.Commit(sync, sync.currentOpinion);
+ 
+                 if (!TickPatch.Simulating && (Multiplayer.LocalServer != null || Multiplayer.arbiterInstance))
+                     Multiplayer.Client.SendFragmented(Packets.Client_SyncInfo, sync.currentOpinion.Serialize());
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index 19d440b..4a98788 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -162,7 +162,6 @@ namespace Multiplayer.Client
+             if (!ShouldCollect) return;
+             OpinionInBuilding.TryMarkSimulating();
+             OpinionInBuilding.commandRandomStates.Add((uint) (state >> 32));
+-            OrderedJobDiagnostics.Commit(this, currentOpinion);
+         }
+ 
+         /// <summary>
+@@ -189,6 +188,9 @@ namespace Multiplayer.Client
+             TurretDiagnostics.Commit(this, map, currentOpinion);
+         }
+ 
++        internal void RecordPawnPath(int tick, int pawn, string line) =>
++            (OpinionInBuilding.jobTransitions ??= new HskJobTraceBuffer()).Add(tick, pawn, line);
++
+         /// <summary>
+         /// Logs an item to aid in desync debugging.
+         /// </summary>
+diff --git a/Source/Client/Networking/NetworkingLiteNet.cs b/Source/Client/Networking/NetworkingLiteNet.cs
+index a00e614..2bcc98d 100644
+--- a/Source/Client/Networking/NetworkingLiteNet.cs
++++ b/Source/Client/Networking/NetworkingLiteNet.cs
+@@ -39,14 +39,7 @@ namespace Multiplayer.Client.Networking
+ 
+             if (info.AdditionalData.IsNull)
+             {
+-                if (info.Reason is DisconnectReason.DisconnectPeerCalled or DisconnectReason.RemoteConnectionClose)
+-                    reason = MpDisconnectReason.Generic;
+-                else if (Multiplayer.Client == null)
+-                    reason = MpDisconnectReason.ConnectingFailed;
+-                else
+-                    reason = MpDisconnectReason.NetFailed;
+-
+-                data = new [] { (byte)info.Reason };
++                (reason, data) = HskLiteNetDisconnect.FromTransport(info.Reason, Multiplayer.Client != null);
+             }
+             else
+             {
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 0ddc81e..2c612ba 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -84,6 +84,7 @@
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskPawnActions.cs" Link="HskPawnActions.cs" />
+       <Compile Include="../Client/AsyncTime/HskTimeSpeeds.cs" Link="HskTimeSpeeds.cs" />
++      <Compile Include="../Client/Networking/HskLiteNetDisconnect.cs" Link="HskLiteNetDisconnect.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />
+       <Compile Include="../Client/Patches/HskPawnCompatibility.cs" Link="HskPawnCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskPawnTimestampVisit.cs" Link="HskPawnTimestampVisit.cs" />

@@ -85,6 +85,27 @@ namespace Multiplayer.Tests
             Assert.That(inventory.Pickup.pickedUp, Is.True);
         }
 
+        [Test]
+        public void EmptyGunAvailabilityDoesNotReloadOrResetAimFromTheInterface()
+        {
+            Client.Multiplayer.Client = new object();
+            var pawn = new Pawn();
+            var weapon = Weapon(4, ranged: true);
+            pawn.inventory.innerContainer.Add(weapon);
+            var ammo = new CombatExtended.CompAmmoUser(new CombatExtended.CompInventory(pawn, weapon));
+            var verb = new CombatExtended.Verb_ShootCE(ammo);
+
+            Client.Multiplayer.InInterface = true;
+            Assert.That(verb.Available(), Is.False);
+            Assert.That(ammo.Chosen, Is.Null);
+            Assert.That(verb.ResetCount, Is.Zero);
+
+            Client.Multiplayer.InInterface = false;
+            Assert.That(verb.Available(), Is.False);
+            Assert.That(ammo.Chosen, Is.SameAs(weapon));
+            Assert.That(verb.ResetCount, Is.EqualTo(1));
+        }
+
         [TestCase(null, false)]
         [TestCase("Fungiponics", true)]
         [TestCase("Hydroponic", true)]
@@ -166,6 +187,21 @@ namespace CombatExtended
             parent = fixtureOwner;
             return Enumerable.FirstOrDefault(rangedWeaponListCached) ?? Enumerable.FirstOrDefault(meleeWeaponListCached);
         }
+    }
+
+    internal sealed class Verb_ShootCE(CompAmmoUser ammo)
+    {
+        internal int ResetCount;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool Available()
+        {
+            ammo.TryStartReload();
+            resetRetarget();
+            return false;
+        }
+
+        private void resetRetarget() => ResetCount++;
     }
 
     internal sealed class CompAmmoUser(CompInventory inventory) : ThingComp

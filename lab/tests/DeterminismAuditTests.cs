@@ -230,6 +230,14 @@ public class DeterminismAuditTests
     }
 
     [Test]
+    public void FindsJobAllocationsReachableFromAvailabilityQueries()
+    {
+        var finding = findings.Single(row => row.Category == "Availability job allocation" &&
+            row.Method.EndsWith("JobInputFixture.Available", StringComparison.Ordinal));
+        Assert.That(finding.Evidence, Does.Contain("CreateFallback").And.Contain("Verse.JobMaker.MakeJob"));
+    }
+
+    [Test]
     public void FindsAJobRuleReadingAProcessLocalWorkerFromADifferentMethod()
     {
         var finding = findings.Single(row => row.Category == "Shared job context" &&

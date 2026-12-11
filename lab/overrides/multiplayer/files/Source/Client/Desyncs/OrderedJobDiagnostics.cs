@@ -61,21 +61,15 @@ internal static class OrderedJobDiagnostics
     {
         static void Prefix(Pawn_PathFollower __instance, Pawn ___pawn)
         {
-            if (Multiplayer.GameComp?.logDesyncTraces != true || !__instance.Moving ||
-                ___pawn.Faction?.IsPlayer != true || !___pawn.RaceProps.Humanlike ||
-                (__instance.nextCellCostLeft > 1f && TickPatch.Timer % 10 != 0) ||
+            int tick = TickPatch.Timer;
+            if (Multiplayer.GameComp?.logDesyncTraces != true || ___pawn.Faction?.IsPlayer != true ||
+                !___pawn.RaceProps.Humanlike || !HskJobTraceBuffer.ShouldSamplePath(tick, __instance.Moving, __instance.nextCellCostLeft) ||
                 Multiplayer.game?.sync is not { ShouldCollect: true } sync)
                 return;
-            if (owner != sync)
-            {
-                pending.Clear();
-                orderedPawn = null;
-                owner = sync;
-            }
-            if (pending.Count >= MaxLines)
-                return;
 
-            Add(FormattableString.Invariant($"path sync={TickPatch.Timer} mapTick={Find.TickManager.TicksGame} pawn={___pawn.thingIDNumber} position={___pawn.Position} next={__instance.nextCell} cost={__instance.nextCellCostLeft:R}/{__instance.nextCellCostTotal:R} nodes={__instance.curPath?.NodesLeftCount ?? -1} collision={__instance.WillCollideNextCell} destination={DescribeTarget(__instance.Destination)} job={DescribeJob(___pawn.CurJob)}"));
+            var stance = ___pawn.stances?.curStance;
+            sync.RecordPawnPath(tick, ___pawn.thingIDNumber, FormattableString.Invariant(
+                $"path sync={tick} mapTick={Find.TickManager.TicksGame} pawn={___pawn.thingIDNumber} position={___pawn.Position} moving={__instance.Moving} next={__instance.nextCell} cost={__instance.nextCellCostLeft:R}/{__instance.nextCellCostTotal:R} nodes={__instance.curPath?.NodesLeftCount ?? -1} collision={__instance.WillCollideNextCell} stance={stance?.GetType().Name} stanceLeft={(stance as Stance_Busy)?.ticksLeft} destination={DescribeTarget(__instance.Destination)} job={DescribeJob(___pawn.CurJob)}"));
         }
     }
 

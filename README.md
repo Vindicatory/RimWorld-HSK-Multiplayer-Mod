@@ -1,6 +1,6 @@
 # RimWorld HSK Multiplayer Lab
 
-This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore SK. Players can download **v0.1.0-alpha.2** for RimWorld **1.5.4409** and follow the installation guide in the release. The Windows lab in this repository is for building the patch and testing it with a host and a client. [Download and install the alpha](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.2)
+This project patches Zetrith's Multiplayer for shared-colony co-op on Hardcore SK. The current test build is **v0.1.0-alpha.4** for RimWorld **1.5.4409 (rev1118)**. The Windows lab builds the patch and tests it with a host and a client. [Download and install the alpha](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.4)
 
 ## Project progress
 

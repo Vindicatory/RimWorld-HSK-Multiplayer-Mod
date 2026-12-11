@@ -1,0 +1,126 @@
+diff --git a/Source/Client/AsyncTime/TimeControlUI.cs b/Source/Client/AsyncTime/TimeControlUI.cs
+index c4edd00..d373e73 100644
+--- a/Source/Client/AsyncTime/TimeControlUI.cs
++++ b/Source/Client/AsyncTime/TimeControlUI.cs
+@@ -16,8 +16,6 @@ namespace Multiplayer.Client.AsyncTime;
+ [HarmonyPatch(typeof(GlobalControlsUtility), nameof(GlobalControlsUtility.DoTimespeedControls))]
+ public static class TimeControlPatch
+ {
+-    private static TimeVote[] GameSpeeds = { TimeVote.Paused, TimeVote.Normal, TimeVote.Fast, TimeVote.Superfast };
+-
+     private static bool ShouldReset => Event.current.shift && Multiplayer.GameComp.IsLowestWins;
+ 
+     private static ITickable Tickable =>
+@@ -52,8 +50,14 @@ public static class TimeControlPatch
+ 
+     static void ModifyRect(ref Rect timerRect)
+     {
++        if (Multiplayer.Client == null)
++            return;
++
++        // Extend the row leftward so the new button fits at the existing right edge.
++        timerRect.xMin -= TimeControls.TimeButSize.x;
++
+         // Make space for time speed vote summary
+-        if (Multiplayer.Client != null && Multiplayer.GameComp.IsLowestWins)
++        if (Multiplayer.GameComp.IsLowestWins)
+             timerRect.yMin -= TimeControls.TimeButSize.y;
+     }
+ 
+@@ -83,7 +87,7 @@ public static class TimeControlPatch
+                 SendTimeVote(TimeVote.ResetTickable);
+         }
+ 
+-        foreach (var speed in GameSpeeds)
++        foreach (var speed in HskTimeSpeeds.Buttons)
+         {
+             if (Widgets.ButtonImage(rect, TexButton.SpeedButtonTextures[(uint)speed]))
+             {
+@@ -110,9 +114,9 @@ public static class TimeControlPatch
+         float fastSpeed = Tickable.ActualRateMultiplier(TimeSpeed.Fast);
+ 
+         if (normalSpeed == 0f) // Completely paused
+-            Widgets.DrawLineHorizontal(rect.width, rect.height / 2f, rect.width * 3f);
++            Widgets.DrawLineHorizontal(rect.width, rect.height / 2f, rect.x - rect.width);
+         else if (normalSpeed == fastSpeed) // Slowed down
+-            Widgets.DrawLineHorizontal(rect.width * 2f, rect.height / 2f, rect.width * 2f);
++            Widgets.DrawLineHorizontal(rect.width * 2f, rect.height / 2f, rect.x - rect.width * 2f);
+ 
+         Widgets.EndGroup();
+         GenUI.AbsorbClicksInRect(timerRect);
+@@ -148,18 +152,18 @@ public static class TimeControlPatch
+             if (KeyBindingDefOf.TimeSpeed_Superfast.KeyDownEvent)
+                 SendTimeVote(TimeVote.Superfast);
+ 
+-            if (KeyBindingDefOf.TimeSpeed_Slower.KeyDownEvent && CurTimeSpeedUI != null && CurTimeSpeedUI != TimeVote.Paused)
+-                SendTimeVote(CurTimeSpeedUI.Value - 1);
++            if (KeyBindingDefOf.TimeSpeed_Ultrafast.KeyDownEvent)
++                SendTimeVote(TimeVote.Ultrafast);
++
++            if (KeyBindingDefOf.TimeSpeed_Slower.KeyDownEvent && HskTimeSpeeds.Step(CurTimeSpeedUI, faster: false) is { } slower)
++                SendTimeVote(slower);
+ 
+-            if (KeyBindingDefOf.TimeSpeed_Faster.KeyDownEvent && CurTimeSpeedUI != null && (TimeSpeed)CurTimeSpeedUI < TimeSpeed.Superfast)
+-                SendTimeVote(CurTimeSpeedUI.Value + 1);
++            if (KeyBindingDefOf.TimeSpeed_Faster.KeyDownEvent && HskTimeSpeeds.Step(CurTimeSpeedUI, faster: true) is { } faster)
++                SendTimeVote(faster);
+         }
+ 
+         if (Prefs.DevMode)
+         {
+-            if (KeyBindingDefOf.TimeSpeed_Ultrafast.KeyDownEvent)
+-                SendTimeVote(TimeVote.Ultrafast);
+-
+             // Only for replaying
+             if (KeyBindingDefOf.Dev_TickOnce.KeyDownEvent && CurTimeSpeedGame == TimeVote.Paused)
+             {
+@@ -237,10 +241,7 @@ public static class TimeControlPatch
+             TickPatch.replayTimeSpeed = (TimeSpeed)vote;
+ 
+         if (vote != CurTimeSpeedUI)
+-            if (Multiplayer.GameComp.IsLowestWins)
+-                Multiplayer.Client.SendCommand(CommandType.TimeSpeedVote, ScheduledCommand.Global, (byte)vote, Tickable.TickableId);
+-            else
+-                MpTimeControls.SendTimeChange(Tickable, (TimeSpeed)vote);
++            MpTimeControls.SendTimeVote(Tickable, vote);
+ 
+         if (Event.current.type == EventType.KeyDown)
+             Event.current.Use();
+@@ -458,12 +459,23 @@ static class MpTimeControls
+         Widgets.DrawRectFast(button, bgColor);
+         if (Widgets.ButtonImage(button, TexButton.SpeedButtonTextures[speed]))
+         {
+-            int dir = Event.current.button == 0 ? 1 : -1;
+-            SendTimeChange(tickable, (TimeSpeed)GenMath.PositiveMod(speed + dir, (int)TimeSpeed.Ultrafast));
++            var selectedSpeed = Multiplayer.GameComp.IsLowestWins
++                ? Multiplayer.GameComp.LocalPlayerDataOrNull?.GetTimeVoteOrNull(tickable.TickableId)
++                : null;
++            var vote = HskTimeSpeeds.Cycle(selectedSpeed ?? (TimeVote)speed, faster: Event.current.button == 0);
++            SendTimeVote(tickable, vote);
+             Event.current.Use();
+         }
+     }
+ 
++    public static void SendTimeVote(ITickable tickable, TimeVote vote)
++    {
++        if (Multiplayer.GameComp.IsLowestWins)
++            Multiplayer.Client.SendCommand(CommandType.TimeSpeedVote, ScheduledCommand.Global, (byte)vote, tickable.TickableId);
++        else
++            SendTimeChange(tickable, (TimeSpeed)vote);
++    }
++
+     public static void SendTimeChange(ITickable tickable, TimeSpeed newSpeed)
+     {
+         if (tickable is AsyncWorldTimeComp)
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index dabcf32..0ddc81e 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -83,6 +83,7 @@
+       <Compile Include="../Client/Patches/HskCeExplosionCheckpoint.cs" Link="HskCeExplosionCheckpoint.cs" />
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskPawnActions.cs" Link="HskPawnActions.cs" />
++      <Compile Include="../Client/AsyncTime/HskTimeSpeeds.cs" Link="HskTimeSpeeds.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />
+       <Compile Include="../Client/Patches/HskPawnCompatibility.cs" Link="HskPawnCompatibility.cs" />
+       <Compile Include="../Client/Patches/HskPawnTimestampVisit.cs" Link="HskPawnTimestampVisit.cs" />

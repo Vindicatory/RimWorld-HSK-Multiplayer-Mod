@@ -10,6 +10,9 @@ internal sealed class HskJobTraceBuffer
     private readonly Queue<(int Tick, int Pawn, string Line)> transitions = new();
     internal int Count => samples.Count;
 
+    internal static bool ShouldSamplePath(int tick, bool moving, float remainingCost) =>
+        tick % 5 == 0 || (moving && remainingCost <= 1f);
+
     internal void Add(int tick, int pawn, string line)
     {
         if (samples.Count == Capacity)

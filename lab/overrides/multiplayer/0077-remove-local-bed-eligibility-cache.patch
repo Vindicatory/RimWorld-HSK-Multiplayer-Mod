@@ -1,0 +1,13 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index 989304d..872017b 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -91,6 +91,8 @@ namespace Multiplayer.Client
+                 var removedHaulingHooks = HskWhileYoureUpCompatibility.RemoveLocalSimulationHooks(Multiplayer.harmony);
+                 if (removedHaulingHooks != 0)
+                     Log.Message($"HSK Lab disabled While You're Up hooks on {removedHaulingHooks} targets.");
++                if (HskFishBedCache.Remove(Multiplayer.harmony) != 0)
++                    Log.Message("HSK Lab disabled Performance Fish's shared-bed eligibility cache.");
+                 HskCombatExtendedSync.Register();
+                 HskDefensivePositionsSync.Register();
+                 HskWorkTabSync.Register();

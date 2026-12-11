@@ -35,6 +35,10 @@ public static partial class AssemblyAudit
                 findings.Add(Finding("Work eligibility RNG", root, 0,
                     $"the work scanner may call this method as an eligibility probe; RNG path {rng}"));
             }
+
+            if (root.Key.Name == "Available" && FindPawnCall(root, byKey, IsJobCreation) is { } job)
+                findings.Add(Finding("Availability job allocation", root, 0,
+                    $"an availability query can allocate a job through {job}"));
         }
 
         FindSharedJobContext(roots, findings);

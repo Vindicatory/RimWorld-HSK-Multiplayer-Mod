@@ -1,0 +1,65 @@
+diff --git a/Source/Client/Desyncs/ClientSyncOpinion.cs b/Source/Client/Desyncs/ClientSyncOpinion.cs
+index 5968dc6..5c0c3e3 100644
+--- a/Source/Client/Desyncs/ClientSyncOpinion.cs
++++ b/Source/Client/Desyncs/ClientSyncOpinion.cs
+@@ -143,7 +143,7 @@ namespace Multiplayer.Client
+             var first = desyncStackTraces.ElementAtOrDefault(diffAt);
+ 
+             return
+-                $"Trace count: {desyncStackTraces.Count}\nTrace of first desynced map random state:\n{diffAt} {desyncStackTraces.ElementAtOrDefault(diffAt)}" +
++                $"Trace count: {desyncStackTraces.Count}\nFirst trace difference:\n{diffAt} {first?.ToString() ?? "No trace on this peer"}" +
+                 "\n\nContext traces:\n" +
+                 desyncStackTraces
+                 .Skip(start)
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index 4a98788..6c681f2 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -122,7 +122,7 @@ namespace Multiplayer.Client
+             var local = oldOpinion.isLocalClientsOpinion ? oldOpinion : newOpinion;
+             var remote = !oldOpinion.isLocalClientsOpinion ? oldOpinion : newOpinion;
+ 
+-            var diffAt = FindTraceHashesDiffTick(local, remote);
++            var diffAt = HskTraceDifference.FirstIndex(local.desyncStackTraceHashes, remote.desyncStackTraceHashes);
+             Multiplayer.Client.Send(Packets.Client_Desynced, local.startTick, diffAt);
+             Multiplayer.session.desyncTracesFromHost = null;
+ 
+@@ -133,26 +133,6 @@ namespace Multiplayer.Client
+             ));
+         }
+ 
+-        private int FindTraceHashesDiffTick(ClientSyncOpinion local, ClientSyncOpinion remote)
+-        {
+-            //Find the length of whichever stack trace is shorter.
+-            var localCount = local.desyncStackTraceHashes.Count;
+-            var remoteCount = remote.desyncStackTraceHashes.Count;
+-            int count = Math.Min(localCount, remoteCount);
+-
+-            //Find the point at which the hashes differ - this is where the desync occurred.
+-            for (int i = 0; i < count; i++)
+-                if (local.desyncStackTraceHashes[i] != remote.desyncStackTraceHashes[i])
+-                {
+-                    return i;
+-                }
+-
+-            if (localCount != remoteCount)
+-                return count - 1;
+-
+-            return -1;
+-        }
+-
+         /// <summary>
+         /// Adds a random state to the commandRandomStates list
+         /// </summary>
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 2c612ba..030f69b 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -112,6 +112,7 @@
+       <Compile Include="../Client/Saving/HskRelatedPawnReferences.cs" Link="HskRelatedPawnReferences.cs" />
+       <Compile Include="../Client/Patches/HskFactionIdeologyRetention.cs" Link="HskFactionIdeologyRetention.cs" />
+       <Compile Include="../Client/Desyncs/HskJobTraceBuffer.cs" Link="HskJobTraceBuffer.cs" />
++      <Compile Include="../Client/Desyncs/HskTraceDifference.cs" Link="HskTraceDifference.cs" />
+     </ItemGroup>
+ 
+ </Project>

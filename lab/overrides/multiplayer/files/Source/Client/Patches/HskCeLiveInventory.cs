@@ -14,6 +14,11 @@ internal static class HskCeLiveInventory
     private static readonly Type inventoryType = AccessTools.TypeByName("CombatExtended.CompInventory");
     private static readonly Type ammoUserType = AccessTools.TypeByName("CombatExtended.CompAmmoUser");
     private static readonly Type ammoType = AccessTools.TypeByName("CombatExtended.AmmoDef");
+    private static readonly Type shootVerbType = AccessTools.TypeByName("CombatExtended.Verb_ShootCE");
+    private static readonly MethodInfo startReload = ammoUserType == null ? null
+        : AccessTools.DeclaredMethod(ammoUserType, "TryStartReload", Type.EmptyTypes);
+    private static readonly MethodInfo resetRetarget = shootVerbType == null ? null
+        : AccessTools.Method(shootVerbType, "resetRetarget", Type.EmptyTypes);
     private static readonly FieldInfo godMode = AccessTools.Field(typeof(DebugSettings), nameof(DebugSettings.godMode));
     private static readonly FieldInfo pickedUp = AccessTools.TypeByName("CombatExtended.HoldRecord") is { } record
         ? AccessTools.Field(record, "pickedUp") : null;
@@ -37,12 +42,29 @@ internal static class HskCeLiveInventory
                 yield return method;
         if (pickedUp != null && AccessTools.DeclaredMethod(inventoryType, "UpdateInventory", Type.EmptyTypes) is { } update)
             yield return update;
+        if (shootVerbType != null && AccessTools.DeclaredMethod(shootVerbType, "Available", Type.EmptyTypes) is { } available)
+            yield return available;
     }
 
-    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod, ILGenerator generator)
     {
         foreach (var instruction in instructions)
         {
+            if (__originalMethod.Name == "Available" &&
+                ((startReload != null && instruction.Calls(startReload)) || (resetRetarget != null && instruction.Calls(resetRetarget))))
+            {
+                // A local availability check must not issue jobs or reset aim on just one peer.
+                var skip = generator.DefineLabel();
+                var continueAfterCall = generator.DefineLabel();
+                yield return CodeInstruction.Call(typeof(HskCeLiveInventory), nameof(AllowAvailabilityEffects))
+                    .MoveLabelsFrom(instruction).MoveBlocksFrom(instruction);
+                yield return new CodeInstruction(OpCodes.Brfalse, skip);
+                yield return instruction;
+                yield return new CodeInstruction(OpCodes.Br, continueAfterCall);
+                yield return new CodeInstruction(OpCodes.Pop).WithLabels(skip);
+                yield return new CodeInstruction(OpCodes.Nop).WithLabels(continueAfterCall);
+                continue;
+            }
             if (__originalMethod.Name == "UpdateInventory")
             {
                 if (instruction.opcode == OpCodes.Stfld && Equals(instruction.operand, pickedUp))
@@ -74,6 +96,7 @@ internal static class HskCeLiveInventory
     }
 
     private static bool SharedDecision => Multiplayer.reloading || (Multiplayer.Client != null && !Multiplayer.InInterface);
+    private static bool AllowAvailabilityEffects() => !Multiplayer.InInterface;
     private static bool AllowLocalGodMode() => !SharedDecision && DebugSettings.godMode;
 
     private static void SetPickedUp(object record, bool value)

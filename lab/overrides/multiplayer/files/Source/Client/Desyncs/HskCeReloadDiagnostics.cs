@@ -41,7 +41,8 @@ internal static class HskCeReloadDiagnostics
     private static void Record(ThingComp comp, string method, string phase)
     {
         var sync = Multiplayer.game?.sync;
-        if (sync?.ShouldCollect != true || sync.currentOpinion is not { } opinion || Multiplayer.GameComp?.debugMode != true)
+        if (sync?.ShouldCollect != true || sync.currentOpinion is not { } opinion ||
+            (Multiplayer.GameComp?.debugMode != true && !DeferredStackTracing.ShouldAddStackTraceForDesyncLog()))
             return;
 
         try

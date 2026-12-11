@@ -176,6 +176,23 @@ internal static class HskBedWillingness
     }
 }
 
+internal static class HskFishBedCache
+{
+    internal static int Remove(Harmony harmony)
+    {
+        var cache = AccessTools.TypeByName("PerformanceFish.ThingCompCaching+CompAssignableToPawn_Bed_Patch");
+        var eligibility = AccessTools.DeclaredMethod(typeof(CompAssignableToPawn_Bed), "IdeoligionForbids");
+        if (cache == null || eligibility == null || Harmony.GetPatchInfo(eligibility) is not { } patches)
+            return 0;
+
+        // The cache can be populated by the interface and expires on a timer local to that evaluation.
+        var hooks = patches.Prefixes.Concat(patches.Postfixes).Where(patch => patch.PatchMethod.DeclaringType == cache).ToArray();
+        foreach (var hook in hooks)
+            harmony.Unpatch(eligibility, hook.PatchMethod);
+        return hooks.Length;
+    }
+}
+
 [HarmonyPatch]
 internal static class HskDegradationMeleeJam
 {

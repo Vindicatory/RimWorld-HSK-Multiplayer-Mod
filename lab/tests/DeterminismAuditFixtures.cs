@@ -90,6 +90,10 @@ namespace AuditFixtures
         public static Verse.Job? JobOnThing(RimWorld.Pawn_MeleeVerbs weapon, Verse.Thing target) =>
             weapon.TryGetMeleeVerb(target) != null ? Verse.JobMaker.MakeJob() : null;
 
+        public static bool Available() => CreateFallback() != null;
+
+        private static Verse.Job CreateFallback() => Verse.JobMaker.MakeJob();
+
         public static Verse.Job? OpportunisticHaul(Verse.Pawn pawn, int lastFrame) =>
             pawn != null && Verse.RealTime.frameCount != lastFrame ? Verse.JobMaker.MakeJob() : null;
 
