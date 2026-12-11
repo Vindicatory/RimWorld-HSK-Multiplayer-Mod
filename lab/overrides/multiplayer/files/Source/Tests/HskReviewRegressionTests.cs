@@ -14,6 +14,7 @@ namespace Multiplayer.Tests
         [TearDown]
         public void Reset()
         {
+            Find.CurrentMap = null;
             harmony.UnpatchAll(harmony.Id);
             Client.Multiplayer.Client = null;
             Client.Multiplayer.reloading = false;
@@ -22,6 +23,37 @@ namespace Multiplayer.Tests
             Scribe.Values.Clear();
             DefDatabase<DesignationDef>.AllDefsListForReading.Clear();
             ThingMaker.Created = 0;
+        }
+
+        [Test]
+        public void CounterRaidUsesTheAttackedMapEvenWithTheWorldViewOpen()
+        {
+            harmony.CreateClassProcessor(typeof(HskSimulationLocations.CounterRaid)).Patch();
+            var raider = new CombatExtended.WorldObjects.HostilityRaider();
+            var target = new Map();
+            Find.CurrentMap = new Map();
+            Assert.That(raider.TryRaid(target, 100), Is.SameAs(Find.CurrentMap));
+            Client.Multiplayer.Client = new object();
+            Assert.That(raider.TryRaid(target, 100), Is.SameAs(target));
+            Find.CurrentMap = null;
+            Assert.That(raider.TryRaid(target, 100), Is.SameAs(target));
+        }
+
+        [Test]
+        public void WearableLightsFollowTheWearerCellAcrossMovementAndReload()
+        {
+            harmony.CreateClassProcessor(typeof(HskSimulationLocations.WearableLight)).Patch();
+            var wearer = new Pawn { Position = new IntVec3(8), DrawPos = 7 };
+            var helmet = new SK.ApparelWithMiningLight(wearer);
+            var shield = new SK.Apparel_PowerArmorShield(wearer);
+            Assert.That(helmet.SwitchOnLight(), Is.EqualTo(new IntVec3(7)));
+            Client.Multiplayer.Client = new object();
+            Assert.That(helmet.SwitchOnLight(), Is.EqualTo(wearer.Position));
+            Assert.That(shield.SwitchOnLight(), Is.EqualTo(wearer.Position));
+            Client.Multiplayer.Client = null;
+            Client.Multiplayer.reloading = true;
+            wearer.Position = new IntVec3(9);
+            Assert.That(shield.SwitchOnLight(), Is.EqualTo(wearer.Position));
         }
 
         [Test]
@@ -246,6 +278,38 @@ namespace SK.Events
             var wreck = ThingMaker.MakeThing(ThingDefOfLocal.ShipWreck);
             if (Ready) GenSpawn.Spawn(wreck, Position, Map!, WipeMode.Vanish);
         }
+    }
+}
+
+namespace Verse
+{
+    internal static class IntVec3Utility
+    {
+        public static IntVec3 ToIntVec3(this int position) => new(position);
+    }
+}
+
+namespace CombatExtended.WorldObjects
+{
+    internal sealed class HostilityRaider
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public Map? TryRaid(Map targetMap, float points) => Find.CurrentMap;
+    }
+}
+
+namespace SK
+{
+    internal sealed class ApparelWithMiningLight(Pawn wearer)
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public IntVec3 SwitchOnLight() => wearer.DrawPos.ToIntVec3();
+    }
+
+    internal sealed class Apparel_PowerArmorShield(Pawn wearer)
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public IntVec3 SwitchOnLight() => wearer.DrawPos.ToIntVec3();
     }
 }
 
