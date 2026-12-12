@@ -1,6 +1,6 @@
 # HSK Multiplayer status
 
-Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery as the current milestone. [Alpha.5](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.5) includes a Windows updater. [Release milestones](README.md#project-progress)
+Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery as the current milestone. [Alpha.6](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.6) includes a Windows updater. [Release milestones](README.md#project-progress)
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
@@ -33,7 +33,7 @@ Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Verified GitHub updates from alpha.3 through alpha.4 to alpha.5 on an isolated install, including backup, unchanged configuration, digest validation and a repeat check on alpha.5.
+- Both alpha.5 logs showed a missing four-parameter Harmony MethodDelegate overload during hauling startup. Alpha.6 uses MethodInfo.CreateDelegate. Build validation rejected the old DLL against pinned Harmony and accepted the fix. All 11 preflight tests passed. The GitHub updater installed alpha.6 in Steam and all eight mod DLLs match Quicktest. Check the next startup for loading errors.
 
 - Full run `16720-5415-4279` completed both phases with zero desyncs. The initial phase reported 557 passes, two failures and one block. After rejoin it reported 557 passes and three blocks. All three node-tree cases passed in both phases. The run verified 644/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass.
 - Work Tab, ideology ownership and removed-map save warnings did not recur. The remaining ritual pawn references appeared while applying the reformation draft. Ideology fragments now retain only ritual participants and targets that the receiving multiplayer object directory can resolve. Full snapshots still validate references against the objects they save.

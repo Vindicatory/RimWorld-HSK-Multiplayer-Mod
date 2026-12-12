@@ -96,6 +96,8 @@ internal sealed partial class LabCommands
         var source = PrepareBuildWorkspace(clean);
         RequireSuccess("dotnet.exe", root, "build", Path.Combine(source, "Source", "Client", "Multiplayer.csproj"),
             "-c", "Release", "--packages", Path.Combine(lab, "nuget"), "--nologo", "-m:1", "-p:NuGetAudit=false");
+        HarmonyCompatibility.Validate(Path.Combine(source, "AssembliesCustom", "Multiplayer.dll"),
+            Path.Combine(pinnedHsk, "Mods", "Harmony", "Current", "Assemblies", "0Harmony.dll"));
         if (new LabCommands(root).overrideHash != overrideHash)
             throw new InvalidOperationException("Multiplayer overrides changed during the build. Run Build again.");
 

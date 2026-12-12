@@ -15,8 +15,9 @@ internal static class HskHaulCandidates
         { "SK.WorkGiver_HaulPriorityHighPriorityOverride", "SK.WorkGiver_HaulPriorityMisc" };
 
     private static readonly Func<ListerHaulables, Thing, bool> IsHaulable =
-        AccessTools.MethodDelegate<Func<ListerHaulables, Thing, bool>>(
-            AccessTools.DeclaredMethod(typeof(ListerHaulables), "ShouldBeHaulable"));
+        (Func<ListerHaulables, Thing, bool>)AccessTools.DeclaredMethod(
+            typeof(ListerHaulables), "ShouldBeHaulable", new[] { typeof(Thing) })
+            .CreateDelegate(typeof(Func<ListerHaulables, Thing, bool>));
 
     private static bool Shared => Multiplayer.Client != null && !Multiplayer.InInterface;
 

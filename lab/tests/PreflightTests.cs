@@ -8,6 +8,21 @@ namespace HskLab.Tests
 {
     public class PreflightTests
     {
+        // Keep a call compiled against the SDK's newer Harmony in this assembly.
+        private static Action NewerHarmonyCall(System.Reflection.MethodInfo method) =>
+            HarmonyLib.AccessTools.MethodDelegate<Action>(method, null, true, null);
+
+        [Test]
+        public void RejectsMethodDelegateOverloadMissingFromPinnedHarmony()
+        {
+            var runtime = Path.Combine(AppContext.BaseDirectory, "../../../../../.lab/hsk-source",
+                "Hardcore-SK-501201033c53e758396c10df6e4ec354de327aa5/Mods/Harmony/Current/Assemblies/0Harmony.dll");
+            if (!File.Exists(runtime)) Assert.Ignore("Fetch HSK to verify the pinned Harmony API.");
+            var error = Assert.Throws<InvalidDataException>(() =>
+                HarmonyCompatibility.Validate(typeof(PreflightTests).Assembly.Location, runtime));
+            Assert.That(error!.Message, Does.Contain("AccessTools.MethodDelegate").And.Contain("parameters 4"));
+        }
+
         private sealed class SaveMap { }
         private abstract class SavedSession { }
         private abstract class IntermediateSession : SavedSession { }
