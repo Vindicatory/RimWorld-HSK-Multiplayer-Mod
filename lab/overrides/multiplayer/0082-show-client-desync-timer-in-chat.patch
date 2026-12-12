@@ -1,0 +1,55 @@
+diff --git a/Source/Client/Desyncs/SyncCoordinator.cs b/Source/Client/Desyncs/SyncCoordinator.cs
+index 6c681f2..3f31ef7 100644
+--- a/Source/Client/Desyncs/SyncCoordinator.cs
++++ b/Source/Client/Desyncs/SyncCoordinator.cs
+@@ -83,6 +83,7 @@ namespace Multiplayer.Client
+                     {
+                         MpLog.Log($"Desynced after last valid tick {lastValidTick}: {desyncMessage}");
+                         Multiplayer.session.desynced = true;
++                        Multiplayer.session.desyncTimer.Record();
+                         TickPatch.ClearSimulating();
+                         OnMainThread.Enqueue(() => HandleDesync(oldOpinion, newOpinion, desyncMessage));
+                     }
+diff --git a/Source/Client/Session/MultiplayerSession.cs b/Source/Client/Session/MultiplayerSession.cs
+index 4d130be..91f8c84 100644
+--- a/Source/Client/Session/MultiplayerSession.cs
++++ b/Source/Client/Session/MultiplayerSession.cs
+@@ -43,6 +43,7 @@ namespace Multiplayer.Client
+         public bool showTimeline;
+ 
+         public bool desynced;
++        internal readonly HskDesyncTimer desyncTimer = new();
+ 
+         public SessionDisconnectInfo disconnectInfo;
+ 
+diff --git a/Source/Client/Windows/ChatWindow.cs b/Source/Client/Windows/ChatWindow.cs
+index 00b519f..98822e1 100644
+--- a/Source/Client/Windows/ChatWindow.cs
++++ b/Source/Client/Windows/ChatWindow.cs
+@@ -87,6 +87,14 @@ namespace Multiplayer.Client
+                 }
+             }
+ 
++            if (Multiplayer.LocalServer == null && !Multiplayer.IsReplay)
++            {
++                var timer = Multiplayer.session.desyncTimer;
++                var header = new Rect(inRect.x, inRect.y, inRect.width, Text.LineHeight);
++                Widgets.Label(header, timer.Label(LanguageDatabase.activeLanguage.folderName));
++                inRect.yMin = header.yMax + 4f;
++            }
++
+             const float infoWidth = 140f;
+             Rect chat = new Rect(inRect.x, inRect.y, inRect.width - infoWidth - 10f, inRect.height);
+             DrawChat(chat);
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index 9377cf1..db49dbc 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -89,6 +89,7 @@
+       <Compile Include="../Client/Patches/HskCoreDeferredOutputs.cs" Link="HskCoreDeferredOutputs.cs" />
+       <Compile Include="../Client/Patches/HskSimulationLocations.cs" Link="HskSimulationLocations.cs" />
+       <Compile Include="../Client/Patches/HskColonistBarOrder.cs" Link="HskColonistBarOrder.cs" />
++      <Compile Include="../Client/Session/HskDesyncTimer.cs" Link="HskDesyncTimer.cs" />
+       <Compile Include="../Client/AsyncTime/HskTimeSpeeds.cs" Link="HskTimeSpeeds.cs" />
+       <Compile Include="../Client/Networking/HskLiteNetDisconnect.cs" Link="HskLiteNetDisconnect.cs" />
+       <Compile Include="../Client/Patches/HskEquipmentSelection.cs" Link="HskEquipmentSelection.cs" />
