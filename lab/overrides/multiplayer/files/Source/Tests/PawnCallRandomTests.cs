@@ -73,6 +73,7 @@ namespace Multiplayer.Client
         public static object? Client { get; set; }
         public static bool reloading;
         public static bool InInterface;
+        public static bool ShouldSync => Client != null && InInterface;
     }
 }
 
@@ -106,6 +107,8 @@ namespace Verse
 
     internal sealed class Pawn : ThingWithComps
     {
+        public RimWorld.Pawn_PlayerSettings playerSettings = new();
+        public object? Caravan;
         public readonly Pawn_DrawTracker Drawer = new();
         public object? mindState = new();
         public RimWorld.Pawn_MeleeVerbs meleeVerbs = new();
@@ -128,6 +131,7 @@ namespace Verse
 
     internal static class Find
     {
+        public static RimWorld.ColonistBar ColonistBar { get; } = new();
         public static CameraDriver CameraDriver { [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] get; } = new();
         public static RimWorld.FactionManager FactionManager { get; } = new();
         public static TickManager TickManager { get; } = new();

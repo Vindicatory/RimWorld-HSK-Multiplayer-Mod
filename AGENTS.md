@@ -1,5 +1,7 @@
 # RimWorld HSK Multiplayer Lab
 
+- Publish to GitHub only when the user explicitly requests publication for that release.
+
 - For `/fix`, `/check`, and equivalent requests, read [PROGRESS.md](PROGRESS.md), the latest launcher or full-test report, both peer logs, and the desync archives first. Identify the earliest evidenced divergence and check related features and active mods for the same cause. Apply the widest fix supported by the evidence, including for startup failures, exceptions, and test failures.
 - Add an [automated regression](README.md#run-and-add-regression-tests) for every fix and run it. Extend the audit or diagnostics when they can catch the same issue. Deploy verified builds to an available Quicktest profile when RimWorld is closed. The user runs the game and in-game checks.
 - Report the evidence, fixes, and verification briefly, including when a run has no new issue. End fix reports with a short imperative English commit subject.

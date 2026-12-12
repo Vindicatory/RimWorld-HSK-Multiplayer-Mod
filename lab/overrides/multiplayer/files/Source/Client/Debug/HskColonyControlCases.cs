@@ -16,6 +16,7 @@ internal static partial class HskCommandScenarios
     {
         private static IEnumerable<(string Name, Func<Run, Prepared> Prepare)> ColonyControlCases()
         {
+            yield return ("mp-controls-colonist-bar-order", run => run.ColonistBarOrder());
             yield return ("mp-controls-power-reconnect", run => run.ReconnectPower());
             yield return ("mp-controls-atmospheric-heater-reset", run => run.ResetAtmosphericHeater());
             yield return ("mp-controls-group-fuel-slider", run => run.FuelSlider());
@@ -120,6 +121,22 @@ internal static partial class HskCommandScenarios
                     () => HskMintPlantSync.OpenVanillaMenu(() =>
                         new Command_SetPlantToGrow { settable = zone }.ProcessInput(new Event { type = EventType.MouseDown })),
                     newCrop.LabelCap, () => zone.GetPlantDefToGrow() == newCrop),
+            }), -1);
+        }
+
+        private Prepared ColonistBarOrder()
+        {
+            var pawns = map.mapPawns.FreeColonistsSpawned.Where(p => p.playerSettings != null)
+                .OrderBy(p => p.playerSettings.displayOrder).ThenBy(p => p.thingIDNumber).ToList();
+            if (pawns.Count < 2) return Prepared.Skip("need-two-colonists");
+            var reversed = Enumerable.Reverse(pawns).ToList();
+            var command = Command(typeof(HskColonistBarOrder), nameof(HskColonistBarOrder.ApplyOrder));
+            string Ids(IEnumerable<Pawn> group) => string.Join(",", group.Select(p => p.thingIDNumber));
+            string Current() => Ids(PlayerPawnsDisplayOrderUtility.InOrder(pawns));
+            return new Prepared(new Queue<Step>(new[]
+            {
+                InvokeStep(1, null, command, () => new object[] { reversed }, Current, Ids(reversed)),
+                InvokeStep(0, null, command, () => new object[] { pawns }, Current, Ids(pawns)),
             }), -1);
         }
 
