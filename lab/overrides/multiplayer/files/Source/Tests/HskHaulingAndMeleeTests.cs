@@ -106,11 +106,13 @@ namespace RimWorld
 
 namespace Verse
 {
-    internal enum ThingRequestGroup { HaulableEver }
+    internal enum ThingRequestGroup { HaulableEver, HaulableAlways }
+    internal record struct ThingRequest(ThingRequestGroup group);
 
     internal sealed class ListerThings
     {
         public readonly List<Thing> Items = [];
+        public List<Thing> ThingsMatching(ThingRequest request) => Items;
         public List<Thing> ThingsInGroup(ThingRequestGroup group) => Items;
     }
 }

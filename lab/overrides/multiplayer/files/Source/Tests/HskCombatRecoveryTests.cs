@@ -155,7 +155,11 @@ namespace Multiplayer.Tests
 
 namespace Verse
 {
-    internal readonly record struct IntVec3(int X);
+    internal readonly record struct IntVec3(int X)
+    {
+        public int LengthHorizontalSquared => X * X;
+        public static IntVec3 operator -(IntVec3 left, IntVec3 right) => new(left.X - right.X);
+    }
     internal static class DebugSettings { public static bool godMode; }
 }
 

@@ -1,6 +1,6 @@
 # HSK Multiplayer status
 
-Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery as the current milestone. [Alpha.6](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.6) includes a Windows updater. [Release milestones](README.md#project-progress)
+Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery as the current milestone. [Alpha.7](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.7) includes a Windows updater. [Release milestones](README.md#project-progress)
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
@@ -33,18 +33,22 @@ Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery
 
 ## Latest verification
 
-- Local Quicktest adds one synchronized colonist bar command and one client/host scenario (1/1 implemented, 0/1 paired). The sender resolves the dragged group to pawn references. Peers write the saved display order and refresh the bar and tables. Verify a manual drag across rejoin. Both peers need this build. The 646/653 baseline predates this registration.
+- Alpha.7 adds one synchronized colonist bar command and one client/host scenario (1/1 implemented, 0/1 paired). Verify a manual drag across rejoin. Both peers need this build. The 646/653 baseline predates the new bar and fuel registrations.
 
-- Both alpha.5 logs showed a missing four-parameter Harmony MethodDelegate overload during hauling startup. Alpha.6 uses MethodInfo.CreateDelegate. Build validation rejected the old DLL against pinned Harmony and accepted the fix. All 11 preflight tests passed. The GitHub updater installed alpha.6 in Steam and all eight mod DLLs match Quicktest. Check the next startup for loading errors.
+- Both peers started with matching registries and no patch failures. The CE config warning came from a tutorial flag and three explicit defaults. The new comparison verified both real configuration files as equivalent, retaining nondefault gameplay settings.
 
 - Full run `16720-5415-4279` completed both phases with zero desyncs. The initial phase reported 557 passes, two failures and one block. After rejoin it reported 557 passes and three blocks. All three node-tree cases passed in both phases. The run verified 644/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass.
 - Work Tab, ideology ownership and removed-map save warnings did not recur. The remaining ritual pawn references appeared while applying the reformation draft. Ideology fragments now retain only ritual participants and targets that the receiving multiplayer object directory can resolve. Full snapshots still validate references against the objects they save.
 - Both carry-to-bed cases failed on the original setup and passed on the replacement setup. They now use a dedicated bed and clear its reservations during synchronized preparation. Lance fixtures now use separate adjacent targets. Anima linking reserves the full grass count and a clear route before creating the fixture. The exact reason for the original carry-job rejection remains open.
-- Quicktest passed 448 offline Multiplayer tests. Client chat shows real time since the last detected desync in this session. Verify the header after rejoin. The latest audit passed 28 tests and scanned 209 assemblies across all 149 active packages. The tribal chief generation failure remains open.
+- Quicktest passed 455 offline Multiplayer tests. Verify the chat timer after rejoin. The latest audit passed 28 tests and scanned 209 assemblies across all 149 active packages. The tribal chief generation failure remains open.
 - CE counter-raids now use the map supplied by the hostility component. Core SK mining lights and power armor lights now spawn at the wearer's simulation cell. Paired checks pending with different viewed maps and a moving wearer.
 - The follow-up review found shared hauling list mutations in Pick Up And Haul, time-based eligibility caching in Allow Tool, and shared list consumers in Core SK. They now use live, deterministically ordered hauling candidates. CE laser placement now uses map bounds, with pending detonations and their attribution saved through checkpoints. CE reload casing filth uses the shooter's simulation position. Core SK defers composter output and incident wreck creation until their spawn checks pass. These changes and the earlier CE melee fix await a paired run. The latest retained desync is still 91.
 
 ## Latest desync and open evidence
+
+- **92**, map tick 272198. HaulToCell 78950 already targeted different pemmican stacks (client 47257, host 47254). Automatic haul scans now use live candidates, and nearby stack searches use private ID-ordered lists. The first different selection remains open. Path traces now include duplicate hauling and remaining count.
+- **93–94**, map ticks 390545 and 495562. The same sawmill job targeted planks vs logs, then a later search chose sawmill work vs a drug inventory check. Multiplayer bypasses Performance Fish's ingredient cache, breaks distance ties by ID, preserves the bill retry tick and blocks UI retry writes. Traces include the recipe, bill ID and retry tick. Confirm the first differing bill on replay.
+- **95**, map tick 629925. Only the client dropped bamboo from campfire 44848. The Core SK fuel tab pruned its filter while drawing. The patch prevents that write and synchronizes filter edits, sliders, toggles, copying and ejection. The exact triggering input remains unknown. All four rejoins loaded successfully. Use matching local builds for paired verification of hauling, sawmill orders and fuel edits.
 
 - The Steam host and local client stayed on alpha.4 throughout archives 83–91. Both reported the same runtime revision and sync registry. The client loaded a fresh checkpoint after all nine desyncs. The release's first LAN attempt also threw while reading a one-byte transport reason as a four-byte enum. The current build uses the shared enum encoder for that path.
 - **88 and 91**, ticks 99678 and 127446. In 88 both peers recorded the same movement RNG for pawn 531, but only the host removed a stack while starting its carry toil. In 91, at least 11 ticks before the first RNG mismatch, job 65067 sent pawn 514 after limestone on the host and hay on the client. Multiplayer now evaluates the ordinary hauling scanner against live eligible items in stable Thing ID order and bypasses the incremental haulables list for its skip check. The audit flags work scanners reading that cache. The reason for the stack pickup difference in 88 remains open. Both triggers involve ordinary hauling.

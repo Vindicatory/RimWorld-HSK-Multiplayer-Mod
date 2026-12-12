@@ -102,7 +102,13 @@ namespace Multiplayer.Client
     {
         public static readonly Dictionary<MethodBase, int> methodBaseToInternalId = new();
 
-        public static void RegisterSyncMethod(MethodInfo method) => methodBaseToInternalId.Add(method, methodBaseToInternalId.Count);
+        public static TestFuelHandler RegisterSyncMethod(MethodInfo method)
+        {
+            methodBaseToInternalId.Add(method, methodBaseToInternalId.Count);
+            return new TestFuelHandler(method.Name);
+        }
+
+        public static TestFuelHandler Field(Type type, string name) => new(name);
     }
 }
 

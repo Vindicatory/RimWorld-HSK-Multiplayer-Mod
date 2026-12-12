@@ -1,0 +1,25 @@
+diff --git a/Source/Client/MultiplayerStatic.cs b/Source/Client/MultiplayerStatic.cs
+index 872017b..b0b4200 100644
+--- a/Source/Client/MultiplayerStatic.cs
++++ b/Source/Client/MultiplayerStatic.cs
+@@ -96,6 +96,7 @@ namespace Multiplayer.Client
+                 HskCombatExtendedSync.Register();
+                 HskDefensivePositionsSync.Register();
+                 HskWorkTabSync.Register();
++                HskFuelSync.Register();
+                 HskMintPlantSync.Register();
+                 Sync.PostInitHandlers();
+             }, "Loading"); // Right before the events from HandleCommandLine
+diff --git a/Source/Tests/Tests.csproj b/Source/Tests/Tests.csproj
+index db49dbc..d15f828 100644
+--- a/Source/Tests/Tests.csproj
++++ b/Source/Tests/Tests.csproj
+@@ -84,6 +84,8 @@
+       <Compile Include="../Client/Patches/HskCombatQueries.cs" Link="HskCombatQueries.cs" />
+       <Compile Include="../Client/Patches/HskPawnActions.cs" Link="HskPawnActions.cs" />
+       <Compile Include="../Client/Patches/HskHaulCandidates.cs" Link="HskHaulCandidates.cs" />
++      <Compile Include="../Client/Patches/HskWorkSelection.cs" Link="HskWorkSelection.cs" />
++      <Compile Include="../Client/Patches/HskFuelSync.cs" Link="HskFuelSync.cs" />
+       <Compile Include="../Client/Patches/HskCeMeleeTargeting.cs" Link="HskCeMeleeTargeting.cs" />
+       <Compile Include="../Client/Patches/HskCeLaserBeam.cs" Link="HskCeLaserBeam.cs" />
+       <Compile Include="../Client/Patches/HskCoreDeferredOutputs.cs" Link="HskCoreDeferredOutputs.cs" />

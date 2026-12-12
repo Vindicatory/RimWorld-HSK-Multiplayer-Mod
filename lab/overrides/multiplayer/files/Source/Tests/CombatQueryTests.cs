@@ -76,6 +76,19 @@ namespace Multiplayer.Tests
         }
 
         [Test]
+        public void CombatExtendedDefaultsAndTutorialDoNotHideSimulationChanges()
+        {
+            string Compare(string fields) => HskJoinConfigPolicy.NormalizeForComparison("ceteam.combatextended", "Controller",
+                "<SettingsBlock><ModSettings Class='CombatExtended.Settings'><smokeEffects>False</smokeEffects>" +
+                fields + "</ModSettings></SettingsBlock>");
+            Assert.That(Compare("\r\n\t\t<ShowTutorialPopup>False</ShowTutorialPopup>\n\t<explosionPenMultiplier>1</explosionPenMultiplier>" +
+                "\n\t<explosionFalloffFactor>1.0</explosionFalloffFactor>\n\t<medicineSearchRadius>5</medicineSearchRadius>\n"),
+                Is.EqualTo(Compare("")));
+            foreach (var field in new[] { "explosionPenMultiplier", "explosionFalloffFactor", "medicineSearchRadius" })
+                Assert.That(Compare($"<{field}>2</{field}>"), Is.Not.EqualTo(Compare("")));
+        }
+
+        [Test]
         public void MapPreviewOnlyLayoutIsEquivalentToMissingSettings()
         {
             const string header = "<SettingsBlock><ModSettings Class='MapPreview.MapPreviewSettings'>";
@@ -99,6 +112,8 @@ namespace Multiplayer.Tests
             Assert.That(Compare(local + "<SavedPatches_Update/><SavedPatches_Tick/><allEnabled><li>False</li></allEnabled>"), Is.Null);
             Assert.That(Compare(local + "<SavedPatches_Tick><li>custom</li></SavedPatches_Tick>"), Does.Contain("custom"));
             Assert.That(Compare(local + "<allEnabled><li>True</li></allEnabled>"), Does.Contain("<li>True</li>"));
+            Assert.That(Compare(local + "\n\t<setting> </setting>"), Is.EqualTo(Compare("<setting> </setting>")));
+            Assert.That(Compare("<setting> </setting>"), Is.Not.EqualTo(Compare("<setting/>")));
             Assert.That(Compare(local + "<disableThreadedPatching>True</disableThreadedPatching>"),
                 Does.Contain("disableThreadedPatching"));
         }

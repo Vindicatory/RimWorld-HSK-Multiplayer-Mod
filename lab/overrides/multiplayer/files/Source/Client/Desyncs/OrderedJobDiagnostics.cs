@@ -108,7 +108,9 @@ internal static class OrderedJobDiagnostics
     }
 
     private static string DescribeJob(Job job) =>
-        job == null ? "-" : $"{job.def?.defName}#{job.loadID} A={DescribeTarget(job.targetA)} B={DescribeTarget(job.targetB)}";
+        job == null ? "-" : $"{job.def?.defName}#{job.loadID} A={DescribeTarget(job.targetA)} B={DescribeTarget(job.targetB)}" +
+            (job.bill == null ? "" : $" bill={job.bill.recipe?.defName}#{job.bill.loadID} retry={job.bill.nextTickToSearchForIngredients}") +
+            (job.haulOpportunisticDuplicates ? $" duplicates=True remaining={job.count}" : "");
 
     private static string DescribeTarget(LocalTargetInfo target) =>
         target.Thing is { } thing ? $"{thing.def?.defName}#{thing.thingIDNumber}"

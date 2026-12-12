@@ -15,7 +15,8 @@ internal static class HskJoinConfigPolicy
     {
         bool preview = string.Equals(packageId, "m00nl1ght.mappreview", StringComparison.OrdinalIgnoreCase) && fileName == "MapPreviewMod";
         bool analyzer = string.Equals(packageId, "dubwise.dubsperformanceanalyzer.steam", StringComparison.OrdinalIgnoreCase) && fileName == "Modbase";
-        if ((!preview && !analyzer && (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
+        bool combat = string.Equals(packageId, "ceteam.combatextended", StringComparison.OrdinalIgnoreCase) && fileName == "Controller";
+        if ((!preview && !analyzer && !combat && (!string.Equals(packageId, "unlimitedhugs.hugslib", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(fileName, "ModSettings", StringComparison.Ordinal))) ||
             string.IsNullOrWhiteSpace(contents))
             return contents;
@@ -30,6 +31,33 @@ internal static class HskJoinConfigPolicy
                 MaxCharactersInDocument = 8 * 1024 * 1024,
             });
             var settings = XElement.Load(reader);
+            // XmlReader retains indentation after an ignored setting is removed.
+            // Strip only container formatting, preserving text inside individual settings.
+            foreach (var container in settings.DescendantsAndSelf().Where(node => node.HasElements).ToList())
+            {
+                var text = container.Nodes().OfType<XText>().ToList();
+                if (text.All(node => node is not XCData && string.IsNullOrWhiteSpace(node.Value)))
+                    text.Remove();
+            }
+            if (combat)
+            {
+                var block = settings.Element("ModSettings");
+                if (settings.Name != "SettingsBlock" || (string)block?.Attribute("Class") != "CombatExtended.Settings")
+                    return contents;
+                block.Elements("ShowTutorialPopup").Remove();
+                // CE writes these defaults explicitly after opening the settings window.
+                foreach (var field in new[] { "explosionPenMultiplier", "explosionFalloffFactor", "medicineSearchRadius" })
+                {
+                    var value = block.Element(field);
+                    if (value == null || value.HasAttributes || value.HasElements || block.Elements(field).Skip(1).Any())
+                        continue;
+                    if (decimal.TryParse(value.Value, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out decimal number) &&
+                        number == (field == "medicineSearchRadius" ? 5 : 1))
+                        value.Remove();
+                }
+                return settings.ToString(SaveOptions.DisableFormatting);
+            }
             if (preview)
             {
                 var block = settings.Element("ModSettings");

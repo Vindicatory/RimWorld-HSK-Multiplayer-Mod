@@ -76,6 +76,9 @@ internal static class HskHaulCandidates
 
         static IEnumerable<MethodBase> TargetMethods()
         {
+            if (AccessTools.TypeByName("RimWorld.JobGiver_Haul") is { } hauler &&
+                AccessTools.DeclaredMethod(hauler, "TryGiveJob") is { } job)
+                yield return job;
             foreach (string name in CorePriorityScanners.Prepend("PickUpAndHaul.WorkGiver_HaulToInventory"))
             {
                 if (AccessTools.TypeByName(name) is { } type &&

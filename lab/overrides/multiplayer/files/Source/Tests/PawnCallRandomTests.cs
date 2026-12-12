@@ -162,6 +162,7 @@ namespace Verse
         public RimWorld.Faction? Faction;
         public static bool allowDestroyNonDestroyable;
         public IntVec3 Position;
+        public IntVec3 PositionHeld => Position;
         public int DrawPos { get; set; }
         public bool Spawned => Map != null && !Destroyed;
         public int thingIDNumber = 42;
