@@ -1,6 +1,6 @@
 # HSK Multiplayer status
 
-Updated 2026-12-11. Estimated project readiness is 60%, with combat and recovery as the current milestone. The closed alpha checks longer sessions and recovery on separate PCs. [Release milestones](README.md#project-progress)
+Updated 2026-12-12. Estimated project readiness is 60%, with combat and recovery as the current milestone. [Alpha.5](https://github.com/Vindicatory/RimWorld-HSK-Multiplayer-Mod/releases/tag/v0.1.0-alpha.5) includes a Windows updater. [Release milestones](README.md#project-progress)
 
 | Scope | Current | Remaining |
 | --- | ---: | ---: |
@@ -32,6 +32,8 @@ Updated 2026-12-11. Estimated project readiness is 60%, with combat and recovery
 | Performance Optimizer classes in the pinned DLL | 40 / 40 reviewed | 0 |
 
 ## Latest verification
+
+- Verified GitHub updates from alpha.3 through alpha.4 to alpha.5 on an isolated install, including backup, unchanged configuration, digest validation and a repeat check on alpha.5.
 
 - Full run `16720-5415-4279` completed both phases with zero desyncs. The initial phase reported 557 passes, two failures and one block. After rejoin it reported 557 passes and three blocks. All three node-tree cases passed in both phases. The run verified 644/653 player registrations in both phases. Cumulative coverage remains 646/653, with seven awaiting a first paired pass.
 - Work Tab, ideology ownership and removed-map save warnings did not recur. The remaining ritual pawn references appeared while applying the reformation draft. Ideology fragments now retain only ritual participants and targets that the receiving multiplayer object directory can resolve. Full snapshots still validate references against the objects they save.

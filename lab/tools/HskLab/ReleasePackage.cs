@@ -90,6 +90,13 @@ internal sealed partial class LabCommands
         HskProfileCompatibility.Apply(pinnedHsk, config, "Host");
 
         string assets = Path.Combine(root, "lab", "release");
+        string compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe");
+        string updater = Path.Combine(assets, "Updater.cs");
+        RequireSuccess(compiler, root, "/nologo", "/optimize+", "/target:exe",
+            "/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Web.Extensions.dll",
+            "/out:" + Path.Combine(staging, "Update-HSK.exe"), updater);
+        File.Copy(updater, Path.Combine(staging, "Updater.cs"));
         File.Copy(Path.Combine(assets, "INSTALL.md"), Path.Combine(staging, "INSTALL.md"));
         string licenses = Path.Combine(mod, "Licenses");
         CopyTree(Path.Combine(assets, "Licenses"), licenses);
